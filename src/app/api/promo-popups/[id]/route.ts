@@ -1,17 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { revalidateTag, revalidatePath } from "next/cache";
 import { parsePromoPopupInput } from "@/lib/promoPopup";
+import { requirePermission } from "@/lib/adminAuth";
 
 // 팝업 수정 (켜기/끄기 토글도 전체 필드를 받아 같은 경로로 처리)
 export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const session = await getServerSession(authOptions);
-  if (!session || !["ADMIN", "STAFF"].includes(session.user.role)) {
+  const session = await requirePermission("promoPopups");
+  if (!session) {
     return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
   }
 

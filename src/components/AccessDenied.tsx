@@ -1,49 +1,37 @@
-"use client";
+import { getServerSession } from "next-auth";
+import { ShieldAlert } from "lucide-react";
+import { authOptions } from "@/lib/auth";
+import { hasAnyPermission } from "@/lib/permissions";
+import { AuthShell, AuthStatusHeading } from "@/components/AuthShell";
+import { AccessDeniedActions } from "@/components/AccessDeniedActions";
 
-import Link from "next/link";
-import { ShieldAlert, Home, LogIn, LogOut } from "lucide-react";
-import { useSession, signOut, signIn } from "next-auth/react";
-
-export default function AccessDenied() {
-  const { data: session } = useSession();
+/**
+ * 접근 권한 화면.
+ * 권한이 하나라도 있으면 어드민 셸 본문 컨텐츠 영역 안에서,
+ * 권한이 아예 없으면 사이트 헤더·푸터 사이 컨텐츠 영역에서
+ * 서브페이지처럼 카드가 뜬다 (SiteChrome이 같은 기준으로 헤더·푸터를 유지).
+ */
+export default async function AccessDenied({
+  inAdminShell: inAdminShellProp,
+  loggedIn: loggedInProp,
+}: {
+  /** 호출 쪽에서 이미 판정한 경우 넘긴다 (세션 재조회 방지). */
+  inAdminShell?: boolean;
+  loggedIn?: boolean;
+} = {}) {
+  const needsSession = inAdminShellProp === undefined || loggedInProp === undefined;
+  const session = needsSession ? await getServerSession(authOptions) : null;
+  const inAdminShell = inAdminShellProp ?? hasAnyPermission(session?.user);
+  const loggedIn = loggedInProp ?? !!session;
 
   return (
-    <div className="flex min-h-[60vh] flex-col items-center justify-center text-center">
-      <div className="mb-6 rounded-full bg-red-500/10 p-6 ring-[1.5px] ring-red-500/20">
-        <ShieldAlert className="h-16 w-16 text-red-700 dark:text-red-400" />
-      </div>
-      <h1 className="mb-2 text-3xl font-bold text-[var(--ink)]">접근 권한이 없습니다</h1>
-      <p className="mb-8 text-[var(--muted)]">
-        이 페이지에 접근할 수 있는 권한이 없습니다.<br />
-        관리자 계정으로 로그인하거나 관리자에게 문의해주세요.
-      </p>
-      <div className="flex gap-4">
-        <Link
-          href="/"
-          className="flex items-center gap-2 rounded-xl bg-[var(--surface)] px-6 py-3 font-medium text-[var(--ink)] transition-colors hover:bg-[var(--mint-band)]"
-        >
-          <Home size={18} />
-          홈으로
-        </Link>
-        
-        {session ? (
-          <button
-            onClick={() => signOut({ callbackUrl: "/" })}
-            className="flex items-center gap-2 rounded-xl bg-red-500/20 px-6 py-3 font-bold text-red-700 dark:text-red-400 transition-colors hover:bg-red-500/30"
-          >
-            <LogOut size={18} />
-            로그아웃
-          </button>
-        ) : (
-          <button
-            onClick={() => signIn()}
-            className="flex items-center gap-2 rounded-xl bg-miku-400 px-6 py-3 font-bold text-miku-ink transition-colors hover:bg-miku-500"
-          >
-            <LogIn size={18} />
-            로그인
-          </button>
-        )}
-      </div>
-    </div>
+    <AuthShell variant={inAdminShell ? "admin" : "site"} word="ACCESS" title="접근 권한이 없습니다" description="이 페이지에 접근할 수 있는 권한이 없습니다. 관리자 계정으로 로그인하거나 관리자에게 문의해주세요.">
+      <AuthStatusHeading
+        icon={<ShieldAlert size={26} />}
+        iconClassName="bg-[var(--danger)]/10 text-[var(--danger-ink)]"
+        heading="ACCESS DENIED"
+      />
+      <AccessDeniedActions loggedIn={loggedIn} />
+    </AuthShell>
   );
 }

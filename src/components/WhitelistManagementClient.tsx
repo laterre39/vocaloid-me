@@ -150,6 +150,12 @@ export default function WhitelistManagementClient({
         </div>
       </form>
 
+      <p className="mt-4 text-[13px] leading-[1.55] text-[var(--muted)]">
+        화이트리스트는 신규 가입을 허용할 이메일 목록입니다. 목록에서 삭제해도 이미
+        가입한 유저는 계속 로그인할 수 있으니, 접근을 막으려면 유저 관리에서 역할을
+        비인가로 바꾸거나 유저를 삭제하세요.
+      </p>
+
       <div className="mt-6">
         <AdminToolbar
           query={list.query}
@@ -220,6 +226,7 @@ export default function WhitelistManagementClient({
         open={deleteTarget !== null}
         title="화이트리스트 삭제"
         targetName={deleteTarget?.name}
+        description="삭제해도 이미 가입한 유저는 계속 로그인할 수 있습니다. 접근을 막으려면 유저 관리에서 역할을 비인가로 바꾸거나 유저를 삭제하세요."
         loading={deleting}
         error={deleteError}
         onCancel={() => setDeleteTarget(null)}

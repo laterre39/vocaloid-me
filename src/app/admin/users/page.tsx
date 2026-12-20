@@ -4,9 +4,18 @@ import { authOptions } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import UserManagementClient from "@/components/UserManagementClient";
 import AccessDenied from "@/components/AccessDenied";
+import { ADMIN_PERMISSIONS, hasPermission } from "@/lib/permissions";
 
 // 이 페이지는 항상 최신 데이터를 불러오도록 설정 (캐시 끄기)
 export const dynamic = 'force-dynamic';
+
+const USER_SELECT = {
+  id: true,
+  name: true,
+  email: true,
+  image: true,
+  role: true,
+} as const;
 
 export default async function UserManagementPage() {
   const session = await getServerSession(authOptions);
@@ -15,26 +24,48 @@ export default async function UserManagementPage() {
     redirect("/auth/signin?callbackUrl=/admin/users");
   }
 
-  if (session.user.role !== "ADMIN") {
+  if (!hasPermission(session.user, "users")) {
     return <AccessDenied />;
   }
 
-  // 병렬로 데이터 조회 (캐시 없이 직접 DB 조회)
+  // permissions 컬럼 마이그레이션 전에도 깨지지 않도록 폴백한다.
+  const loadUsers = async () => {
+    try {
+      const users = await prisma.user.findMany({
+        orderBy: { name: 'asc' },
+        select: { ...USER_SELECT, permissions: true },
+      });
+      return users.map((user: (typeof users)[number]) => ({
+        ...user,
+        permissions: user.permissions ?? [],
+      }));
+    } catch {
+      const users = await prisma.user.findMany({
+        orderBy: { name: 'asc' },
+        select: USER_SELECT,
+      });
+      // 마이그레이션 전 동작: STAFF는 유저 관리 제외 전 기능
+      return users.map((user: (typeof users)[number]) => ({
+        ...user,
+        permissions:
+          user.role === "STAFF"
+            ? ADMIN_PERMISSIONS.filter((permission) => permission !== "users")
+            : [],
+      }));
+    }
+  };
+
   const [users, whitelist] = await Promise.all([
-    prisma.user.findMany({
-      orderBy: { name: 'asc' },
-    }),
+    loadUsers(),
     prisma.whiteList.findMany({ orderBy: { id: 'desc' } }),
   ]);
 
-  // Prisma User 타입을 AppUser 타입으로 변환 (role이 string이므로 호환됨)
-  const serializedUsers = users.map(user => ({
-    id: user.id,
-    name: user.name,
-    email: user.email,
-    image: user.image,
-    role: user.role,
-  }));
-
-  return <UserManagementClient initialUsers={serializedUsers} initialWhitelist={whitelist} />;
+  return (
+    <UserManagementClient
+      initialUsers={users}
+      initialWhitelist={whitelist}
+      currentUserId={session.user.id}
+      currentUserRole={session.user.role}
+    />
+  );
 }

@@ -125,6 +125,7 @@ model User {
   emailVerified DateTime?
   image         String?
   role          String    @default("USER") // USER, ADMIN, STAFF
+  permissions   String[]  @default([]) // STAFF 기능별 권한 (ADMIN은 전권)
   accounts      Account[]
   sessions      Session[]
 

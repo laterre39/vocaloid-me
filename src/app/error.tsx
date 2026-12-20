@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { AlertTriangle, RefreshCcw, Home } from "lucide-react";
 import Link from "next/link";
+import { AuthShell, AuthStatusHeading } from "@/components/AuthShell";
 
 export default function Error({
   error,
@@ -16,31 +17,28 @@ export default function Error({
   }, [error]);
 
   return (
-    <div className="flex min-h-[60vh] flex-col items-center justify-center text-center">
-      <div className="mb-6 rounded-full bg-red-500/10 p-6 ring-[1.5px] ring-red-500/20">
-        <AlertTriangle className="h-16 w-16 text-red-400" />
-      </div>
-      <h1 className="mb-2 text-3xl font-bold text-[var(--ink)]">오류가 발생했습니다</h1>
-      <p className="mb-8 text-[var(--muted)]">
-        서비스 이용 중 예상치 못한 문제가 발생했습니다.<br />
-        잠시 후 다시 시도해주세요.
-      </p>
-      <div className="flex gap-4">
+    <AuthShell word="ERROR" title="오류가 발생했습니다" description="서비스 이용 중 예상치 못한 문제가 발생했습니다. 잠시 후 다시 시도해주세요.">
+      <AuthStatusHeading
+        icon={<AlertTriangle size={26} />}
+        iconClassName="bg-[var(--danger)]/10 text-[var(--danger-ink)]"
+        heading="ERROR"
+      />
+      <div className="mt-6 space-y-2.5">
         <button
           onClick={reset}
-          className="flex items-center gap-2 rounded-xl bg-[var(--surface)] px-6 py-3 font-medium text-[var(--ink)] ring-[1.5px] ring-[var(--line)] transition-colors hover:bg-[var(--mint-band)]"
+          className="flex w-full items-center justify-center gap-2 rounded-xl border-[1.5px] border-miku-400 bg-miku-400 px-4 py-3.5 text-[15px] font-bold text-miku-ink transition-colors hover:bg-miku-500 active:scale-[0.99]"
         >
-          <RefreshCcw size={18} />
+          <RefreshCcw size={18} aria-hidden />
           다시 시도
         </button>
         <Link
           href="/"
-          className="flex items-center gap-2 rounded-xl bg-miku-400 px-6 py-3 font-bold text-white transition-colors hover:bg-miku-500"
+          className="flex w-full items-center justify-center gap-2 rounded-xl border-[1.5px] border-[var(--line)] bg-transparent px-4 py-3.5 text-[15px] font-bold text-[var(--ink)] transition-colors hover:border-[var(--border-hover)] hover:bg-[var(--mint-band)] active:scale-[0.99]"
         >
-          <Home size={18} />
+          <Home size={18} aria-hidden />
           홈으로
         </Link>
       </div>
-    </div>
+    </AuthShell>
   );
 }

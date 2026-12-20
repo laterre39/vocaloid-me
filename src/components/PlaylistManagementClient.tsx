@@ -555,7 +555,7 @@ export default function PlaylistManagementClient({
             <label
               className={`flex cursor-pointer items-center justify-center gap-2 rounded-[11px] border-[1.5px] p-3 transition-colors ${
                 formData.platform === "youtube"
-                  ? "border-red-500 bg-red-500/10 text-[var(--ink)]"
+                  ? "border-[var(--danger)] bg-[var(--danger)]/10 text-[var(--ink)]"
                   : "border-[var(--line)] bg-[var(--card)] text-[var(--muted)] hover:text-[var(--ink)]"
               }`}
             >

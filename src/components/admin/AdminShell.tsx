@@ -57,17 +57,56 @@ export interface AdminShellUser {
   providerLabel?: string;
 }
 
+/** 어드민 본문 상단바 (사이트 보기·테마·모바일 로그아웃). 권한 없는 최소 프레임에서도 공유한다. */
+export function AdminTopBar({ showLogout = true }: { showLogout?: boolean }) {
+  return (
+    <div className="mb-[22px] flex items-center gap-3">
+      <div className="flex-1" />
+      <Link
+        href="/"
+        target="_blank"
+        rel="noopener"
+        className="inline-flex min-h-10 items-center gap-1.5 rounded-[10px] border-[1.5px] border-[var(--line)] bg-[var(--card)] px-3 text-[13.5px] font-semibold text-[var(--ink)] transition-colors hover:border-miku-400 sm:px-3.5"
+      >
+        <ExternalLink className="h-4 w-4" aria-hidden />
+        <span className="hidden sm:inline">사이트 보기</span>
+      </Link>
+      <span className="grid h-10 w-10 place-items-center rounded-[10px] border-[1.5px] border-[var(--line)] bg-[var(--card)]">
+        <ThemeToggle />
+      </span>
+      {showLogout && (
+        <span className="min-[821px]:hidden">
+          <LogoutButton
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-[10px] border-[1.5px] border-[var(--line)] bg-[var(--card)] px-3 text-[13.5px] font-semibold text-[var(--muted)]"
+            iconSize={15}
+          >
+            로그아웃
+          </LogoutButton>
+        </span>
+      )}
+    </div>
+  );
+}
+
 export function AdminShell({
   user,
   counts,
+  permissions,
   children,
   showLogout = true,
 }: {
   user: AdminShellUser;
   counts?: Partial<Record<string, number>>;
+  /** 행사 가능한 권한 목록. 없으면 전체 메뉴를 보여준다. */
+  permissions?: string[];
   children: ReactNode;
   showLogout?: boolean;
 }) {
+  const navItems = permissions
+    ? ADMIN_NAV.filter(
+        (item) => item.id === "dashboard" || permissions.includes(item.id),
+      )
+    : ADMIN_NAV;
   const pathname = usePathname();
   const navRef = useRef<HTMLElement>(null);
 
@@ -108,7 +147,7 @@ export function AdminShell({
           aria-label="어드민 메뉴"
           className="flex w-full min-w-0 max-w-full flex-nowrap gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden min-[821px]:flex-col min-[821px]:gap-1 min-[821px]:overflow-visible min-[821px]:pb-0"
         >
-          {ADMIN_NAV.map((item) => {
+          {navItems.map((item) => {
             const showGroup = item.group !== lastGroup;
             lastGroup = item.group;
             const active = isActive(item);
@@ -181,7 +220,7 @@ export function AdminShell({
             </div>
             {showLogout && (
               <LogoutButton
-                className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold text-[var(--muted)] transition-colors hover:bg-red-500/10 hover:text-red-700 dark:hover:text-red-400"
+                className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold text-[var(--muted)] transition-colors hover:bg-[var(--danger)]/10 hover:text-[var(--danger-ink)]"
                 iconSize={14}
               >
                 로그아웃
@@ -192,31 +231,7 @@ export function AdminShell({
       </aside>
 
       <main className="mx-auto w-full min-w-0 max-w-[1180px] px-4 pb-14 pt-5 min-[821px]:px-8 min-[821px]:pb-16 min-[821px]:pt-[26px]">
-        <div className="mb-[22px] flex items-center gap-3">
-          <div className="flex-1" />
-          <Link
-            href="/"
-            target="_blank"
-            rel="noopener"
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-[10px] border-[1.5px] border-[var(--line)] bg-[var(--card)] px-3 text-[13.5px] font-semibold text-[var(--ink)] transition-colors hover:border-miku-400 sm:px-3.5"
-          >
-            <ExternalLink className="h-4 w-4" aria-hidden />
-            <span className="hidden sm:inline">사이트 보기</span>
-          </Link>
-          <span className="grid h-10 w-10 place-items-center rounded-[10px] border-[1.5px] border-[var(--line)] bg-[var(--card)]">
-            <ThemeToggle />
-          </span>
-          {showLogout && (
-            <span className="min-[821px]:hidden">
-              <LogoutButton
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-[10px] border-[1.5px] border-[var(--line)] bg-[var(--card)] px-3 text-[13.5px] font-semibold text-[var(--muted)]"
-                iconSize={15}
-              >
-                로그아웃
-              </LogoutButton>
-            </span>
-          )}
-        </div>
+        <AdminTopBar showLogout={showLogout} />
         {children}
       </main>
     </div>

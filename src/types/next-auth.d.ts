@@ -5,10 +5,12 @@ declare module "next-auth" {
     user: {
       id: string;
       role: string;
+      permissions: string[];
     } & DefaultSession["user"];
   }
 
   interface User extends DefaultUser {
     role: string;
+    permissions?: string[];
   }
 }

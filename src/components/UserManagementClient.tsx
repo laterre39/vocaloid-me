@@ -7,6 +7,12 @@ import { ListChecks } from "lucide-react";
 import Image from "next/image";
 import WhitelistManagementClient from "./WhitelistManagementClient";
 import {
+  ADMIN_PERMISSIONS,
+  PERMISSION_LABELS,
+  PERMISSION_PRESETS,
+  type AdminPermission,
+} from "@/lib/permissions";
+import {
   AdminBadge,
   AdminConfirmModal,
   AdminEmpty,
@@ -31,6 +37,8 @@ interface WhiteListEntry {
 interface UserManagementClientProps {
   initialUsers: AppUser[];
   initialWhitelist: WhiteListEntry[];
+  currentUserId: string;
+  currentUserRole: string;
 }
 
 const ROLE_LABELS: Record<string, string> = {
@@ -77,6 +85,8 @@ function UserAvatar({ user }: { user: AppUser }) {
 export default function UserManagementClient({
   initialUsers,
   initialWhitelist,
+  currentUserId,
+  currentUserRole,
 }: UserManagementClientProps) {
   const [users, setUsers] = useState(initialUsers);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -85,6 +95,9 @@ export default function UserManagementClient({
   const [isWhitelistModalOpen, setIsWhitelistModalOpen] = useState(false);
   const [currentUser, setCurrentUser] = useState<AppUser | null>(null);
   const [selectedRole, setSelectedRole] = useState<string>("USER");
+  const [selectedPermissions, setSelectedPermissions] = useState<
+    AdminPermission[]
+  >([]);
   const [roleError, setRoleError] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{ ids: string[]; name: string } | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -121,6 +134,11 @@ export default function UserManagementClient({
   const openRoleModal = (user: AppUser) => {
     setCurrentUser(user);
     setSelectedRole(user.role);
+    setSelectedPermissions(
+      ADMIN_PERMISSIONS.filter((permission) =>
+        (user.permissions ?? []).includes(permission),
+      ),
+    );
     setRoleError(null);
     setIsRoleModalOpen(true);
   };
@@ -139,14 +157,18 @@ export default function UserManagementClient({
       const response = await fetch(`/api/users/${currentUser.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ role: selectedRole }),
+        body: JSON.stringify({ role: selectedRole, permissions: selectedPermissions }),
       });
       if (!response.ok) {
         setRoleError(await adminErrorMessage(response, "역할 변경에 실패했습니다."));
         return;
       }
       setUsers((prev) =>
-        prev.map((u) => (u.id === currentUser.id ? { ...u, role: selectedRole } : u)),
+        prev.map((u) =>
+          u.id === currentUser.id
+            ? { ...u, role: selectedRole, permissions: selectedPermissions }
+            : u,
+        ),
       );
       closeRoleModal();
       router.refresh();
@@ -266,6 +288,17 @@ export default function UserManagementClient({
                   </td>
                   <td>
                     <RoleBadge role={user.role} />
+                    {user.role === "STAFF" && (
+                      <span className="mt-1 block text-[12.5px] text-[var(--muted)]">
+                        {(user.permissions ?? []).length > 0
+                          ? ADMIN_PERMISSIONS.filter((permission) =>
+                              (user.permissions ?? []).includes(permission),
+                            )
+                              .map((permission) => PERMISSION_LABELS[permission])
+                              .join(" · ")
+                          : "권한 없음"}
+                      </span>
+                    )}
                   </td>
                   <td>
                     <AdminRowActions
@@ -299,10 +332,17 @@ export default function UserManagementClient({
         onClose={closeRoleModal}
       >
         <div className="mt-4 space-y-2">
-          {["USER", "STAFF", "ADMIN"].map((role) => (
+          {["USER", "STAFF", "ADMIN"].map((role) => {
+            const isSelf = currentUser?.id === currentUserId;
+            const disabled =
+              (isSelf && role !== "ADMIN") ||
+              (currentUserRole !== "ADMIN" && role === "ADMIN");
+            return (
             <label
               key={role}
-              className={`flex cursor-pointer items-center justify-between rounded-[11px] border-[1.5px] px-[15px] py-[13px] transition-colors ${
+              className={`flex items-center justify-between rounded-[11px] border-[1.5px] px-[15px] py-[13px] transition-colors ${
+                disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer"
+              } ${
                 selectedRole === role
                   ? "border-miku-400 bg-[var(--mint-chip)]"
                   : "border-[var(--line)] hover:border-[var(--border-hover)]"
@@ -314,6 +354,7 @@ export default function UserManagementClient({
                   name="role"
                   value={role}
                   checked={selectedRole === role}
+                  disabled={disabled}
                   onChange={(e) => setSelectedRole(e.target.value)}
                   className="h-4 w-4 cursor-pointer accent-miku-400"
                 />
@@ -327,8 +368,74 @@ export default function UserManagementClient({
               </span>
               <RoleBadge role={role} />
             </label>
-          ))}
+            );
+          })}
         </div>
+        {currentUser?.id === currentUserId && (
+          <p className="mt-2 text-[12.5px] text-[var(--muted)]">
+            본인 역할은 강등할 수 없습니다.
+          </p>
+        )}
+        {selectedRole === "STAFF" && (
+          <div className="mt-5">
+            <div className="flex flex-wrap items-center gap-2">
+              <b className="text-sm text-[var(--ink)]">기능 권한</b>
+              <span className="ml-auto flex gap-1.5">
+                {PERMISSION_PRESETS.map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => setSelectedPermissions(preset.permissions)}
+                    className="admin-small-btn"
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setSelectedPermissions([])}
+                  className="admin-small-btn"
+                >
+                  비우기
+                </button>
+              </span>
+            </div>
+            <div className="mt-2.5 grid grid-cols-2 gap-2">
+              {ADMIN_PERMISSIONS.map((permission) => {
+                const checked = selectedPermissions.includes(permission);
+                return (
+                  <label
+                    key={permission}
+                    className={`flex cursor-pointer items-center gap-2.5 rounded-[11px] border-[1.5px] px-3.5 py-2.5 text-sm font-semibold transition-colors ${
+                      checked
+                        ? "border-miku-400 bg-[var(--mint-chip)] text-[var(--ink)]"
+                        : "border-[var(--line)] text-[var(--muted)] hover:border-[var(--border-hover)]"
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={(e) =>
+                        setSelectedPermissions((prev) =>
+                          e.target.checked
+                            ? [...prev, permission]
+                            : prev.filter((item) => item !== permission),
+                        )
+                      }
+                      className="h-4 w-4 cursor-pointer accent-miku-400"
+                    />
+                    {PERMISSION_LABELS[permission]}
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+        )}
+        {selectedRole === "ADMIN" && (
+          <p className="mt-3 text-[12.5px] text-[var(--muted)]">
+            관리자는 모든 기능을 사용할 수 있습니다.
+          </p>
+        )}
         <AdminError error={roleError} />
         <div className="mt-6 flex justify-end gap-2">
           <button type="button" onClick={closeRoleModal} className="admin-btn">

@@ -4,4 +4,5 @@ export interface AppUser {
   email: string | null;
   image: string | null;
   role: string;
+  permissions: string[];
 }

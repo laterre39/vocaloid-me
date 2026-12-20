@@ -1,14 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { revalidateTag } from "next/cache";
 import { isEmail, isValidIds } from "@/lib/validation";
+import { requirePermission } from "@/lib/adminAuth";
 
 // 목록 조회
 export async function GET() {
-  const session = await getServerSession(authOptions);
-  if (!session || session.user.role !== "ADMIN") {
+  const session = await requirePermission("users");
+  if (!session) {
     return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
   }
 
@@ -25,8 +24,8 @@ export async function GET() {
 
 // 이메일 추가
 export async function POST(request: NextRequest) {
-  const session = await getServerSession(authOptions);
-  if (!session || session.user.role !== "ADMIN") {
+  const session = await requirePermission("users");
+  if (!session) {
     return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
   }
 
@@ -35,15 +34,27 @@ export async function POST(request: NextRequest) {
     const { email, memo } = body;
 
     if (!email) {
-      return NextResponse.json({ message: "Email is required" }, { status: 400 });
+      return NextResponse.json({ message: "이메일을 입력해주세요." }, { status: 400 });
     }
     if (!isEmail(email)) {
-      return NextResponse.json({ message: "Invalid email" }, { status: 400 });
+      return NextResponse.json({ message: "올바른 이메일 형식이 아닙니다." }, { status: 400 });
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+    const existing = await prisma.whiteList.findUnique({
+      where: { email: normalizedEmail },
+      select: { id: true },
+    });
+    if (existing) {
+      return NextResponse.json(
+        { message: "이미 등록된 이메일입니다." },
+        { status: 409 },
+      );
     }
 
     const newEntry = await prisma.whiteList.create({
       data: {
-        email: email.trim().toLowerCase(),
+        email: normalizedEmail,
         memo,
       },
     });
@@ -53,14 +64,28 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(newEntry);
   } catch (error) {
     console.error("Error creating whitelist entry:", error);
-    return NextResponse.json({ message: "Error creating whitelist entry" }, { status: 500 });
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      error.code === "P2002"
+    ) {
+      return NextResponse.json(
+        { message: "이미 등록된 이메일입니다." },
+        { status: 409 },
+      );
+    }
+    return NextResponse.json(
+      { message: "화이트리스트 추가에 실패했습니다." },
+      { status: 500 },
+    );
   }
 }
 
 // 다중 삭제
 export async function DELETE(request: NextRequest) {
-  const session = await getServerSession(authOptions);
-  if (!session || session.user.role !== "ADMIN") {
+  const session = await requirePermission("users");
+  if (!session) {
     return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
   }
 

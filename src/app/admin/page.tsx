@@ -129,6 +129,7 @@ export default async function AdminDashboard() {
     siteShownCount,
     userCount,
     adminCount,
+    pendingUserCount,
     upcomingEvents,
     birthdays,
     recentNews,
@@ -148,6 +149,7 @@ export default async function AdminDashboard() {
     safe<number>(() => prisma.vocaSite.count({ where: { show: true } })),
     safe<number>(() => prisma.user.count()),
     safe<number>(() => prisma.user.count({ where: { role: "ADMIN" } })),
+    safe<number>(() => prisma.user.count({ where: { role: "USER" } })),
     safe<EventRow[]>(() =>
       prisma.vocaEvent.findMany({
         where: { end_date: { gte: today } },
@@ -304,6 +306,19 @@ export default async function AdminDashboard() {
         title="대시보드"
         description={`${todayLabel} · 사이트 현황을 한눈에 확인하세요.`}
       />
+
+      {can("users") && pendingUserCount !== null && pendingUserCount > 0 && (
+        <div className="mb-3 flex gap-[11px] rounded-xl bg-[var(--mint-chip)] px-4 py-3.5 text-[13.5px] leading-[1.55] text-[var(--ink)]">
+          <Users className="mt-px h-[18px] w-[18px] flex-none text-[var(--accent)]" aria-hidden />
+          <div>
+            권한이 부여되지 않은 신규 유저가 <b>{pendingUserCount}명</b> 있습니다.{" "}
+            <Link href="/admin/users" className="font-bold text-[var(--accent)] underline">
+              유저 관리
+            </Link>
+            에서 에디터 역할과 권한을 부여하세요.
+          </div>
+        </div>
+      )}
 
       {showBirthdayNotice && (
         <div className="mb-3 flex gap-[11px] rounded-xl bg-[var(--mint-chip)] px-4 py-3.5 text-[13.5px] leading-[1.55] text-[var(--ink)]">

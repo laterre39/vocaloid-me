@@ -47,11 +47,21 @@ function createAdapter(): Adapter {
   return {
     ...base,
     createUser: (data: Parameters<NonNullable<Adapter["createUser"]>>[0]) =>
-      prisma.user.create({ data, select: USER_SELECT }).then(toAdapterUser),
+      prisma.user
+        .create({
+          data: { ...data, email: data.email?.trim().toLowerCase() },
+          select: USER_SELECT,
+        })
+        .then(toAdapterUser),
     getUser: (id: string) =>
       prisma.user.findUnique({ where: { id }, select: USER_SELECT }).then(toAdapterUserOrNull),
     getUserByEmail: (email: string) =>
-      prisma.user.findUnique({ where: { email }, select: USER_SELECT }).then(toAdapterUserOrNull),
+      prisma.user
+        .findFirst({
+          where: { email: { equals: email.trim(), mode: "insensitive" } },
+          select: USER_SELECT,
+        })
+        .then(toAdapterUserOrNull),
     getUserByAccount: async ({ provider, providerAccountId }) => {
       const account = await prisma.account.findUnique({
         where: {
@@ -95,23 +105,31 @@ async function loadPermissions(userId: string, role: string): Promise<string[]> 
 export const authOptions: NextAuthOptions = {
   adapter: createAdapter(),
   providers: [
+    // 같은 이메일의 다른 프로바이더 계정 연결 허용.
+    // 신규 가입 자체가 화이트리스트 이메일로 제한되고, Google·네이버 모두
+    // 본인 인증된 계정의 이메일을 제공하므로 같은 이메일이면 동일인으로 본다.
     GoogleProvider({
       clientId: process.env.GOOGLE_CLIENT_ID ?? "",
       clientSecret: process.env.GOOGLE_CLIENT_SECRET ?? "",
+      allowDangerousEmailAccountLinking: true,
     }),
     NaverProvider({
       clientId: process.env.NAVER_CLIENT_ID ?? "",
       clientSecret: process.env.NAVER_CLIENT_SECRET ?? "",
+      allowDangerousEmailAccountLinking: true,
     }),
   ],
   callbacks: {
     async signIn({ user }) {
-      // 이메일이 없는 경우 로그인 차단
-      if (!user.email) return false;
+      // 이메일이 없는 경우 (네이버 이메일 제공 동의 거부 등) 전용 안내로
+      if (!user.email) return "/auth/error?error=NoEmail";
 
-      // 이미 가입된 사용자인지 확인
-      const existingUser = await prisma.user.findUnique({
-        where: { email: user.email },
+      // 화이트리스트는 소문자로 저장되므로 조회도 정규화한다
+      const email = user.email.trim().toLowerCase();
+
+      // 이미 가입된 사용자인지 확인 (기존 대소문자 혼합 저장분 포함)
+      const existingUser = await prisma.user.findFirst({
+        where: { email: { equals: email, mode: "insensitive" } },
         select: { id: true },
       });
 
@@ -120,7 +138,7 @@ export const authOptions: NextAuthOptions = {
 
       // 신규 가입 시 화이트리스트 체크
       const whitelisted = await prisma.whiteList.findUnique({
-        where: { email: user.email },
+        where: { email },
       });
 
       // 화이트리스트에 있으면 가입 허용, 없으면 차단

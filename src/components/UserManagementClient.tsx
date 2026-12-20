@@ -18,6 +18,7 @@ import {
   AdminEmpty,
   AdminError,
   AdminFormModal,
+  AdminMobileList,
   AdminPageHead,
   AdminSelectAllCheckbox,
   AdminPager,
@@ -246,6 +247,7 @@ export default function UserManagementClient({
         {list.pageRows.length === 0 ? (
           <AdminEmpty />
         ) : (
+          <>
           <table className="admin-table">
             <thead>
               <tr>
@@ -317,6 +319,55 @@ export default function UserManagementClient({
               ))}
             </tbody>
           </table>
+          <AdminMobileList
+            selectAll={{
+              checked: isAllSelected,
+              indeterminate: isSomeSelected,
+              onChange: handleSelectAll,
+            }}
+            items={list.pageRows.map((user) => {
+              const permissionLabels = ADMIN_PERMISSIONS.filter((permission) =>
+                (user.permissions ?? []).includes(permission),
+              ).map((permission) => PERMISSION_LABELS[permission]);
+              const permissionSummary =
+                user.role === "ADMIN"
+                  ? "전체 권한"
+                  : user.role === "STAFF"
+                    ? permissionLabels.length > 0
+                      ? permissionLabels.join(" · ")
+                      : "권한 없음"
+                    : null;
+              return {
+                key: user.id,
+                media: <UserAvatar user={user} />,
+                title: user.name ?? user.email ?? "—",
+                meta: (
+                  <>
+                    <RoleBadge role={user.role} />
+                    {permissionSummary && <span>{permissionSummary}</span>}
+                  </>
+                ),
+                checked: selectedIds.has(user.id),
+                onCheck: () => handleSelectOne(user.id),
+                checkLabel: `${user.name ?? user.email ?? "유저"} 선택`,
+                onEdit: () => openRoleModal(user),
+                editLabel: "권한 수정",
+                onDelete: () => {
+                  setDeleteError(null);
+                  setDeleteTarget({
+                    ids: [user.id],
+                    name: user.name ?? user.email ?? "유저",
+                  });
+                },
+                details: [
+                  { label: "이메일", value: user.email ?? "—" },
+                  { label: "역할", value: roleLabel(user.role) },
+                  { label: "권한", value: permissionSummary ?? "권한 없음" },
+                ],
+              };
+            })}
+          />
+          </>
         )}
       </AdminPanel>
       <AdminPager page={list.page} totalPages={list.totalPages} onPageChange={list.setPage} />

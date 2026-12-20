@@ -5,11 +5,13 @@ import { useRouter } from "next/navigation";
 import { ArrowUpDown } from "lucide-react";
 import { AdminOrderMode } from "@/components/admin/AdminOrderMode";
 import {
+  AdminBadge,
   AdminConfirmModal,
   AdminEmpty,
   AdminError,
   AdminField,
   AdminFormModal,
+  AdminMobileList,
   AdminPageHead,
   AdminSelectAllCheckbox,
   AdminPager,
@@ -367,6 +369,7 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
         {list.pageRows.length === 0 ? (
           <AdminEmpty />
         ) : (
+          <>
           <table className="admin-table">
               <thead>
                 <tr>
@@ -402,6 +405,61 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
                   ))}
               </tbody>
           </table>
+          <AdminMobileList
+            selectAll={{
+              checked: isAllSelected,
+              indeterminate: isSomeSelected,
+              onChange: handleSelectAll,
+            }}
+            items={list.pageRows.map((site) => ({
+              key: site.id,
+              title: site.name,
+              meta: (
+                <>
+                  <AdminBadge tone={site.show ? "mint" : "neutral"}>
+                    {site.show ? "공개" : "비공개"}
+                  </AdminBadge>
+                  <span className="min-w-0 truncate">
+                    {site.url.replace(/^https?:\/\//, "").replace(/\/$/, "")}
+                  </span>
+                </>
+              ),
+              checked: selectedIds.has(site.id),
+              onCheck: () => handleSelectOne(site.id),
+              checkLabel: `${site.name} 선택`,
+              toggle: (
+                <AdminSwitch
+                  checked={site.show}
+                  disabled={togglingId === site.id}
+                  onChange={(next) => handleToggleShow(site, next)}
+                  label={`${site.name} 공개 전환`}
+                />
+              ),
+              onEdit: () => openModal(site),
+              onDelete: () => requestDelete([site.id], site.name),
+              details: [
+                {
+                  label: "링크",
+                  value: (
+                    <a
+                      href={site.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="break-all text-[var(--accent)] hover:underline"
+                    >
+                      {site.url.replace(/^https?:\/\//, "").replace(/\/$/, "")}
+                    </a>
+                  ),
+                },
+                {
+                  label: "순서",
+                  value: sites.findIndex((s) => s.id === site.id) + 1,
+                },
+                { label: "공개 여부", value: site.show ? "공개" : "비공개" },
+              ],
+            }))}
+          />
+          </>
         )}
       </AdminPanel>
       <AdminPager page={list.page} totalPages={list.totalPages} onPageChange={list.setPage} />

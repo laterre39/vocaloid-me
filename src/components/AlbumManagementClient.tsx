@@ -10,6 +10,7 @@ import {
   AdminError,
   AdminField,
   AdminFormModal,
+  AdminMobileList,
   AdminPageHead,
   AdminSelectAllCheckbox,
   AdminPager,
@@ -411,6 +412,7 @@ export default function AlbumManagementClient({
           {list.pageRows.length === 0 ? (
             <AdminEmpty message="표시할 앨범이 없습니다" />
           ) : (
+            <>
             <table className="admin-table min-w-[680px]">
               <thead>
                 <tr>
@@ -484,6 +486,63 @@ export default function AlbumManagementClient({
                 ))}
               </tbody>
             </table>
+            <AdminMobileList
+              selectAll={{
+                checked: isAllSelected,
+                indeterminate: isSomeSelected,
+                onChange: handleSelectAll,
+              }}
+              items={list.pageRows.map((album) => ({
+                key: album.id,
+                media: album.coverUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={album.coverUrl}
+                    alt=""
+                    className="h-10 w-10 flex-none rounded-md object-cover"
+                  />
+                ) : undefined,
+                title: album.name ?? `VocaDB #${album.vocadb_id}`,
+                meta: `순서 ${album.order} · VocaDB #${album.vocadb_id}`,
+                checked: selectedIds.has(album.id),
+                onCheck: () => handleSelectOne(album.id),
+                checkLabel: `VocaDB #${album.vocadb_id} 선택`,
+                toggle: (
+                  <AdminSwitch
+                    checked={album.is_featured}
+                    onChange={() => toggleFeatured(album)}
+                    label={`VocaDB #${album.vocadb_id} 추천 노출`}
+                    disabled={togglingId === album.id}
+                  />
+                ),
+                onEdit: () => openEdit(album),
+                onDelete: () => {
+                  setDeleteError(null);
+                  setDeleteTarget({
+                    ids: [album.id],
+                    name: `VocaDB #${album.vocadb_id} 앨범`,
+                  });
+                },
+                details: [
+                  { label: "추천 코멘트", value: album.comment || "-" },
+                  { label: "순서", value: album.order },
+                  {
+                    label: "VocaDB ID",
+                    value: (
+                      <a
+                        href={`https://vocadb.net/Al/${album.vocadb_id}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-mono text-[var(--accent)] hover:underline"
+                      >
+                        #{album.vocadb_id}
+                      </a>
+                    ),
+                  },
+                ],
+              }))}
+            />
+            </>
           )}
         </AdminPanel>
       </div>

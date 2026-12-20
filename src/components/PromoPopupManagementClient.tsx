@@ -9,6 +9,7 @@ import {
   AdminError,
   AdminField,
   AdminFormModal,
+  AdminMobileList,
   AdminPageHead,
   AdminSelectAllCheckbox,
   AdminPager,
@@ -317,6 +318,7 @@ export default function PromoPopupManagementClient({
         {list.pageRows.length === 0 ? (
           <AdminEmpty />
         ) : (
+          <>
           <table className="admin-table">
             <thead>
               <tr>
@@ -400,6 +402,87 @@ export default function PromoPopupManagementClient({
               })}
             </tbody>
           </table>
+          <AdminMobileList
+            selectAll={{
+              checked: isAllSelected,
+              indeterminate: isSomeSelected,
+              onChange: handleSelectAll,
+            }}
+            items={list.pageRows.map((popup) => {
+              const status = statusOf(popup);
+              const scope = popup.display_scope === "home" ? "메인만" : "전체";
+              return {
+                key: popup.id,
+                media: popup.image_url ? (
+                  // 어드민 썸네일 미리보기 (임의 https 이미지)
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={popup.image_url}
+                    alt=""
+                    className="h-12 w-[72px] flex-none rounded-[8px] border border-[var(--line)] object-cover"
+                  />
+                ) : undefined,
+                title: popup.title,
+                meta: (
+                  <>
+                    <AdminBadge tone={status.tone}>{status.label}</AdminBadge>
+                    <span>
+                      {scope} · {formatPeriod(popup)} · 우선순위 {popup.priority}
+                    </span>
+                  </>
+                ),
+                checked: selectedIds.has(popup.id),
+                onCheck: () => handleSelectOne(popup.id),
+                checkLabel: `${popup.title} 선택`,
+                toggle: (
+                  <AdminSwitch
+                    checked={popup.is_active}
+                    onChange={(next) => handleToggleActive(popup, next)}
+                    label={`${popup.title} 켜기/끄기`}
+                  />
+                ),
+                onEdit: () => openModal(popup),
+                editLabel: "수정",
+                onDelete: () => {
+                  setDeleteError(null);
+                  setDeleteTarget({ ids: [popup.id], name: popup.title });
+                },
+                deleteLabel: "삭제",
+                details: [
+                  { label: "설명", value: popup.description || "-" },
+                  { label: "상태", value: status.label },
+                  { label: "노출 페이지", value: scope },
+                  { label: "노출 기간", value: formatPeriod(popup) },
+                  { label: "우선순위", value: popup.priority },
+                  { label: "버튼 문구", value: popup.button_label || "-" },
+                  {
+                    label: "링크",
+                    value: popup.link_url ? (
+                      <a
+                        href={popup.link_url}
+                        target={popup.link_url.startsWith("http") ? "_blank" : undefined}
+                        rel={popup.link_url.startsWith("http") ? "noopener noreferrer" : undefined}
+                        className="break-all text-[var(--accent)] underline"
+                      >
+                        {popup.link_url}
+                      </a>
+                    ) : (
+                      "-"
+                    ),
+                  },
+                  {
+                    label: "이미지 URL",
+                    value: popup.image_url ? (
+                      <span className="break-all">{popup.image_url}</span>
+                    ) : (
+                      "-"
+                    ),
+                  },
+                ],
+              };
+            })}
+          />
+          </>
         )}
       </AdminPanel>
       <AdminPager page={list.page} totalPages={list.totalPages} onPageChange={list.setPage} />

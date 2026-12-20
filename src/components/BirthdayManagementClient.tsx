@@ -9,6 +9,7 @@ import {
   AdminError,
   AdminField,
   AdminFormModal,
+  AdminMobileList,
   AdminPageHead,
   AdminSelectAllCheckbox,
   AdminPager,
@@ -206,6 +207,7 @@ export default function BirthdayManagementClient({ initialBirthdays }: BirthdayM
         {list.pageRows.length === 0 ? (
           <AdminEmpty />
         ) : (
+          <>
           <table className="admin-table">
             <thead>
               <tr>
@@ -271,6 +273,46 @@ export default function BirthdayManagementClient({ initialBirthdays }: BirthdayM
               })}
             </tbody>
           </table>
+          <AdminMobileList
+            selectAll={{
+              checked: isAllSelected,
+              indeterminate: isSomeSelected,
+              onChange: handleSelectAll,
+            }}
+            items={list.pageRows.map((birthday) => {
+              const info = birthdayInfo(birthday.date);
+              return {
+                key: birthday.id,
+                media: (
+                  <span
+                    className="h-2.5 w-2.5 flex-none rounded-full"
+                    style={{ backgroundColor: birthday.color }}
+                    aria-hidden
+                  />
+                ),
+                title: birthday.name,
+                meta: (
+                  <>
+                    <span className="font-mono">{info.mmdd}</span>
+                    <AdminBadge tone={info.diff === 0 ? "pink" : "mint"}>
+                      {info.label}
+                    </AdminBadge>
+                  </>
+                ),
+                checked: selectedIds.has(birthday.id),
+                onCheck: () => handleSelectOne(birthday.id),
+                checkLabel: `${birthday.name} 선택`,
+                onEdit: () => openModal(birthday),
+                editLabel: `${birthday.name} 수정`,
+                onDelete: () => {
+                  setDeleteError(null);
+                  setDeleteTarget({ ids: [birthday.id], name: birthday.name });
+                },
+                deleteLabel: `${birthday.name} 삭제`,
+              };
+            })}
+          />
+          </>
         )}
       </AdminPanel>
       <AdminPager page={list.page} totalPages={list.totalPages} onPageChange={list.setPage} />

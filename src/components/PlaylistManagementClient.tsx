@@ -12,6 +12,7 @@ import {
   AdminError,
   AdminField,
   AdminFormModal,
+  AdminMobileList,
   AdminPageHead,
   AdminSelectAllCheckbox,
   AdminPager,
@@ -497,6 +498,7 @@ export default function PlaylistManagementClient({
           {list.pageRows.length === 0 ? (
             <AdminEmpty message="표시할 플레이리스트가 없습니다" />
           ) : (
+            <>
             <table className="admin-table min-w-[820px]">
                 <thead>
                   <tr>
@@ -536,6 +538,73 @@ export default function PlaylistManagementClient({
                     ))}
                 </tbody>
             </table>
+            <AdminMobileList
+              selectAll={{
+                checked: isAllSelected,
+                indeterminate: isSomeSelected,
+                onChange: handleSelectAll,
+              }}
+              items={list.pageRows.map((playlist) => ({
+                key: playlist.id,
+                title: playlist.name,
+                meta: (
+                  <>
+                    <AdminBadge
+                      tone={playlist.platform === "youtube" ? "mint" : "neutral"}
+                    >
+                      {playlist.platform === "youtube" ? "YouTube" : "Spotify"}
+                    </AdminBadge>
+                    {playlist.platform !== "youtube" && (
+                      <AdminBadge tone="warn">공개 미표시</AdminBadge>
+                    )}
+                    <span className="min-w-0 truncate">
+                      {playlist.creator || "제작자 없음"}
+                    </span>
+                  </>
+                ),
+                checked: selectedIds.has(playlist.id),
+                onCheck: () => handleSelectOne(playlist.id),
+                checkLabel: `${playlist.name} 선택`,
+                toggle: (
+                  <AdminSwitch
+                    checked={playlist.is_slider}
+                    onChange={() => toggleSlider(playlist)}
+                    label={`${playlist.name} 추천 노출`}
+                    disabled={togglingId === playlist.id}
+                  />
+                ),
+                onEdit: () => openModal(playlist),
+                onDelete: () =>
+                  requestDelete({ ids: [playlist.id], name: playlist.name }),
+                details: [
+                  {
+                    label: "플랫폼",
+                    value:
+                      playlist.platform === "youtube" ? "YouTube" : "Spotify",
+                  },
+                  {
+                    label: "플레이리스트 ID",
+                    value: (
+                      <span className="break-all font-mono text-xs">
+                        {playlist.playlist_id}
+                      </span>
+                    ),
+                  },
+                  { label: "제작자", value: playlist.creator || "-" },
+                  { label: "설명", value: playlist.description || "-" },
+                  {
+                    label: "순서",
+                    value:
+                      playlists.findIndex((p) => p.id === playlist.id) + 1,
+                  },
+                  {
+                    label: "추천 노출",
+                    value: playlist.is_slider ? "노출" : "미노출",
+                  },
+                ],
+              }))}
+            />
+            </>
           )}
         </AdminPanel>
       </div>

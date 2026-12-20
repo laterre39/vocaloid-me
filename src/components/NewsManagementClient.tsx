@@ -10,6 +10,7 @@ import {
   AdminError,
   AdminField,
   AdminFormModal,
+  AdminMobileList,
   AdminPageHead,
   AdminSelectAllCheckbox,
   AdminPager,
@@ -240,6 +241,7 @@ export default function NewsManagementClient({
         {list.pageRows.length === 0 ? (
           <AdminEmpty message="표시할 뉴스가 없습니다" />
         ) : (
+          <>
           <table className="admin-table min-w-[760px]">
             <thead>
               <tr>
@@ -322,6 +324,63 @@ export default function NewsManagementClient({
               ))}
             </tbody>
           </table>
+          <AdminMobileList
+            selectAll={{
+              checked: isAllSelected,
+              indeterminate: isSomeSelected,
+              onChange: handleSelectAll,
+            }}
+            items={list.pageRows.map((news) => ({
+              key: news.id,
+              title: news.title_kr || news.title_jp,
+              meta: (
+                <>
+                  <AdminBadge tone={news.category === "miku" ? "mint" : "neutral"}>
+                    {categoryLabel(news.category)}
+                  </AdminBadge>
+                  <span className="font-mono">
+                    {news.date.slice(0, 10).replaceAll("-", ".")}
+                  </span>
+                </>
+              ),
+              checked: selectedIds.has(news.id),
+              onCheck: () => handleSelectOne(news.id),
+              checkLabel: `${news.title_kr || news.title_jp} 선택`,
+              onEdit: () => openModal(news),
+              editLabel: "수정",
+              onDelete: () => {
+                setDeleteError(null);
+                setDeleteTarget({
+                  ids: [news.id],
+                  name: news.title_kr || news.title_jp,
+                });
+              },
+              deleteLabel: "삭제",
+              details: [
+                { label: "제목 (한국어)", value: news.title_kr || "-" },
+                { label: "제목 (일본어)", value: news.title_jp || "-" },
+                { label: "카테고리", value: categoryLabel(news.category) },
+                {
+                  label: "날짜",
+                  value: news.date.slice(0, 10).replaceAll("-", "."),
+                },
+                {
+                  label: "링크",
+                  value: (
+                    <a
+                      href={news.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="break-all text-[var(--accent)] underline"
+                    >
+                      {news.url}
+                    </a>
+                  ),
+                },
+              ],
+            }))}
+          />
+          </>
         )}
       </AdminPanel>
       <AdminPager

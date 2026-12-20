@@ -10,6 +10,7 @@ import {
   AdminError,
   AdminField,
   AdminFormModal,
+  AdminMobileList,
   AdminPageHead,
   AdminSelectAllCheckbox,
   AdminPager,
@@ -318,6 +319,7 @@ export default function CommunityManagementClient({
         {list.pageRows.length === 0 ? (
           <AdminEmpty />
         ) : (
+          <>
           <table className="admin-table">
               <thead>
                 <tr>
@@ -350,6 +352,52 @@ export default function CommunityManagementClient({
                   ))}
               </tbody>
           </table>
+          <AdminMobileList
+            selectAll={{
+              checked: isAllSelected,
+              indeterminate: isSomeSelected,
+              onChange: handleSelectAll,
+            }}
+            items={list.pageRows.map((community) => ({
+              key: community.id,
+              title: community.name,
+              meta: (
+                <span className="min-w-0 truncate">
+                  {community.description ||
+                    `순서 ${communities.findIndex((c) => c.id === community.id) + 1}`}
+                </span>
+              ),
+              checked: selectedIds.has(community.id),
+              onCheck: () => handleSelectOne(community.id),
+              checkLabel: `${community.name} 선택`,
+              onEdit: () => openModal(community),
+              onDelete: () => requestDelete([community.id], community.name),
+              details: [
+                { label: "설명", value: community.description || "-" },
+                {
+                  label: "링크",
+                  value: (
+                    <a
+                      href={community.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="break-all text-[var(--accent)] hover:underline"
+                    >
+                      {community.url
+                        .replace(/^https?:\/\//, "")
+                        .replace(/\/$/, "")}
+                    </a>
+                  ),
+                },
+                {
+                  label: "순서",
+                  value:
+                    communities.findIndex((c) => c.id === community.id) + 1,
+                },
+              ],
+            }))}
+          />
+          </>
         )}
       </AdminPanel>
       <AdminPager page={list.page} totalPages={list.totalPages} onPageChange={list.setPage} />

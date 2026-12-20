@@ -5,8 +5,8 @@
  * 색은 사이트 토큰, 테두리는 1.5px 기준을 따른다.
  */
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, Plus, Search, Trash2, X } from "lucide-react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { ChevronDown, ChevronLeft, ChevronRight, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { useModalFocusTrap } from "@/hooks/useModalFocusTrap";
 import { AnimatePresence } from "motion/react";
 import { AnimatedOverlay } from "@/components/motion";
@@ -130,33 +130,8 @@ export function AdminToolbar({
 }
 
 export function AdminPanel({ children }: { children: ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null);
-
-  // 모바일 카드 목록에서 각 셀 앞에 열 이름을 붙일 수 있도록
-  // thead의 열 이름을 tbody 셀 data-label로 복사한다.
-  useEffect(() => {
-    const panel = ref.current;
-    if (!panel) return;
-    panel.querySelectorAll("table.admin-table").forEach((table) => {
-      const labels = Array.from(table.querySelectorAll("thead th")).map(
-        (th) => th.textContent?.trim() ?? "",
-      );
-      table.querySelectorAll("tbody tr").forEach((row) => {
-        Array.from(row.children).forEach((cell, index) => {
-          const label = labels[index];
-          if (label && label !== "관리") {
-            (cell as HTMLElement).dataset.label = label;
-          }
-        });
-      });
-    });
-  }, [children]);
-
   return (
-    <div
-      ref={ref}
-      className="admin-panel overflow-x-auto rounded-[14px] border-[1.5px] border-[var(--line)] bg-[var(--card)]"
-    >
+    <div className="admin-panel overflow-x-auto rounded-[14px] border-[1.5px] border-[var(--line)] bg-[var(--card)] max-[820px]:overflow-x-visible">
       {children}
     </div>
   );
@@ -305,6 +280,196 @@ export function AdminRowActions({
   );
 }
 
+
+export interface AdminMobileItem {
+  key: string | number;
+  /** 썸네일/아바타 등 왼쪽 미디어 */
+  media?: ReactNode;
+  title: ReactNode;
+  /** 핵심 메타 한 줄 (상태 배지 등) */
+  meta?: ReactNode;
+  checked?: boolean;
+  onCheck?: () => void;
+  checkLabel?: string;
+  /** 켜기/끄기 등 토글 (AdminSwitch) */
+  toggle?: ReactNode;
+  onEdit?: () => void;
+  editLabel?: string;
+  onDelete?: () => void;
+  deleteLabel?: string;
+  /** 있으면 행 탭 시 세부 필드 2열 그리드 + 수정/삭제 버튼이 펼쳐진다 */
+  details?: { label: string; value: ReactNode }[];
+}
+
+/**
+ * 모바일 전용 컴팩트 리스트 (820px 이하에서만 표시).
+ * PC 표를 변환하지 않고 행마다 제목 한 줄 + 핵심 메타 한 줄만 보여주며,
+ * 정보량 많은 화면은 details로 펼쳐서 본다.
+ */
+export function AdminMobileList({
+  items,
+  selectAll,
+}: {
+  items: AdminMobileItem[];
+  selectAll?: {
+    checked: boolean;
+    indeterminate: boolean;
+    onChange: (checked: boolean) => void;
+  };
+}) {
+  const [expanded, setExpanded] = useState<Set<string | number>>(new Set());
+  const toggleExpand = (key: string | number) =>
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+
+  const iconBtn =
+    "grid h-[34px] w-[34px] flex-none place-items-center rounded-[9px] border-[1.5px] border-[var(--line)] bg-[var(--card)] text-[var(--muted)] transition-colors hover:border-miku-400 hover:text-[var(--accent)]";
+
+  return (
+    <div className="min-[821px]:hidden">
+      {selectAll && (
+        <label className="flex items-center gap-2 border-b border-[var(--line)] px-3.5 py-2.5 text-[12.5px] font-bold text-[var(--muted)]">
+          <AdminSelectAllCheckbox
+            checked={selectAll.checked}
+            indeterminate={selectAll.indeterminate}
+            onChange={selectAll.onChange}
+            ariaLabel="전체 선택"
+          />
+          전체 선택
+        </label>
+      )}
+      <ul className="divide-y divide-[var(--line)]">
+        {items.map((item) => {
+          const isOpen = expanded.has(item.key);
+          const expandable = !!item.details && item.details.length > 0;
+          const main = (
+            <>
+              <span className="block truncate text-sm font-bold text-[var(--ink)]">
+                {item.title}
+              </span>
+              {item.meta && (
+                <span className="mt-[3px] flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-[var(--muted)]">
+                  {item.meta}
+                </span>
+              )}
+            </>
+          );
+          return (
+            <li
+              key={item.key}
+              className={item.checked ? "bg-[var(--mint-chip)]/60" : undefined}
+            >
+              <div className="flex items-center gap-2.5 px-3.5 py-3">
+                {item.onCheck && (
+                  <input
+                    type="checkbox"
+                    checked={!!item.checked}
+                    onChange={item.onCheck}
+                    aria-label={item.checkLabel ?? "선택"}
+                    className="h-[18px] w-[18px] flex-none cursor-pointer accent-miku-400"
+                  />
+                )}
+                {item.media}
+                {expandable ? (
+                  <button
+                    type="button"
+                    onClick={() => toggleExpand(item.key)}
+                    aria-expanded={isOpen}
+                    className="min-w-0 flex-1 text-left"
+                  >
+                    {main}
+                  </button>
+                ) : (
+                  <div className="min-w-0 flex-1">{main}</div>
+                )}
+                {item.toggle}
+                {expandable ? (
+                  <button
+                    type="button"
+                    onClick={() => toggleExpand(item.key)}
+                    aria-expanded={isOpen}
+                    aria-label={isOpen ? "접기" : "펼치기"}
+                    className="flex-none p-1 text-[var(--muted)]"
+                  >
+                    <ChevronDown
+                      className={`h-5 w-5 transition-transform ${isOpen ? "rotate-180" : ""}`}
+                      aria-hidden
+                    />
+                  </button>
+                ) : (
+                  <>
+                    {item.onEdit && (
+                      <button
+                        type="button"
+                        onClick={item.onEdit}
+                        aria-label={item.editLabel ?? "수정"}
+                        className={iconBtn}
+                      >
+                        <Pencil className="h-4 w-4" aria-hidden />
+                      </button>
+                    )}
+                    {item.onDelete && (
+                      <button
+                        type="button"
+                        onClick={item.onDelete}
+                        aria-label={item.deleteLabel ?? "삭제"}
+                        className={`${iconBtn} hover:!border-[var(--danger)] hover:!text-[var(--danger-ink)]`}
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden />
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
+              {expandable && isOpen && (
+                <div className="px-3.5 pb-3.5">
+                  <dl className="grid grid-cols-2 gap-x-3.5 gap-y-2.5 rounded-[10px] border border-[var(--line)] bg-[var(--surface)] px-3.5 py-3">
+                    {item.details!.map((detail) => (
+                      <div key={detail.label} className="min-w-0">
+                        <dt className="mb-0.5 text-[11px] font-bold text-[var(--muted)]">
+                          {detail.label}
+                        </dt>
+                        <dd className="break-words text-[12.5px] text-[var(--ink)]">
+                          {detail.value}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                  {(item.onEdit || item.onDelete) && (
+                    <div className="mt-2.5 flex gap-2">
+                      {item.onEdit && (
+                        <button
+                          type="button"
+                          onClick={item.onEdit}
+                          className="admin-small-btn flex-1 !min-h-[38px]"
+                        >
+                          {item.editLabel ?? "수정"}
+                        </button>
+                      )}
+                      {item.onDelete && (
+                        <button
+                          type="button"
+                          onClick={item.onDelete}
+                          className="admin-small-btn admin-small-btn-danger flex-1 !min-h-[38px]"
+                        >
+                          {item.deleteLabel ?? "삭제"}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
 
 /** 전체선택 체크박스: 일부만 선택되면 indeterminate(—) 표시 */
 export function AdminSelectAllCheckbox({

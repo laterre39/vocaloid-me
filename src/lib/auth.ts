@@ -135,12 +135,12 @@ export const authOptions: NextAuthOptions = {
       if (existingUser) return true;
 
       // 신규 가입 시 화이트리스트 체크
-      const whitelisted = await prisma.whiteList.findUnique({
-        where: { email },
+      const whitelisted = await prisma.whiteList.findFirst({
+        where: { email: { equals: email, mode: "insensitive" } },
       });
 
-      // 화이트리스트에 있으면 가입 허용, 없으면 차단
-      return !!whitelisted;
+      // 화이트리스트에 있으면 가입 허용, 없으면 오류 안내 페이지로
+      return whitelisted ? true : "/auth/error?error=AccessDenied";
     },
     async session({ session, user }) {
       if (session.user) {

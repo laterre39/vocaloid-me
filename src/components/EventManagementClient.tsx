@@ -10,6 +10,7 @@ import {
   AdminError,
   AdminField,
   AdminFormModal,
+  AdminMobileList,
   AdminPageHead,
   AdminSelectAllCheckbox,
   AdminPager,
@@ -267,6 +268,7 @@ export default function EventManagementClient({
         {list.pageRows.length === 0 ? (
           <AdminEmpty message="표시할 이벤트가 없습니다" />
         ) : (
+          <>
           <table className="admin-table min-w-[760px]">
             <thead>
               <tr>
@@ -344,6 +346,55 @@ export default function EventManagementClient({
               ))}
             </tbody>
           </table>
+          <AdminMobileList
+            selectAll={{
+              checked: isAllSelected,
+              indeterminate: isSomeSelected,
+              onChange: handleSelectAll,
+            }}
+            items={list.pageRows.map((event) => ({
+              key: event.id,
+              title: event.name,
+              meta: (
+                <>
+                  {ddayBadge(event)}
+                  <span className="font-mono">
+                    {formatDate(event.start_date)} ~ {formatDate(event.end_date)}
+                  </span>
+                </>
+              ),
+              checked: selectedIds.has(event.id),
+              onCheck: () => handleSelectOne(event.id),
+              checkLabel: `${event.name} 선택`,
+              onEdit: () => openModal(event),
+              editLabel: "수정",
+              onDelete: () => {
+                setDeleteError(null);
+                setDeleteTarget({ ids: [event.id], name: event.name });
+              },
+              deleteLabel: "삭제",
+              details: [
+                { label: "상태", value: eventStatus(event, today) },
+                { label: "시작일", value: formatDate(event.start_date) },
+                { label: "종료일", value: formatDate(event.end_date) },
+                {
+                  label: "링크",
+                  value: (
+                    <a
+                      href={event.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="break-all text-[var(--accent)] underline"
+                    >
+                      {event.url}
+                    </a>
+                  ),
+                },
+                { label: "코멘트", value: event.comment || "-" },
+              ],
+            }))}
+          />
+          </>
         )}
       </AdminPanel>
       <AdminPager

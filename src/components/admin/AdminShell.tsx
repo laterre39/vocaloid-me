@@ -129,8 +129,9 @@ export function AdminShell({
 
   let lastGroup = "";
 
+  // content-start: 짧은 페이지에서 auto 행이 늘어나 상단 메뉴와 본문 사이가 벌어지는 것을 막는다
   return (
-    <div className="grid min-h-dvh grid-cols-[minmax(0,1fr)] bg-[var(--surface)] min-[821px]:grid-cols-[248px_minmax(0,1fr)]">
+    <div className="grid min-h-dvh grid-cols-[minmax(0,1fr)] content-start bg-[var(--surface)] min-[821px]:grid-cols-[248px_minmax(0,1fr)]">
       <aside className="flex min-w-0 max-w-full flex-col gap-1 overflow-hidden border-b-[1.5px] border-[var(--line)] bg-[var(--card)] px-4 pb-3 pt-4 min-[821px]:sticky min-[821px]:top-0 min-[821px]:h-dvh min-[821px]:overflow-visible min-[821px]:border-b-0 min-[821px]:border-r-[1.5px] min-[821px]:px-3.5 min-[821px]:py-5">
         <div className="flex items-center gap-2.5 px-2 pb-3 min-[821px]:pb-[18px]">
           <LogoMark className="h-9 w-9 flex-none" />

@@ -11,6 +11,7 @@ import {
   AdminError,
   AdminField,
   AdminFormModal,
+  AdminMobileList,
   AdminPageHead,
   AdminSelectAllCheckbox,
   AdminPager,
@@ -213,6 +214,7 @@ export default function PickManagementClient({
         {list.pageRows.length === 0 ? (
           <AdminEmpty message="표시할 추천곡이 없습니다" />
         ) : (
+          <>
           <table className="admin-table min-w-[640px]">
             <thead>
               <tr>
@@ -287,6 +289,57 @@ export default function PickManagementClient({
               ))}
             </tbody>
           </table>
+          <AdminMobileList
+            selectAll={{
+              checked: isAllSelected,
+              indeterminate: isSomeSelected,
+              onChange: handleSelectAll,
+            }}
+            items={list.pageRows.map((pick) => ({
+              key: pick.id,
+              media: (
+                <div className="relative h-[42px] w-[72px] flex-none overflow-hidden rounded-[8px] border-[1.5px] border-[var(--line)] bg-black">
+                  <Image
+                    src={`https://img.youtube.com/vi/${pick.video_id}/mqdefault.jpg`}
+                    alt=""
+                    fill
+                    sizes="72px"
+                    onLoad={(e) => handleYouTubeThumbLoad(e, pick.video_id)}
+                    className="object-cover"
+                  />
+                </div>
+              ),
+              title: pick.comment?.trim() || pick.video_id,
+              meta: <span className="font-mono">{pick.video_id}</span>,
+              checked: selectedIds.has(pick.id),
+              onCheck: () => handleSelectOne(pick.id),
+              checkLabel: `${pick.video_id} 선택`,
+              onEdit: () => openModal(pick),
+              editLabel: "수정",
+              onDelete: () => {
+                setDeleteError(null);
+                setDeleteTarget({ ids: [pick.id], name: pick.video_id });
+              },
+              deleteLabel: "삭제",
+              details: [
+                {
+                  label: "유튜브 ID",
+                  value: (
+                    <a
+                      href={`https://www.youtube.com/watch?v=${pick.video_id}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="break-all font-mono text-[var(--accent)] underline"
+                    >
+                      {pick.video_id}
+                    </a>
+                  ),
+                },
+                { label: "설명", value: pick.comment || "-" },
+              ],
+            }))}
+          />
+          </>
         )}
       </AdminPanel>
       <AdminPager

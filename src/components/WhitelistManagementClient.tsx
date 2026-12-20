@@ -8,6 +8,7 @@ import {
   AdminEmpty,
   AdminError,
   AdminField,
+  AdminMobileList,
   AdminPager,
   AdminPanel,
   AdminSelectAllCheckbox,
@@ -172,6 +173,7 @@ export default function WhitelistManagementClient({
           {list.pageRows.length === 0 ? (
             <AdminEmpty message="등록된 화이트리스트가 없습니다" />
           ) : (
+            <>
             <table className="admin-table">
               <thead>
                 <tr>
@@ -217,6 +219,27 @@ export default function WhitelistManagementClient({
                 ))}
               </tbody>
             </table>
+            <AdminMobileList
+              selectAll={{
+                checked: isAllSelected,
+                indeterminate: isSomeSelected,
+                onChange: handleSelectAll,
+              }}
+              items={list.pageRows.map((entry) => ({
+                key: entry.id,
+                title: entry.email,
+                meta: entry.memo || "—",
+                checked: selectedIds.has(entry.id),
+                onCheck: () => handleSelectOne(entry.id),
+                checkLabel: `${entry.email} 선택`,
+                onDelete: () => {
+                  setDeleteError(null);
+                  setDeleteTarget({ ids: [entry.id], name: entry.email });
+                },
+                deleteLabel: `${entry.email} 삭제`,
+              }))}
+            />
+            </>
           )}
         </AdminPanel>
         <AdminPager page={list.page} totalPages={list.totalPages} onPageChange={list.setPage} />

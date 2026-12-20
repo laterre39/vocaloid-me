@@ -2,7 +2,7 @@ import { NextAuthOptions } from "next-auth";
 import GoogleProvider from "next-auth/providers/google";
 import NaverProvider from "next-auth/providers/naver";
 import { PrismaAdapter } from "@next-auth/prisma-adapter";
-import type { Adapter } from "next-auth/adapters";
+import type { Adapter, AdapterUser } from "next-auth/adapters";
 import prisma from "@/lib/prisma";
 import { ADMIN_PERMISSIONS } from "@/lib/permissions";
 
@@ -22,16 +22,33 @@ const USER_SELECT = {
   role: true,
 } as const;
 
+type SelectedUser = {
+  id: string;
+  name: string | null;
+  email: string | null;
+  emailVerified: Date | null;
+  image: string | null;
+  role: string;
+};
+
+// AdapterUser.email은 string이라 nullable인 DB email을 변환한다.
+function toAdapterUser<T extends SelectedUser>(user: T): AdapterUser & { role: string };
+function toAdapterUser(user: null): null;
+function toAdapterUser(user: SelectedUser | null) {
+  if (!user) return null;
+  return { ...user, email: user.email ?? "" };
+}
+
 function createAdapter(): Adapter {
   const base = PrismaAdapter(prisma);
   return {
     ...base,
     createUser: (data: Parameters<NonNullable<Adapter["createUser"]>>[0]) =>
-      prisma.user.create({ data, select: USER_SELECT }),
+      prisma.user.create({ data, select: USER_SELECT }).then(toAdapterUser),
     getUser: (id: string) =>
-      prisma.user.findUnique({ where: { id }, select: USER_SELECT }),
+      prisma.user.findUnique({ where: { id }, select: USER_SELECT }).then(toAdapterUser),
     getUserByEmail: (email: string) =>
-      prisma.user.findUnique({ where: { email }, select: USER_SELECT }),
+      prisma.user.findUnique({ where: { email }, select: USER_SELECT }).then(toAdapterUser),
     getUserByAccount: async ({ provider, providerAccountId }) => {
       const account = await prisma.account.findUnique({
         where: {
@@ -39,12 +56,12 @@ function createAdapter(): Adapter {
         },
         select: { user: { select: USER_SELECT } },
       });
-      return account?.user ?? null;
+      return toAdapterUser(account?.user ?? null);
     },
     updateUser: ({ id, ...data }: Parameters<NonNullable<Adapter["updateUser"]>>[0]) =>
-      prisma.user.update({ where: { id }, data, select: USER_SELECT }),
+      prisma.user.update({ where: { id }, data, select: USER_SELECT }).then(toAdapterUser),
     deleteUser: (id: string) =>
-      prisma.user.delete({ where: { id }, select: USER_SELECT }),
+      prisma.user.delete({ where: { id }, select: USER_SELECT }).then(toAdapterUser),
     getSessionAndUser: async (sessionToken: string) => {
       const sessionAndUser = await prisma.session.findUnique({
         where: { sessionToken },
@@ -52,7 +69,7 @@ function createAdapter(): Adapter {
       });
       if (!sessionAndUser) return null;
       const { user, ...session } = sessionAndUser;
-      return { user, session };
+      return { user: toAdapterUser(user), session };
     },
   };
 }

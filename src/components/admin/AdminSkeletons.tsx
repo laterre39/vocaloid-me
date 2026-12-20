@@ -73,7 +73,7 @@ function PageHeadSkeleton({ withAction = false }: { withAction?: boolean }) {
         </div>
         <Bar className="ml-[19px] mt-[9px] h-4 w-64 max-w-[70vw]" />
       </div>
-      {withAction && <Bar className="ml-[19px] h-10 w-28 rounded-[10px] sm:ml-auto" />}
+      {withAction && <Bar className="ml-auto h-10 w-28 rounded-[10px]" />}
     </div>
   );
 }
@@ -137,42 +137,83 @@ export function AdminDashboardSkeleton() {
   );
 }
 
-/** 관리 화면(/admin/*): 제목 + 검색/필터 툴바 + 표. */
+/**
+ * 관리 화면(/admin/*): 제목 + 검색/필터 툴바 + 목록.
+ * 데스크톱(821px 이상)은 표 형태, 모바일(820px 이하)은
+ * AdminMobileList와 같은 컴팩트 리스트 행 형태(제목 한 줄 + 메타 한 줄)로
+ * 나눠서 실제 화면과 모양이 어긋나지 않게 한다.
+ */
 export function AdminListSkeleton() {
   return (
     <div role="status" aria-label="관리 페이지를 불러오는 중">
       <PageHeadSkeleton withAction />
 
-      {/* 검색·필터 툴바 */}
-      <div className="mb-3.5 flex flex-wrap items-center gap-2.5">
+      {/* 검색·필터 툴바 (모바일: 검색 전체 너비 + 아래 칩 줄) */}
+      <div className="mb-3.5 min-[821px]:hidden">
+        <Bar className="h-10 w-full rounded-[10px]" />
+        <div className="mt-2.5 flex items-center gap-1.5">
+          <Bar className="h-9 w-16 rounded-full" />
+          <Bar className="h-9 w-20 rounded-full" />
+          <Bar className="ml-auto h-3.5 w-14" />
+        </div>
+      </div>
+      {/* 검색·필터 툴바 (데스크톱) */}
+      <div className="mb-3.5 flex flex-wrap items-center gap-2.5 max-[820px]:hidden">
         <Bar className="h-10 min-w-[200px] max-w-[360px] flex-1 rounded-[10px]" />
         <Bar className="h-10 w-24 rounded-full" />
         <Bar className="h-10 w-24 rounded-full" />
       </div>
 
-      {/* 표 */}
       <div className="overflow-hidden rounded-[14px] border-[1.5px] border-[var(--line)] bg-[var(--card)]">
-        <div className="flex items-center gap-4 border-b border-[var(--line)] px-4 py-3">
-          <Bar className="h-4 w-4" />
-          <Bar className="h-3.5 w-24" />
-          <Bar className="hidden h-3.5 w-32 sm:block" />
-          <Bar className="ml-auto h-3.5 w-16" />
-        </div>
-        {Array.from({ length: 6 }).map((_, i) => (
-          <div
-            key={i}
-            className="flex items-center gap-4 border-b border-[var(--line)] px-4 py-3.5 last:border-b-0"
-          >
-            <Bar className="h-4 w-4" />
-            <Bar className="h-10 w-10 rounded-lg" />
-            <div className="min-w-0 flex-1">
-              <Bar className="h-4 w-2/5 min-w-24" />
-              <Bar className="mt-1.5 h-3.5 w-1/4 min-w-16" />
-            </div>
-            <Bar className="hidden h-8 w-14 rounded-lg sm:block" />
-            <Bar className="hidden h-8 w-14 rounded-lg sm:block" />
+        {/* 모바일 전용 리스트 행 */}
+        <div className="min-[821px]:hidden">
+          <div className="flex items-center gap-2 border-b border-[var(--line)] px-3.5 py-2.5">
+            <Bar className="h-[18px] w-[18px] rounded-[5px]" />
+            <Bar className="h-3.5 w-14" />
           </div>
-        ))}
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div
+              key={i}
+              className="flex items-center gap-2.5 border-b border-[var(--line)] px-3.5 py-3 last:border-b-0"
+            >
+              <Bar className="h-[18px] w-[18px] flex-none rounded-[5px]" />
+              <Bar className="h-10 w-14 flex-none rounded-lg" />
+              <div className="min-w-0 flex-1">
+                <Bar className="h-3.5 w-3/5 min-w-24" />
+                <div className="mt-[5px] flex items-center gap-1.5">
+                  <Bar className="h-[18px] w-14 flex-none rounded-full" />
+                  <Bar className="h-3 w-24" />
+                </div>
+              </div>
+              <Bar className="h-[34px] w-[34px] flex-none rounded-[9px]" />
+            </div>
+          ))}
+        </div>
+
+        {/* 데스크톱 표 */}
+        <div className="max-[820px]:hidden">
+          <div className="flex items-center gap-4 border-b border-[var(--line)] px-4 py-3">
+            <Bar className="h-4 w-4" />
+            <Bar className="h-3.5 w-24" />
+            <Bar className="h-3.5 w-32" />
+            <Bar className="ml-auto h-3.5 w-16" />
+          </div>
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div
+              key={i}
+              className="flex items-center gap-4 border-b border-[var(--line)] px-4 py-3.5 last:border-b-0"
+            >
+              <Bar className="h-4 w-4" />
+              <Bar className="h-10 w-10 rounded-lg" />
+              <div className="min-w-0 flex-1">
+                <Bar className="h-4 w-2/5 min-w-24" />
+                <Bar className="mt-1.5 h-3.5 w-1/4 min-w-16" />
+              </div>
+              <Bar className="h-8 w-14 rounded-lg" />
+              <Bar className="h-8 w-14 rounded-lg" />
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );

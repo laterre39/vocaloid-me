@@ -11,6 +11,7 @@
  */
 
 import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
+import { createPortal } from 'react-dom';
 import { MotionConfig, motion } from 'motion/react';
 
 export const EASE_OUT = [0.22, 1, 0.36, 1] as const;
@@ -68,6 +69,10 @@ export function AnimatedOverlay({
   variant?: 'sheet' | 'center';
   children: ReactNode;
 }) {
+  // body 포털로 렌더해 부모의 쌓임 맥락(sticky 사이드바, transform 등)에 갇히지 않게 한다.
+  // 갇히면 backdrop z-index가 아무리 커도 본문의 입력창·스위치가 딤 위에 떠 보인다.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
   const isDesktop = useMinWidth('(min-width: 640px)');
   const panelInitial =
     variant === 'sheet' && !isDesktop
@@ -78,7 +83,9 @@ export function AnimatedOverlay({
       ? { opacity: 0, y: 40 }
       : { opacity: 0, y: 8, scale: 0.98 };
 
-  return (
+  if (!mounted) return null;
+
+  return createPortal(
     <motion.div
       ref={backdropRef}
       className={backdropClassName}
@@ -102,7 +109,8 @@ export function AnimatedOverlay({
       >
         {children}
       </motion.div>
-    </motion.div>
+    </motion.div>,
+    document.body,
   );
 }
 

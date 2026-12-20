@@ -1,19 +1,26 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { Home, LogIn, LogOut } from "lucide-react";
 import { signOut, signIn } from "next-auth/react";
 
 export function AccessDeniedActions({ loggedIn }: { loggedIn: boolean }) {
+  const [isSigningOut, setIsSigningOut] = useState(false);
   return (
     <div className="mt-6 space-y-2.5">
       {loggedIn ? (
         <button
-          onClick={() => signOut({ callbackUrl: "/" })}
-          className="flex w-full items-center justify-center gap-2 rounded-xl border-[1.5px] border-[var(--danger)]/20 bg-[var(--danger)]/10 px-4 py-3.5 text-[15px] font-bold text-[var(--danger-ink)] transition-colors hover:bg-[var(--danger)]/20 active:scale-[0.99]"
+          onClick={() => {
+            if (isSigningOut) return;
+            setIsSigningOut(true);
+            void signOut({ callbackUrl: "/" });
+          }}
+          disabled={isSigningOut}
+          className="flex w-full items-center justify-center gap-2 rounded-xl border-[1.5px] border-[var(--danger)]/20 bg-[var(--danger)]/10 px-4 py-3.5 text-[15px] font-bold text-[var(--danger-ink)] transition-colors hover:bg-[var(--danger)]/20 active:scale-[0.99] disabled:opacity-50"
         >
           <LogOut size={18} aria-hidden />
-          로그아웃
+          {isSigningOut ? "로그아웃 중..." : "로그아웃"}
         </button>
       ) : (
         <button

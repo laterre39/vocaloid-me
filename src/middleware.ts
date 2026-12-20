@@ -18,7 +18,11 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(signInUrl);
   }
 
-  return NextResponse.next();
+  // 레이아웃이 현재 어드민 경로를 알아 권한 판정을
+  // 페이지·스켈레톤보다 먼저 끝낼 수 있게 헤더로 넘긴다.
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-admin-pathname", request.nextUrl.pathname);
+  return NextResponse.next({ request: { headers: requestHeaders } });
 }
 
 export const config = {

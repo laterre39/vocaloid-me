@@ -1,8 +1,11 @@
 import type { ReactNode } from "react";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { AdminShell } from "@/components/admin/AdminShell";
+import AccessDenied from "@/components/AccessDenied";
 import {
   effectivePermissions,
   hasAnyPermission,
@@ -10,17 +13,54 @@ import {
   type AdminPermission,
 } from "@/lib/permissions";
 
+/** 관리 화면 세그먼트 → 필요한 권한. 대시보드(/admin)는 권한 1개 이상이면 된다. */
+const ROUTE_PERMISSIONS: Record<string, AdminPermission> = {
+  picks: "picks",
+  playlists: "playlists",
+  albums: "albums",
+  events: "events",
+  news: "news",
+  birthdays: "birthdays",
+  "promo-popups": "promoPopups",
+  communities: "communities",
+  sites: "sites",
+  users: "users",
+};
+
 /**
- * 어드민 공통 레이아웃: 사이드바 셸 + 메뉴 개수 배지.
- * 권한 체크·리다이렉트는 각 페이지의 기존 로직을 그대로 유지한다.
- * 세션이 없거나 권한이 하나도 없으면 어드민 셸을 씌우지 않는다.
- * 그 경우 루트 레이아웃의 사이트 헤더·푸터가 그대로 유지돼
- * 접근 권한 화면이 서브페이지처럼 헤더·푸터 사이 컨텐츠 영역에 들어간다.
+ * 어드민 공통 레이아웃: 권한 게이트 + 사이드바 셸 + 메뉴 개수 배지.
+ *
+ * 권한 판정을 페이지·스켈레톤(loading.tsx)보다 먼저 여기서 끝낸다.
+ * 판정에 걸리면 children을 렌더링하지 않으므로 스켈레톤이 순간 뜨지 않는다.
+ * (소프트 내비게이션에서는 레이아웃이 다시 실행되지 않을 수 있어,
+ *  loading 폴백 쪽 AdminLoadingFrame도 같은 판정을 한다. 페이지 자체
+ *  체크도 최종 방어선으로 그대로 유지한다.)
+ *
+ * - 미로그인(만료 쿠키 포함): 로그인 페이지로 바로 리다이렉트
+ * - 권한이 하나도 없음: 셸 없이 접근 권한 카드 (사이트 헤더·푸터 사이 컨텐츠 영역)
+ * - 일부 권한만 없음: 셸 본문 컨텐츠 영역 안에 접근 권한 카드
+ * - 알 수 없는 하위 경로: 기존대로 children (404)
  */
 export default async function AdminLayout({ children }: { children: ReactNode }) {
-  const session = await getServerSession(authOptions);
+  const [session, headerStore] = await Promise.all([
+    getServerSession(authOptions),
+    headers(),
+  ]);
+  const pathname = headerStore.get("x-admin-pathname") ?? "/admin";
+  const segment = pathname.replace(/^\/admin\/?/, "").split("/")[0];
+  const isDashboard = segment === "";
+  const requiredPermission = ROUTE_PERMISSIONS[segment];
+  const isKnownRoute = isDashboard || requiredPermission !== undefined;
 
-  if (!session || !hasAnyPermission(session.user)) {
+  if (!session) {
+    redirect(`/auth/signin?callbackUrl=${encodeURIComponent(pathname)}`);
+  }
+
+  if (isKnownRoute && !hasAnyPermission(session.user)) {
+    return <AccessDenied inAdminShell={false} loggedIn />;
+  }
+
+  if (!hasAnyPermission(session.user)) {
     return <>{children}</>;
   }
   const can = (permission: AdminPermission) =>
@@ -76,7 +116,11 @@ export default async function AdminLayout({ children }: { children: ReactNode })
         users,
       }}
     >
-      {children}
+      {requiredPermission && !hasPermission(session.user, requiredPermission) ? (
+        <AccessDenied inAdminShell loggedIn />
+      ) : (
+        children
+      )}
     </AdminShell>
   );
 }

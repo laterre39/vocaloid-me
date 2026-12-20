@@ -14,8 +14,11 @@ interface LogoutButtonProps {
 
 export default function LogoutButton({ className, iconSize = 16, children }: LogoutButtonProps) {
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isSigningOut, setIsSigningOut] = useState(false);
 
   const handleLogout = async () => {
+    if (isSigningOut) return;
+    setIsSigningOut(true);
     await signOut({ callbackUrl: "/" });
   };
 
@@ -54,15 +57,17 @@ export default function LogoutButton({ className, iconSize = 16, children }: Log
             <div className="flex justify-end gap-3">
               <button
                 onClick={() => setIsModalOpen(false)}
-                className="rounded-xl px-5 py-2.5 text-sm font-medium text-[var(--muted)] hover:bg-[var(--surface)] hover:text-[var(--ink)] transition-colors"
+                disabled={isSigningOut}
+                className="rounded-xl px-5 py-2.5 text-sm font-medium text-[var(--muted)] hover:bg-[var(--surface)] hover:text-[var(--ink)] transition-colors disabled:opacity-50"
               >
                 취소
               </button>
               <button
                 onClick={handleLogout}
-                className="rounded-xl bg-[var(--danger)]/10 px-6 py-2.5 text-sm font-bold text-[var(--danger-ink)] hover:bg-[var(--danger)]/20 transition-colors border-[1.5px] border-[var(--danger)]/20"
+                disabled={isSigningOut}
+                className="rounded-xl bg-[var(--danger)]/10 px-6 py-2.5 text-sm font-bold text-[var(--danger-ink)] hover:bg-[var(--danger)]/20 transition-colors border-[1.5px] border-[var(--danger)]/20 disabled:opacity-50"
               >
-                로그아웃
+                {isSigningOut ? "로그아웃 중..." : "로그아웃"}
               </button>
             </div>
         </AnimatedOverlay>

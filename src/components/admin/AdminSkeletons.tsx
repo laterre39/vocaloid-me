@@ -1,23 +1,56 @@
 /**
  * 어드민 로딩 스켈레톤 (대시보드용 / 목록용).
  *
- * 두 스켈레톤 모두 admin/layout의 children으로 렌더링된다.
- * 권한이 있으면 AdminShell 본문(main, max-w-1180px) 안에서,
- * 권한이 없으면 사이트 헤더·푸터 사이 컨텐츠 영역(site-container) 안에서
- * 표시되며, 자체 프레임·풀스크린 레이어(min-h-screen, fixed 등)를 만들지 않는다.
+ * 두 스켈레톤 모두 admin/layout의 children으로 렌더링되며,
+ * 권한이 있는 유저에게만 AdminShell 본문(main, max-w-1180px) 안에서 표시된다.
+ * 권한이 없으면 스켈레톤 대신 접근 권한 카드가 뜬다 (AdminLoadingFrame).
+ * 자체 프레임·풀스크린 레이어(min-h-screen, fixed 등)를 만들지 않는다.
  * 공개 페이지 스켈레톤과 같은 animate-pulse + 테마 토큰을 쓴다.
  */
 
 import type { ReactNode } from "react";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { hasAnyPermission } from "@/lib/permissions";
+import AccessDenied from "@/components/AccessDenied";
+import {
+  hasAnyPermission,
+  hasPermission,
+  type AdminPermission,
+} from "@/lib/permissions";
 
-/** 권한 없는 유저는 어드민 셸이 없으므로 스켈레톤을 사이트 컨텐츠 영역에 넣는다. */
-export async function AdminLoadingFrame({ children }: { children: ReactNode }) {
+/**
+ * 권한 인지형 로딩 프레임.
+ *
+ * loading.tsx 폴백은 페이지의 권한 판정보다 먼저 뜨므로,
+ * 여기서 먼저 판정해 접근 권한 화면이 나올 유저에게는
+ * 스켈레톤 대신 최종 화면과 같은 접근 권한 카드를 보여준다.
+ * (소프트 내비게이션에서는 레이아웃이 다시 실행되지 않아
+ *  레이아웃 게이트만으로는 이 순간 표시를 막을 수 없다.)
+ * 미로그인(만료 쿠키 등)은 로그인 페이지로 이동 중이라 아무것도 그리지 않는다.
+ */
+export async function AdminLoadingFrame({
+  children,
+  requiredPermission,
+}: {
+  children: ReactNode;
+  /** 이 화면에 필요한 권한. 대시보드는 권한 1개 이상이면 되므로 생략한다. */
+  requiredPermission?: AdminPermission;
+}) {
   const session = await getServerSession(authOptions);
-  if (hasAnyPermission(session?.user)) return <>{children}</>;
-  return <div className="site-container py-10 sm:py-14">{children}</div>;
+  if (!session) return null;
+
+  const allowed = requiredPermission
+    ? hasPermission(session.user, requiredPermission)
+    : hasAnyPermission(session.user);
+  if (!allowed) {
+    return (
+      <AccessDenied
+        inAdminShell={hasAnyPermission(session.user)}
+        loggedIn
+      />
+    );
+  }
+  return <>{children}</>;
 }
 
 function Bar({ className }: { className: string }) {

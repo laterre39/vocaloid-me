@@ -95,10 +95,21 @@ export function AuthStatusHeading({
   );
 }
 
-/** 로그인·인증 오류 화면의 로딩 폴백. 카드 프레임 안에서 표시해 전환 시 프레임이 사라지지 않는다. */
-export function AuthShellLoading() {
+/**
+ * 로그인·인증 오류 화면의 로딩 폴백. 카드 프레임 안에서 표시해 전환 시 프레임이 사라지지 않는다.
+ * 헤더는 실제 화면과 같은 것을 넘겨야 전환 시 제목이 바뀌어 보이지 않는다.
+ */
+export function AuthShellLoading({
+  word = "LOGIN",
+  title = "관리자 로그인",
+  description = "등록된 에디터 계정으로 로그인하세요.",
+}: {
+  word?: string;
+  title?: ReactNode;
+  description?: ReactNode;
+} = {}) {
   return (
-    <AuthShell word="LOGIN" title="관리자 로그인" description="등록된 에디터 계정으로 로그인하세요.">
+    <AuthShell word={word} title={title} description={description}>
       <div
         className="flex min-h-[200px] flex-col items-center justify-center"
         role="status"

@@ -19,7 +19,8 @@ function SignInContent() {
     }
   }, [status, router, callbackUrl]);
 
-  if (status === "loading") {
+  // 세션 확인 중이거나 이미 로그인해 이동 중이면 버튼을 보여주지 않는다.
+  if (status !== "unauthenticated") {
     return <AuthShellLoading />;
   }
 

@@ -71,7 +71,7 @@ function AuthErrorContent() {
 
 export default function AuthErrorPage() {
   return (
-    <Suspense fallback={<AuthShellLoading />}>
+    <Suspense fallback={<AuthShellLoading word="ERROR" title="로그인 오류" description="로그인 중 오류가 발생했습니다." />}>
       <AuthErrorContent />
     </Suspense>
   );

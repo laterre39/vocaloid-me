@@ -17,22 +17,13 @@ export default function Error({
   }, [error]);
 
   return (
-    <AuthShell>
+    <AuthShell word="ERROR" title="오류가 발생했습니다" description="서비스 이용 중 예상치 못한 문제가 발생했습니다. 잠시 후 다시 시도해주세요.">
       <div
         className="mx-auto mt-6 flex h-[52px] w-[52px] items-center justify-center rounded-full bg-[var(--danger)]/10 text-[var(--danger-ink)]"
         aria-hidden
       >
         <AlertTriangle size={26} />
       </div>
-      <h1 className="mt-4 text-center text-[19px] font-bold text-[var(--ink)]">
-        오류가 발생했습니다
-      </h1>
-      <p className="mt-1.5 text-center text-[13px] leading-relaxed text-[var(--muted)]">
-        서비스 이용 중 예상치 못한 문제가 발생했습니다.
-        <br />
-        잠시 후 다시 시도해주세요.
-      </p>
-
       <div className="mt-6 space-y-2.5">
         <button
           onClick={reset}

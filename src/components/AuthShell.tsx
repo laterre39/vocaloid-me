@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { LogoMark } from "@/components/LogoMark";
+import { PageHeader } from "@/components/PageHeader";
 
 /**
  * 로그인·인증 오류·접근 권한·에러/404 공용 셸.
@@ -14,9 +15,16 @@ import { LogoMark } from "@/components/LogoMark";
 export function AuthShell({
   children,
   variant = "site",
+  word,
+  title,
+  description,
 }: {
   children: ReactNode;
   variant?: "site" | "admin";
+  /** 서브페이지처럼 상단에 두는 아웃라인 워터마크 (예: LOGIN) */
+  word?: string;
+  title?: ReactNode;
+  description?: ReactNode;
 }) {
   const card = (
     <div className="relative w-full max-w-md rounded-2xl border-[1.5px] border-[var(--line)] bg-[var(--card)] px-6 py-8">
@@ -36,13 +44,23 @@ export function AuthShell({
     </div>
   );
 
+  const header = word && title ? (
+    <PageHeader word={word} title={title} description={description} className="mb-8 sm:mb-10" />
+  ) : null;
+
   if (variant === "admin") {
-    return <section className="flex justify-center py-6 sm:py-10">{panel}</section>;
+    return (
+      <section>
+        {header}
+        <div className="flex justify-center">{panel}</div>
+      </section>
+    );
   }
 
   return (
-    <section data-auth-shell className="flex justify-center px-4 py-10 sm:px-6 sm:py-14">
-      {panel}
+    <section data-auth-shell className="site-container py-10 sm:py-14">
+      {header}
+      <div className="flex justify-center">{panel}</div>
     </section>
   );
 }
@@ -50,7 +68,7 @@ export function AuthShell({
 /** 로그인·인증 오류 화면의 로딩 폴백. 카드 프레임 안에서 표시해 전환 시 프레임이 사라지지 않는다. */
 export function AuthShellLoading() {
   return (
-    <AuthShell>
+    <AuthShell word="LOGIN" title="관리자 로그인" description="등록된 에디터 계정으로 로그인하세요.">
       <div
         className="flex min-h-[320px] flex-col items-center justify-center"
         role="status"

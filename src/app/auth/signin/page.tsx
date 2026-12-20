@@ -24,14 +24,7 @@ function SignInContent() {
   }
 
   return (
-    <AuthShell>
-      <h1 className="mt-6 text-center text-[19px] font-bold text-[var(--ink)]">
-        관리자 로그인
-      </h1>
-      <p className="mt-1.5 text-center text-[13px] leading-relaxed text-[var(--muted)]">
-        등록된 에디터 계정으로 로그인하세요.
-      </p>
-
+    <AuthShell word="LOGIN" title="관리자 로그인" description="등록된 에디터 계정으로 로그인하세요.">
       <div className="mt-6 space-y-2.5">
         <button
           onClick={() => signIn("google", { callbackUrl })}

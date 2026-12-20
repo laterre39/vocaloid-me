@@ -33,18 +33,13 @@ function AuthErrorContent() {
   }
 
   return (
-    <AuthShell>
+    <AuthShell word="ERROR" title={title} description={<span className="whitespace-pre-line">{message}</span>}>
       <div
         className="mx-auto mt-6 flex h-[52px] w-[52px] items-center justify-center rounded-full bg-[var(--shadow-pink)]/15 text-[26px] font-extrabold text-[var(--rank-down)]"
         aria-hidden
       >
         !
       </div>
-      <h1 className="mt-4 text-center text-[19px] font-bold text-[var(--ink)]">{title}</h1>
-      <p className="mt-1.5 whitespace-pre-line text-center text-[13px] leading-relaxed text-[var(--muted)]">
-        {message}
-      </p>
-
       <div className="mt-6 space-y-2.5">
         <Link
           href="/auth/signin"

@@ -16,21 +16,13 @@ export default async function AccessDenied() {
   const inAdminShell = hasAnyPermission(session?.user);
 
   return (
-    <AuthShell variant={inAdminShell ? "admin" : "site"}>
+    <AuthShell variant={inAdminShell ? "admin" : "site"} word="ACCESS" title="접근 권한이 없습니다" description="이 페이지에 접근할 수 있는 권한이 없습니다. 관리자 계정으로 로그인하거나 관리자에게 문의해주세요.">
       <div
         className="mx-auto mt-6 flex h-[52px] w-[52px] items-center justify-center rounded-full bg-[var(--danger)]/10 text-[var(--danger-ink)]"
         aria-hidden
       >
         <ShieldAlert size={26} />
       </div>
-      <h1 className="mt-4 text-center text-[19px] font-bold text-[var(--ink)]">
-        접근 권한이 없습니다
-      </h1>
-      <p className="mt-1.5 text-center text-[13px] leading-relaxed text-[var(--muted)]">
-        이 페이지에 접근할 수 있는 권한이 없습니다.
-        <br />
-        관리자 계정으로 로그인하거나 관리자에게 문의해주세요.
-      </p>
       <AccessDeniedActions loggedIn={!!session} />
     </AuthShell>
   );

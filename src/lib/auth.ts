@@ -105,9 +105,6 @@ async function loadPermissions(userId: string, role: string): Promise<string[]> 
 export const authOptions: NextAuthOptions = {
   adapter: createAdapter(),
   providers: [
-    // 같은 이메일의 다른 프로바이더 계정 연결 허용.
-    // 신규 가입 자체가 화이트리스트 이메일로 제한되고, Google·네이버 모두
-    // 본인 인증된 계정의 이메일을 제공하므로 같은 이메일이면 동일인으로 본다.
     GoogleProvider({
       clientId: process.env.GOOGLE_CLIENT_ID ?? "",
       clientSecret: process.env.GOOGLE_CLIENT_SECRET ?? "",

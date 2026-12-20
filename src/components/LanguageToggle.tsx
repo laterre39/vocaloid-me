@@ -22,7 +22,7 @@ export function LanguageToggle({
     <div
       role="group"
       aria-label="메뉴 언어 / Menu language"
-      className={`flex shrink-0 items-center rounded-full border-[1.5px] border-transparent p-0.5 dark:border-transparent lg:border-neutral-300 dark:lg:border-[var(--line)] ${className}`}
+      className={`flex shrink-0 items-center rounded-full border-[1.5px] border-transparent p-0.5 dark:border-transparent lg:border-[var(--line)] ${className}`}
     >
       {(['ko', 'en'] as const).map((value) => (
         <button
@@ -33,7 +33,7 @@ export function LanguageToggle({
           className={`relative rounded-full px-2.5 py-1.5 text-[11px] font-extrabold tracking-wide transition-colors before:absolute before:inset-x-0 before:-inset-y-2 before:content-[''] sm:px-3 ${
             language === value
               ? 'text-miku-ink'
-              : 'text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white'
+              : 'text-[var(--muted)] hover:text-[var(--ink)]'
           }`}
         >
           {language === value && (

@@ -3,47 +3,54 @@
 import Link from "next/link";
 import { ShieldAlert, Home, LogIn, LogOut } from "lucide-react";
 import { useSession, signOut, signIn } from "next-auth/react";
+import { AuthShell } from "@/components/AuthShell";
 
 export default function AccessDenied() {
   const { data: session } = useSession();
 
   return (
-    <div className="flex min-h-[60vh] flex-col items-center justify-center text-center">
-      <div className="mb-6 rounded-full bg-red-500/10 p-6 ring-[1.5px] ring-red-500/20">
-        <ShieldAlert className="h-16 w-16 text-red-700 dark:text-red-400" />
+    <AuthShell>
+      <div
+        className="mx-auto mt-6 flex h-[52px] w-[52px] items-center justify-center rounded-full bg-[var(--danger)]/10 text-[var(--danger-ink)]"
+        aria-hidden
+      >
+        <ShieldAlert size={26} />
       </div>
-      <h1 className="mb-2 text-3xl font-bold text-[var(--ink)]">접근 권한이 없습니다</h1>
-      <p className="mb-8 text-[var(--muted)]">
-        이 페이지에 접근할 수 있는 권한이 없습니다.<br />
+      <h1 className="mt-4 text-center text-[19px] font-bold text-[var(--ink)]">
+        접근 권한이 없습니다
+      </h1>
+      <p className="mt-1.5 text-center text-[13px] leading-relaxed text-[var(--muted)]">
+        이 페이지에 접근할 수 있는 권한이 없습니다.
+        <br />
         관리자 계정으로 로그인하거나 관리자에게 문의해주세요.
       </p>
-      <div className="flex gap-4">
-        <Link
-          href="/"
-          className="flex items-center gap-2 rounded-xl bg-[var(--surface)] px-6 py-3 font-medium text-[var(--ink)] transition-colors hover:bg-[var(--mint-band)]"
-        >
-          <Home size={18} />
-          홈으로
-        </Link>
-        
+
+      <div className="mt-6 space-y-2.5">
         {session ? (
           <button
             onClick={() => signOut({ callbackUrl: "/" })}
-            className="flex items-center gap-2 rounded-xl bg-red-500/20 px-6 py-3 font-bold text-red-700 dark:text-red-400 transition-colors hover:bg-red-500/30"
+            className="flex w-full items-center justify-center gap-2 rounded-xl border-[1.5px] border-[var(--danger)]/20 bg-[var(--danger)]/10 px-4 py-3.5 text-[15px] font-bold text-[var(--danger-ink)] transition-colors hover:bg-[var(--danger)]/20 active:scale-[0.99]"
           >
-            <LogOut size={18} />
+            <LogOut size={18} aria-hidden />
             로그아웃
           </button>
         ) : (
           <button
             onClick={() => signIn()}
-            className="flex items-center gap-2 rounded-xl bg-miku-400 px-6 py-3 font-bold text-miku-ink transition-colors hover:bg-miku-500"
+            className="flex w-full items-center justify-center gap-2 rounded-xl border-[1.5px] border-miku-400 bg-miku-400 px-4 py-3.5 text-[15px] font-bold text-miku-ink transition-colors hover:bg-miku-500 active:scale-[0.99]"
           >
-            <LogIn size={18} />
+            <LogIn size={18} aria-hidden />
             로그인
           </button>
         )}
+        <Link
+          href="/"
+          className="flex w-full items-center justify-center gap-2 rounded-xl border-[1.5px] border-[var(--line)] bg-transparent px-4 py-3.5 text-[15px] font-bold text-[var(--ink)] transition-colors hover:border-[var(--border-hover)] hover:bg-[var(--mint-band)] active:scale-[0.99]"
+        >
+          <Home size={18} aria-hidden />
+          홈으로
+        </Link>
       </div>
-    </div>
+    </AuthShell>
   );
 }

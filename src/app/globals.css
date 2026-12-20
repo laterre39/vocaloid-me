@@ -81,6 +81,11 @@
     --nav-hover: #e6f7f4;
     --segment-track: rgb(212 212 212 / 0.7);
     --segment-track-hover: #d4d4d4;
+    --danger: #ef4444;
+    --danger-ink: #b91c1c;
+    --danger-solid: #dc2626;
+    --danger-solid-hover: #b91c1c;
+    --danger-solid-ink: #ffffff;
   }
 
   .dark {
@@ -129,6 +134,11 @@
     --nav-hover: rgb(255 255 255 / 0.1);
     --segment-track: #2c2c2c;
     --segment-track-hover: #3a3a3a;
+    --danger: #ef4444;
+    --danger-ink: #f87171;
+    --danger-solid: #ef4444;
+    --danger-solid-hover: #b91c1c;
+    --danger-solid-ink: #450a0a;
   }
 
   html {
@@ -319,13 +329,13 @@
     @apply border-miku-400 bg-miku-400 text-miku-ink hover:border-miku-500 hover:bg-miku-500;
   }
   .admin-btn-danger {
-    @apply border-red-600 bg-red-600 text-white hover:border-red-700 hover:bg-red-700 dark:border-red-500 dark:bg-red-500 dark:text-red-950;
+    @apply border-[var(--danger-solid)] bg-[var(--danger-solid)] text-[var(--danger-solid-ink)] hover:border-[var(--danger-solid-hover)] hover:bg-[var(--danger-solid-hover)];
   }
   .admin-small-btn {
     @apply min-h-9 shrink-0 whitespace-nowrap rounded-lg border-[1.5px] border-[var(--line)] bg-[var(--card)] px-[11px] text-[13px] font-semibold text-[var(--ink)] transition-colors hover:border-miku-400 hover:text-[var(--accent)];
   }
   .admin-small-btn-danger:hover {
-    @apply border-red-500 text-red-700 dark:text-red-400;
+    @apply border-[var(--danger)] text-[var(--danger-ink)];
   }
   .admin-input {
     @apply h-10 w-full rounded-[10px] border-[1.5px] border-[var(--line)] bg-[var(--card)] px-3.5 text-sm text-[var(--ink)] placeholder:text-[var(--muted)] focus:border-miku-400 focus:outline-none;

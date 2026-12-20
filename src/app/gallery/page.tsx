@@ -307,7 +307,7 @@ export default function GalleryPage() {
               <ChevronRight size={32} aria-hidden />
             </button>
 
-            <div className="flex max-h-[90vh] w-full flex-col overflow-hidden rounded-2xl bg-white dark:bg-neutral-900">
+            <div className="flex max-h-[90vh] w-full flex-col overflow-hidden rounded-2xl bg-[var(--card)]">
               <div className="shrink-0 p-4 pb-0 sm:p-6 sm:pb-0">
                 <Image
                   src={selectedItem.imageUrl}
@@ -319,19 +319,19 @@ export default function GalleryPage() {
               </div>
 
               <div className="grow overflow-y-auto p-4 sm:p-6">
-                <h2 className="text-2xl font-bold tracking-wide text-neutral-900 sm:text-3xl dark:text-neutral-50">
+                <h2 className="text-2xl font-bold tracking-wide text-[var(--ink)] sm:text-3xl">
                   {selectedItem.title}
                 </h2>
                 <Link
                   href={selectedItem.artistUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-full bg-neutral-100 px-3 py-1.5 text-sm font-semibold text-neutral-700 transition-colors hover:text-miku-600 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:text-miku-400"
+                  className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-full bg-[var(--chip-bg)] px-3 py-1.5 text-sm font-semibold text-[var(--ink-body)] transition-colors hover:text-miku-600 dark:hover:text-miku-400"
                 >
                   <User size={16} aria-hidden />
                   <span>{selectedItem.artist}</span>
                 </Link>
-                <p className="mt-4 leading-relaxed text-neutral-600 dark:text-neutral-300">
+                <p className="mt-4 leading-relaxed text-[var(--muted-strong)]">
                   {selectedItem.content || '이 이미지에 대한 설명이 아직 없습니다. 원본 게시물에서 자세한 내용을 확인해보세요.'}
                 </p>
               </div>
@@ -348,7 +348,7 @@ export default function GalleryPage() {
                 </Link>
                 <button
                   onClick={() => setSelectedItem(null)}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-full border-[1.5px] border-neutral-300 px-4 py-3 font-bold text-neutral-700 transition-colors hover:bg-neutral-100 dark:border-neutral-600 dark:text-neutral-200 dark:hover:bg-neutral-800"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-full border-[1.5px] border-[var(--line)] px-4 py-3 font-bold text-[var(--ink-body)] transition-colors hover:bg-[var(--hover-surface)]"
                 >
                   <X size={18} aria-hidden />
                   <span>닫기</span>

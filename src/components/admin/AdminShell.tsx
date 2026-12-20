@@ -189,7 +189,7 @@ export function AdminShell({
             </div>
             {showLogout && (
               <LogoutButton
-                className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold text-[var(--muted)] transition-colors hover:bg-red-500/10 hover:text-red-700 dark:hover:text-red-400"
+                className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold text-[var(--muted)] transition-colors hover:bg-[var(--danger)]/10 hover:text-[var(--danger-ink)]"
                 iconSize={14}
               >
                 로그아웃

@@ -60,7 +60,7 @@ export default function LogoutButton({ className, iconSize = 16, children }: Log
               </button>
               <button
                 onClick={handleLogout}
-                className="rounded-xl bg-red-500/10 px-6 py-2.5 text-sm font-bold text-red-700 dark:text-red-400 hover:bg-red-500/20 transition-colors border-[1.5px] border-red-500/20"
+                className="rounded-xl bg-[var(--danger)]/10 px-6 py-2.5 text-sm font-bold text-[var(--danger-ink)] hover:bg-[var(--danger)]/20 transition-colors border-[1.5px] border-[var(--danger)]/20"
               >
                 로그아웃
               </button>

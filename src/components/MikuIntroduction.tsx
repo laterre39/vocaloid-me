@@ -39,8 +39,8 @@ export function MikuIntroduction() {
         </div>
         <figcaption className="mt-3.5">
           <div className="flex items-baseline justify-between gap-4">
-            <span className="whitespace-nowrap text-sm font-extrabold text-neutral-900 dark:text-neutral-50">하츠네 미쿠</span>
-            <span className="whitespace-nowrap text-[13px] tabular-nums text-neutral-500 dark:text-neutral-400">2007.08.31</span>
+            <span className="whitespace-nowrap text-sm font-extrabold text-[var(--ink)]">하츠네 미쿠</span>
+            <span className="whitespace-nowrap text-[13px] tabular-nums text-[var(--muted)]">2007.08.31</span>
           </div>
           <a
             href="https://gall.dcinside.com/mgallery/board/view?id=mikuhatsune&no=381515"
@@ -59,7 +59,7 @@ export function MikuIntroduction() {
         <div>
           <div className="grid gap-3 text-[15px] leading-[1.8] text-[var(--ink-body)] [word-break:keep-all]">
             <p>
-              <strong className="font-bold text-neutral-900 dark:text-white">
+              <strong className="font-bold text-[var(--ink)]">
                 하츠네 미쿠
               </strong>
               는 2007년 8월 31일, 크립톤 퓨처 미디어가 세상에 내놓은{' '}
@@ -81,12 +81,12 @@ export function MikuIntroduction() {
               key={row.label}
               className="flex flex-col justify-center border-t border-[var(--line-soft)] py-3 min-[900px]:flex-row min-[900px]:items-baseline min-[900px]:justify-between min-[900px]:gap-4 min-[900px]:border-b min-[900px]:border-t-0 min-[900px]:py-[0.8125rem] min-[900px]:first:pt-1.5"
             >
-              <dt className="text-xs text-neutral-500 dark:text-neutral-400">{row.label}</dt>
-              <dd className="mt-[0.1875rem] text-[15px] font-extrabold tabular-nums text-neutral-900 dark:text-neutral-50 min-[900px]:mt-0 min-[900px]:text-right">{row.value}</dd>
+              <dt className="text-xs text-[var(--muted)]">{row.label}</dt>
+              <dd className="mt-[0.1875rem] text-[15px] font-extrabold tabular-nums text-[var(--ink)] min-[900px]:mt-0 min-[900px]:text-right">{row.value}</dd>
             </div>
           ))}
           <div className="flex flex-col justify-center border-b border-t border-[var(--line-soft)] py-3 min-[900px]:flex-row min-[900px]:items-baseline min-[900px]:justify-between min-[900px]:gap-4 min-[900px]:border-t-0 min-[900px]:py-[0.8125rem]">
-            <dt className="text-xs text-neutral-500 dark:text-neutral-400">함께한 지</dt>
+            <dt className="text-xs text-[var(--muted)]">함께한 지</dt>
             <dd className="mt-[0.1875rem] text-[15px] font-extrabold tabular-nums text-[var(--accent)] min-[900px]:mt-0 min-[900px]:text-right">{diffDays.toLocaleString()}일</dd>
           </div>
         </dl>

@@ -119,7 +119,7 @@ export function AdminToolbar({
         <button
           type="button"
           onClick={onDeleteSelected}
-          className="admin-btn ml-auto !border-red-500/40 text-red-700 hover:!border-red-500 dark:text-red-400"
+          className="admin-btn ml-auto !border-[var(--danger)]/40 text-[var(--danger-ink)] hover:!border-[var(--danger)]"
         >
           <Trash2 className="h-4 w-4" aria-hidden />
           {deleteLabel ?? `선택 삭제 (${selectedCount})`}
@@ -235,7 +235,7 @@ export function AdminBadge({
     mint: "bg-[var(--mint-chip)] text-[var(--accent)]",
     pink: "bg-[var(--mint-chip)] text-miku-pink-deep dark:text-miku-pink",
     warn: "bg-amber-500/15 text-amber-700 dark:text-amber-400",
-    danger: "bg-red-500/10 text-red-700 dark:text-red-400",
+    danger: "bg-[var(--danger)]/10 text-[var(--danger-ink)]",
   };
   return (
     <span
@@ -429,7 +429,7 @@ function AdminConfirmModalPanel({
             "삭제하시겠습니까? 삭제하면 사이트에서도 바로 사라집니다."}
         </p>
         {error && (
-          <p className="mt-3 rounded-[10px] bg-red-500/10 px-3.5 py-2.5 text-sm font-medium text-red-700 dark:text-red-400">
+          <p className="mt-3 rounded-[10px] bg-[var(--danger)]/10 px-3.5 py-2.5 text-sm font-medium text-[var(--danger-ink)]">
             {error}
           </p>
         )}
@@ -580,7 +580,7 @@ export function AdminToggleField({
 export function AdminError({ error }: { error: string | null }) {
   if (!error) return null;
   return (
-    <p className="mt-4 rounded-[10px] bg-red-500/10 px-3.5 py-2.5 text-sm font-medium text-red-700 dark:text-red-400">
+    <p className="mt-4 rounded-[10px] bg-[var(--danger)]/10 px-3.5 py-2.5 text-sm font-medium text-[var(--danger-ink)]">
       {error}
     </p>
   );

@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { LogoMark } from "@/components/LogoMark";
 import { PageHeader } from "@/components/PageHeader";
 
 /**
@@ -28,12 +27,6 @@ export function AuthShell({
 }) {
   const card = (
     <div className="relative w-full max-w-md rounded-2xl border-[1.5px] border-[var(--line)] bg-[var(--card)] px-6 py-8">
-      <p className="flex items-center justify-center gap-2.5 text-xl font-extrabold tracking-tight text-[var(--ink)]">
-        <LogoMark className="h-10 w-10 shrink-0" />
-        <span>
-          Vocaloid<span className="text-miku-500 dark:text-miku-400">.me</span>
-        </span>
-      </p>
       {children}
     </div>
   );
@@ -70,7 +63,7 @@ export function AuthShellLoading() {
   return (
     <AuthShell word="LOGIN" title="관리자 로그인" description="등록된 에디터 계정으로 로그인하세요.">
       <div
-        className="flex min-h-[320px] flex-col items-center justify-center"
+        className="flex min-h-[200px] flex-col items-center justify-center"
         role="status"
         aria-label="로딩 중"
       >

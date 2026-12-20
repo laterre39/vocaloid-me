@@ -18,7 +18,7 @@ export default async function AccessDenied() {
   return (
     <AuthShell variant={inAdminShell ? "admin" : "site"} word="ACCESS" title="접근 권한이 없습니다" description="이 페이지에 접근할 수 있는 권한이 없습니다. 관리자 계정으로 로그인하거나 관리자에게 문의해주세요.">
       <div
-        className="mx-auto mt-6 flex h-[52px] w-[52px] items-center justify-center rounded-full bg-[var(--danger)]/10 text-[var(--danger-ink)]"
+        className="mx-auto flex h-[52px] w-[52px] items-center justify-center rounded-full bg-[var(--danger)]/10 text-[var(--danger-ink)]"
         aria-hidden
       >
         <ShieldAlert size={26} />

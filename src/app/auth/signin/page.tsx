@@ -25,7 +25,10 @@ function SignInContent() {
 
   return (
     <AuthShell word="LOGIN" title="관리자 로그인" description="등록된 에디터 계정으로 로그인하세요.">
-      <div className="mt-6 space-y-2.5">
+      <p className="text-center text-sm font-semibold text-[var(--ink)]">
+        로그인 방식을 선택하세요
+      </p>
+      <div className="mt-5 space-y-2.5">
         <button
           onClick={() => signIn("google", { callbackUrl })}
           className="flex w-full items-center justify-center gap-2.5 rounded-xl border-[1.5px] border-[var(--line)] bg-[var(--bg)] px-4 py-3.5 text-[15px] font-bold text-[var(--ink)] transition-colors hover:border-[var(--border-hover)] hover:bg-[var(--mint-band)] active:scale-[0.99]"

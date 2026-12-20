@@ -2,7 +2,8 @@
 
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { AlertCircle, Home, Mail, RotateCcw } from "lucide-react";
+import { Home, Mail, RotateCcw } from "lucide-react";
+import { AuthShell } from "@/components/AuthShell";
 import { Suspense } from "react";
 
 function AuthErrorContent() {
@@ -32,43 +33,51 @@ function AuthErrorContent() {
   }
 
   return (
-    <div className="flex min-h-[60vh] flex-col items-center justify-center text-center">
-      <div className="mb-6 rounded-full bg-red-500/10 p-6 ring-[1.5px] ring-red-500/20">
-        <AlertCircle className="h-16 w-16 text-red-400" />
+    <AuthShell>
+      <div
+        className="mx-auto mt-6 flex h-[52px] w-[52px] items-center justify-center rounded-full bg-[var(--shadow-pink)]/15 text-[26px] font-extrabold text-[var(--rank-down)]"
+        aria-hidden
+      >
+        !
       </div>
-      <h1 className="mb-2 text-3xl font-bold text-[var(--ink)]">{title}</h1>
-      <p className="mb-8 whitespace-pre-line text-[var(--muted)]">{message}</p>
-      
-      <div className="flex flex-wrap justify-center gap-4">
+      <h1 className="mt-4 text-center text-[19px] font-bold text-[var(--ink)]">{title}</h1>
+      <p className="mt-1.5 whitespace-pre-line text-center text-[13px] leading-relaxed text-[var(--muted)]">
+        {message}
+      </p>
+
+      <div className="mt-6 space-y-2.5">
         <Link
           href="/auth/signin"
-          className="flex items-center gap-2 rounded-xl bg-miku-400 px-6 py-3 font-bold text-white transition-colors hover:bg-miku-500"
+          className="flex w-full items-center justify-center gap-2 rounded-xl border-[1.5px] border-miku-400 bg-miku-400 px-4 py-3.5 text-[15px] font-bold text-[var(--mint-head-ink)] transition-colors hover:bg-miku-500 active:scale-[0.99]"
         >
-          <RotateCcw size={18} />
+          <RotateCcw size={18} aria-hidden />
           로그인 다시 시도
         </Link>
         <Link
           href="/"
-          className="flex items-center gap-2 rounded-xl bg-[var(--surface)] px-6 py-3 font-medium text-[var(--ink)] ring-[1.5px] ring-[var(--line)] transition-colors hover:bg-[var(--mint-band)]"
+          className="flex w-full items-center justify-center gap-2 rounded-xl border-[1.5px] border-[var(--line)] bg-transparent px-4 py-3.5 text-[15px] font-bold text-[var(--ink)] transition-colors hover:border-[var(--border-hover)] hover:bg-[var(--mint-band)] active:scale-[0.99]"
         >
-          <Home size={18} />
-          홈으로
+          <Home size={18} aria-hidden />
+          홈으로 돌아가기
         </Link>
+      </div>
+
+      <p className="mt-5 text-center">
         <a
           href="mailto:contact@vocaloid.me"
-          className="flex items-center gap-2 rounded-xl bg-[var(--surface)] px-6 py-3 font-medium text-[var(--ink)] ring-[1.5px] ring-[var(--line)] transition-colors hover:bg-[var(--mint-band)]"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--muted)] transition-colors hover:text-[var(--accent)]"
         >
-          <Mail size={18} />
+          <Mail size={14} aria-hidden />
           문의하기
         </a>
-      </div>
-    </div>
+      </p>
+    </AuthShell>
   );
 }
 
 export default function AuthErrorPage() {
   return (
-    <Suspense fallback={<div>Loading...</div>}>
+    <Suspense fallback={<div className="flex min-h-[60vh] items-center justify-center text-sm text-[var(--muted)]">로딩 중…</div>}>
       <AuthErrorContent />
     </Suspense>
   );

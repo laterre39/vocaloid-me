@@ -60,14 +60,22 @@ export interface AdminShellUser {
 export function AdminShell({
   user,
   counts,
+  permissions,
   children,
   showLogout = true,
 }: {
   user: AdminShellUser;
   counts?: Partial<Record<string, number>>;
+  /** 행사 가능한 권한 목록. 없으면 전체 메뉴를 보여준다. */
+  permissions?: string[];
   children: ReactNode;
   showLogout?: boolean;
 }) {
+  const navItems = permissions
+    ? ADMIN_NAV.filter(
+        (item) => item.id === "dashboard" || permissions.includes(item.id),
+      )
+    : ADMIN_NAV;
   const pathname = usePathname();
   const navRef = useRef<HTMLElement>(null);
 
@@ -108,7 +116,7 @@ export function AdminShell({
           aria-label="어드민 메뉴"
           className="flex w-full min-w-0 max-w-full flex-nowrap gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden min-[821px]:flex-col min-[821px]:gap-1 min-[821px]:overflow-visible min-[821px]:pb-0"
         >
-          {ADMIN_NAV.map((item) => {
+          {navItems.map((item) => {
             const showGroup = item.group !== lastGroup;
             lastGroup = item.group;
             const active = isActive(item);

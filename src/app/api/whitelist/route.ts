@@ -1,14 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { revalidateTag } from "next/cache";
 import { isEmail, isValidIds } from "@/lib/validation";
+import { requirePermission } from "@/lib/adminAuth";
 
 // 목록 조회
 export async function GET() {
-  const session = await getServerSession(authOptions);
-  if (!session || session.user.role !== "ADMIN") {
+  const session = await requirePermission("users");
+  if (!session) {
     return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
   }
 
@@ -25,8 +24,8 @@ export async function GET() {
 
 // 이메일 추가
 export async function POST(request: NextRequest) {
-  const session = await getServerSession(authOptions);
-  if (!session || session.user.role !== "ADMIN") {
+  const session = await requirePermission("users");
+  if (!session) {
     return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
   }
 
@@ -59,8 +58,8 @@ export async function POST(request: NextRequest) {
 
 // 다중 삭제
 export async function DELETE(request: NextRequest) {
-  const session = await getServerSession(authOptions);
-  if (!session || session.user.role !== "ADMIN") {
+  const session = await requirePermission("users");
+  if (!session) {
     return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
   }
 

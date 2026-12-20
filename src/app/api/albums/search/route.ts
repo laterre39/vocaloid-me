@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { requirePermission } from "@/lib/adminAuth";
 
 // VocaDB Cloudflare 403 방지: 서울 리전 고정 (랭킹 API와 동일).
 export const preferredRegion = 'icn1';
@@ -11,8 +10,8 @@ export const preferredRegion = 'icn1';
  * ID·커버까지 주는 /api/albums?query= 검색을 사용한다.
  */
 export async function GET(request: NextRequest) {
-  const session = await getServerSession(authOptions);
-  if (!session || !["ADMIN", "STAFF"].includes(session.user.role)) {
+  const session = await requirePermission("albums");
+  if (!session) {
     return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
   }
 

@@ -6,6 +6,7 @@ import AlbumManagementClient, {
   type AlbumRow,
 } from "@/components/AlbumManagementClient";
 import AccessDenied from "@/components/AccessDenied";
+import { hasPermission } from "@/lib/permissions";
 
 // 순서 조정 화면의 앨범명·커버를 VocaDB에서 가져오므로 서울 리전 고정 (앨범 페이지와 동일).
 export const preferredRegion = "icn1";
@@ -13,7 +14,7 @@ export const preferredRegion = "icn1";
 export default async function AlbumManagementPage() {
   const session = await getServerSession(authOptions);
 
-  if (!session || !["ADMIN", "STAFF"].includes(session.user.role)) {
+  if (!hasPermission(session?.user, "albums")) {
     if (!session) {
       redirect("/auth/signin?callbackUrl=/admin/albums");
     }

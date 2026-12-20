@@ -1,14 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { revalidateTag, revalidatePath } from "next/cache";
 import { isValidIds, isYouTubeVideoId } from "@/lib/validation";
+import { requirePermission } from "@/lib/adminAuth";
 
 // 목록 조회
 export async function GET() {
-  const session = await getServerSession(authOptions);
-  if (!session || !["ADMIN", "STAFF"].includes(session.user.role)) {
+  const session = await requirePermission("picks");
+  if (!session) {
     return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
   }
 
@@ -25,8 +24,8 @@ export async function GET() {
 
 // 영상 추가
 export async function POST(request: NextRequest) {
-  const session = await getServerSession(authOptions);
-  if (!session || !["ADMIN", "STAFF"].includes(session.user.role)) {
+  const session = await requirePermission("picks");
+  if (!session) {
     return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
   }
 
@@ -61,8 +60,8 @@ export async function POST(request: NextRequest) {
 
 // 다중 삭제
 export async function DELETE(request: NextRequest) {
-  const session = await getServerSession(authOptions);
-  if (!session || !["ADMIN", "STAFF"].includes(session.user.role)) {
+  const session = await requirePermission("picks");
+  if (!session) {
     return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
   }
 

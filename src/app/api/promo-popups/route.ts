@@ -1,14 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { revalidateTag, revalidatePath } from "next/cache";
 import { isValidIds } from "@/lib/validation";
 import { parsePromoPopupInput } from "@/lib/promoPopup";
+import { requirePermission } from "@/lib/adminAuth";
 
 async function requireAdmin() {
-  const session = await getServerSession(authOptions);
-  return session && ["ADMIN", "STAFF"].includes(session.user.role);
+  return (await requirePermission("promoPopups")) !== null;
 }
 
 function revalidatePromoPopups() {

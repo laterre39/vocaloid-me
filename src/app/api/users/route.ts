@@ -1,13 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { revalidateTag } from "next/cache";
 import { isValidIds } from "@/lib/validation";
+import { requirePermission } from "@/lib/adminAuth";
 
 export async function DELETE(request: NextRequest) {
-  const session = await getServerSession(authOptions);
-  if (!session || session.user.role !== "ADMIN") {
+  const session = await requirePermission("users");
+  if (!session) {
     return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
   }
 
@@ -20,7 +19,17 @@ export async function DELETE(request: NextRequest) {
     }
 
     // 본인 계정은 삭제 목록에서 제외
-    const filteredIds = ids.filter(id => id !== session.user.id);
+    let filteredIds = ids.filter(id => id !== session.user.id);
+
+    // users 권한만 가진 STAFF는 ADMIN 계정을 삭제할 수 없다.
+    if (session.user.role !== "ADMIN" && filteredIds.length > 0) {
+      const admins = await prisma.user.findMany({
+        where: { id: { in: filteredIds }, role: "ADMIN" },
+        select: { id: true },
+      });
+      const adminIds = new Set(admins.map((admin: { id: string }) => admin.id));
+      filteredIds = filteredIds.filter((id) => !adminIds.has(id));
+    }
 
     await prisma.user.deleteMany({
       where: {

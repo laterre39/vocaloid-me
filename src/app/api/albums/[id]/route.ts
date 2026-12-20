@@ -1,12 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
 import { revalidateTag, revalidatePath } from "next/cache";
 import { getAlbumDelegate } from "@/services/albumService";
+import { requirePermission } from "@/lib/adminAuth";
 
 async function requireAdmin() {
-  const session = await getServerSession(authOptions);
-  return session && ["ADMIN", "STAFF"].includes(session.user.role);
+  return (await requirePermission("albums")) !== null;
 }
 
 function revalidateAlbums() {

@@ -5,7 +5,7 @@
  * 색은 사이트 토큰, 테두리는 1.5px 기준을 따른다.
  */
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Plus, Search, Trash2, X } from "lucide-react";
 import { useModalFocusTrap } from "@/hooks/useModalFocusTrap";
 import { AnimatePresence } from "motion/react";
@@ -130,8 +130,33 @@ export function AdminToolbar({
 }
 
 export function AdminPanel({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+
+  // 모바일 카드 목록에서 각 셀 앞에 열 이름을 붙일 수 있도록
+  // thead의 열 이름을 tbody 셀 data-label로 복사한다.
+  useEffect(() => {
+    const panel = ref.current;
+    if (!panel) return;
+    panel.querySelectorAll("table.admin-table").forEach((table) => {
+      const labels = Array.from(table.querySelectorAll("thead th")).map(
+        (th) => th.textContent?.trim() ?? "",
+      );
+      table.querySelectorAll("tbody tr").forEach((row) => {
+        Array.from(row.children).forEach((cell, index) => {
+          const label = labels[index];
+          if (label && label !== "관리") {
+            (cell as HTMLElement).dataset.label = label;
+          }
+        });
+      });
+    });
+  }, [children]);
+
   return (
-    <div className="overflow-x-auto rounded-[14px] border-[1.5px] border-[var(--line)] bg-[var(--card)]">
+    <div
+      ref={ref}
+      className="admin-panel overflow-x-auto rounded-[14px] border-[1.5px] border-[var(--line)] bg-[var(--card)]"
+    >
       {children}
     </div>
   );

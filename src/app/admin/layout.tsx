@@ -3,6 +3,12 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { AdminShell } from "@/components/admin/AdminShell";
+import {
+  effectivePermissions,
+  hasAnyPermission,
+  hasPermission,
+  type AdminPermission,
+} from "@/lib/permissions";
 
 /**
  * 어드민 공통 레이아웃: 사이드바 셸 + 메뉴 개수 배지.
@@ -12,9 +18,11 @@ import { AdminShell } from "@/components/admin/AdminShell";
 export default async function AdminLayout({ children }: { children: ReactNode }) {
   const session = await getServerSession(authOptions);
 
-  if (!session || !["ADMIN", "STAFF"].includes(session.user.role)) {
+  if (!session || !hasAnyPermission(session.user)) {
     return <>{children}</>;
   }
+  const can = (permission: AdminPermission) =>
+    hasPermission(session.user, permission);
 
   const count = async (fn: () => Promise<number>) => {
     try {
@@ -26,22 +34,24 @@ export default async function AdminLayout({ children }: { children: ReactNode })
 
   const [albums, playlists, events, news, picks, birthdays, promoPopups, communities, sites, users] =
     await Promise.all([
-      count(() =>
-        (
-          prisma as unknown as {
-            vocaAlbum: { count: () => Promise<number> };
-          }
-        ).vocaAlbum.count(),
-      ),
-      count(() => prisma.vocaPlaylist.count()),
-      count(() => prisma.vocaEvent.count()),
-      count(() => prisma.vocaNews.count()),
-      count(() => prisma.vocaPick.count()),
-      count(() => prisma.vocaBirthday.count()),
-      count(() => prisma.vocaPromoPopup.count()),
-      count(() => prisma.vocaCommunity.count()),
-      count(() => prisma.vocaSite.count()),
-      count(() => prisma.user.count()),
+      can("albums")
+        ? count(() =>
+            (
+              prisma as unknown as {
+                vocaAlbum: { count: () => Promise<number> };
+              }
+            ).vocaAlbum.count(),
+          )
+        : Promise.resolve(undefined),
+      can("playlists") ? count(() => prisma.vocaPlaylist.count()) : Promise.resolve(undefined),
+      can("events") ? count(() => prisma.vocaEvent.count()) : Promise.resolve(undefined),
+      can("news") ? count(() => prisma.vocaNews.count()) : Promise.resolve(undefined),
+      can("picks") ? count(() => prisma.vocaPick.count()) : Promise.resolve(undefined),
+      can("birthdays") ? count(() => prisma.vocaBirthday.count()) : Promise.resolve(undefined),
+      can("promoPopups") ? count(() => prisma.vocaPromoPopup.count()) : Promise.resolve(undefined),
+      can("communities") ? count(() => prisma.vocaCommunity.count()) : Promise.resolve(undefined),
+      can("sites") ? count(() => prisma.vocaSite.count()) : Promise.resolve(undefined),
+      can("users") ? count(() => prisma.user.count()) : Promise.resolve(undefined),
     ]);
 
   return (
@@ -50,6 +60,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
         name: session.user.name ?? "관리자",
         roleLabel: session.user.role === "ADMIN" ? "관리자" : "편집자",
       }}
+      permissions={effectivePermissions(session.user)}
       counts={{
         albums,
         playlists,

@@ -2,10 +2,77 @@ import { NextAuthOptions } from "next-auth";
 import GoogleProvider from "next-auth/providers/google";
 import NaverProvider from "next-auth/providers/naver";
 import { PrismaAdapter } from "@next-auth/prisma-adapter";
+import type { Adapter } from "next-auth/adapters";
 import prisma from "@/lib/prisma";
+import { ADMIN_PERMISSIONS } from "@/lib/permissions";
+
+/**
+ * permissions 컬럼 마이그레이션 전에도 로그인이 깨지지 않도록,
+ * 유저 조회는 permissions를 제외한 필드만 select한다.
+ * (기본 PrismaAdapter는 전체 스칼라 필드를 조회해 컬럼이 없으면 실패한다.)
+ * 권한 배열은 세션 콜백에서 raw 쿼리로 따로 읽고, 실패하면
+ * 마이그레이션 전 동작(STAFF는 유저 관리 제외 전 기능)으로 폴백한다.
+ */
+const USER_SELECT = {
+  id: true,
+  name: true,
+  email: true,
+  emailVerified: true,
+  image: true,
+  role: true,
+} as const;
+
+function createAdapter(): Adapter {
+  const base = PrismaAdapter(prisma);
+  return {
+    ...base,
+    createUser: (data: Parameters<NonNullable<Adapter["createUser"]>>[0]) =>
+      prisma.user.create({ data, select: USER_SELECT }),
+    getUser: (id: string) =>
+      prisma.user.findUnique({ where: { id }, select: USER_SELECT }),
+    getUserByEmail: (email: string) =>
+      prisma.user.findUnique({ where: { email }, select: USER_SELECT }),
+    getUserByAccount: async ({ provider, providerAccountId }) => {
+      const account = await prisma.account.findUnique({
+        where: {
+          provider_providerAccountId: { provider, providerAccountId },
+        },
+        select: { user: { select: USER_SELECT } },
+      });
+      return account?.user ?? null;
+    },
+    updateUser: ({ id, ...data }: Parameters<NonNullable<Adapter["updateUser"]>>[0]) =>
+      prisma.user.update({ where: { id }, data, select: USER_SELECT }),
+    deleteUser: (id: string) =>
+      prisma.user.delete({ where: { id }, select: USER_SELECT }),
+    getSessionAndUser: async (sessionToken: string) => {
+      const sessionAndUser = await prisma.session.findUnique({
+        where: { sessionToken },
+        include: { user: { select: USER_SELECT } },
+      });
+      if (!sessionAndUser) return null;
+      const { user, ...session } = sessionAndUser;
+      return { user, session };
+    },
+  };
+}
+
+async function loadPermissions(userId: string, role: string): Promise<string[]> {
+  if (role === "ADMIN") return [...ADMIN_PERMISSIONS];
+  if (role !== "STAFF") return [];
+  try {
+    const rows = await prisma.$queryRaw<Array<{ permissions: string[] | null }>>`
+      SELECT "permissions" FROM "auth_user" WHERE "id" = ${userId}
+    `;
+    return rows[0]?.permissions ?? [];
+  } catch {
+    // permissions 컬럼이 아직 없는 경우: 기존 동작 유지 (유저 관리 제외)
+    return ADMIN_PERMISSIONS.filter((permission) => permission !== "users");
+  }
+}
 
 export const authOptions: NextAuthOptions = {
-  adapter: PrismaAdapter(prisma),
+  adapter: createAdapter(),
   providers: [
     GoogleProvider({
       clientId: process.env.GOOGLE_CLIENT_ID ?? "",
@@ -24,6 +91,7 @@ export const authOptions: NextAuthOptions = {
       // 이미 가입된 사용자인지 확인
       const existingUser = await prisma.user.findUnique({
         where: { email: user.email },
+        select: { id: true },
       });
 
       // 이미 가입된 사용자는 로그인 허용
@@ -41,6 +109,7 @@ export const authOptions: NextAuthOptions = {
       if (session.user) {
         session.user.id = user.id;
         session.user.role = user.role;
+        session.user.permissions = await loadPermissions(user.id, user.role);
       }
       return session;
     },

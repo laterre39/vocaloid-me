@@ -63,8 +63,9 @@ function createAdapter(): Adapter {
     },
     updateUser: ({ id, ...data }: Parameters<NonNullable<Adapter["updateUser"]>>[0]) =>
       prisma.user.update({ where: { id }, data, select: USER_SELECT }).then(toAdapterUser),
-    deleteUser: (id: string) =>
-      prisma.user.delete({ where: { id }, select: USER_SELECT }).then(toAdapterUser),
+    deleteUser: async (id: string): Promise<void> => {
+      await prisma.user.delete({ where: { id }, select: { id: true } });
+    },
     getSessionAndUser: async (sessionToken: string) => {
       const sessionAndUser = await prisma.session.findUnique({
         where: { sessionToken },

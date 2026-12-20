@@ -34,7 +34,9 @@ type SelectedUser = {
 // AdapterUser.email은 string이라 nullable인 DB email을 변환한다.
 function toAdapterUser<T extends SelectedUser>(user: T): AdapterUser & { role: string };
 function toAdapterUser(user: null): null;
-function toAdapterUser(user: SelectedUser | null) {
+function toAdapterUser(
+  user: SelectedUser | null,
+): (AdapterUser & { role: string }) | null {
   if (!user) return null;
   return { ...user, email: user.email ?? "" };
 }

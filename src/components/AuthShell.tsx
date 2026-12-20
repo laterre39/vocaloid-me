@@ -58,6 +58,43 @@ export function AuthShell({
   );
 }
 
+/**
+ * 404·오류·접근 권한 카드 상단 문구.
+ * 아이콘 아래 큰 영문 상태 표기(404 NOT FOUND / ERROR / ACCESS DENIED)를 둬
+ * 카드가 아이콘과 버튼만으로 비어 보이지 않게 한다.
+ */
+export function AuthStatusHeading({
+  icon,
+  iconClassName,
+  heading,
+  subheading,
+}: {
+  icon: ReactNode;
+  iconClassName: string;
+  heading: string;
+  subheading?: string;
+}) {
+  return (
+    <div className="text-center">
+      <div
+        className={`mx-auto flex h-[52px] w-[52px] items-center justify-center rounded-full ${iconClassName}`}
+        aria-hidden
+      >
+        {icon}
+      </div>
+      <p className="mt-5 whitespace-nowrap text-[32px] font-extrabold leading-none tracking-tight text-[var(--ink)] sm:text-[40px]">
+        {heading}
+      </p>
+      {subheading ? (
+        <p className="mt-2.5 text-[13px] font-bold uppercase tracking-[0.35em] text-[var(--muted)]">
+          {subheading}
+        </p>
+      ) : null}
+      <span className="mx-auto mt-5 block h-[3px] w-10 rounded-full bg-miku-400" aria-hidden />
+    </div>
+  );
+}
+
 /** 로그인·인증 오류 화면의 로딩 폴백. 카드 프레임 안에서 표시해 전환 시 프레임이 사라지지 않는다. */
 export function AuthShellLoading() {
   return (

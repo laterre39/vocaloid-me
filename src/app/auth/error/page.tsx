@@ -3,7 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Home, Mail, RotateCcw } from "lucide-react";
-import { AuthShell, AuthShellLoading } from "@/components/AuthShell";
+import { AuthShell, AuthShellLoading, AuthStatusHeading } from "@/components/AuthShell";
 import { Suspense } from "react";
 
 function AuthErrorContent() {
@@ -34,12 +34,11 @@ function AuthErrorContent() {
 
   return (
     <AuthShell word="ERROR" title={title} description={<span className="whitespace-pre-line">{message}</span>}>
-      <div
-        className="mx-auto flex h-[52px] w-[52px] items-center justify-center rounded-full bg-[var(--shadow-pink)]/15 text-[26px] font-extrabold text-[var(--rank-down)]"
-        aria-hidden
-      >
-        !
-      </div>
+      <AuthStatusHeading
+        icon={<span className="text-[26px] font-extrabold">!</span>}
+        iconClassName="bg-[var(--shadow-pink)]/15 text-[var(--rank-down)]"
+        heading="ERROR"
+      />
       <div className="mt-6 space-y-2.5">
         <Link
           href="/auth/signin"

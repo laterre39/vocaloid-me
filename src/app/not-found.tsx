@@ -1,16 +1,16 @@
 import Link from "next/link";
 import { FileQuestion, Home } from "lucide-react";
-import { AuthShell } from "@/components/AuthShell";
+import { AuthShell, AuthStatusHeading } from "@/components/AuthShell";
 
 export default function NotFound() {
   return (
     <AuthShell word="404" title="페이지를 찾을 수 없습니다" description="요청하신 페이지가 존재하지 않거나 삭제되었습니다. 입력하신 주소가 정확한지 다시 한번 확인해주세요.">
-      <div
-        className="mx-auto flex h-[52px] w-[52px] items-center justify-center rounded-full bg-[var(--surface)] text-[var(--muted)] ring-[1.5px] ring-[var(--line)]"
-        aria-hidden
-      >
-        <FileQuestion size={26} />
-      </div>
+      <AuthStatusHeading
+        icon={<FileQuestion size={26} />}
+        iconClassName="bg-[var(--surface)] text-[var(--muted)] ring-[1.5px] ring-[var(--line)]"
+        heading="404"
+        subheading="Not Found"
+      />
       <div className="mt-6">
         <Link
           href="/"

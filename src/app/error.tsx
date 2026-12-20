@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { AlertTriangle, RefreshCcw, Home } from "lucide-react";
 import Link from "next/link";
-import { AuthShell } from "@/components/AuthShell";
+import { AuthShell, AuthStatusHeading } from "@/components/AuthShell";
 
 export default function Error({
   error,
@@ -18,12 +18,11 @@ export default function Error({
 
   return (
     <AuthShell word="ERROR" title="오류가 발생했습니다" description="서비스 이용 중 예상치 못한 문제가 발생했습니다. 잠시 후 다시 시도해주세요.">
-      <div
-        className="mx-auto flex h-[52px] w-[52px] items-center justify-center rounded-full bg-[var(--danger)]/10 text-[var(--danger-ink)]"
-        aria-hidden
-      >
-        <AlertTriangle size={26} />
-      </div>
+      <AuthStatusHeading
+        icon={<AlertTriangle size={26} />}
+        iconClassName="bg-[var(--danger)]/10 text-[var(--danger-ink)]"
+        heading="ERROR"
+      />
       <div className="mt-6 space-y-2.5">
         <button
           onClick={reset}

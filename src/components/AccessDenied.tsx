@@ -1,15 +1,22 @@
-"use client";
-
-import Link from "next/link";
-import { ShieldAlert, Home, LogIn, LogOut } from "lucide-react";
-import { useSession, signOut, signIn } from "next-auth/react";
+import { getServerSession } from "next-auth";
+import { ShieldAlert } from "lucide-react";
+import { authOptions } from "@/lib/auth";
+import { hasAnyPermission } from "@/lib/permissions";
 import { AuthShell } from "@/components/AuthShell";
+import { AccessDeniedActions } from "@/components/AccessDeniedActions";
 
-export default function AccessDenied() {
-  const { data: session } = useSession();
+/**
+ * 접근 권한 화면.
+ * 권한이 하나라도 있으면 어드민 셸 본문 컨텐츠 영역 안에서,
+ * 권한이 아예 없으면 사이트 헤더·푸터 사이 컨텐츠 영역에서
+ * 서브페이지처럼 카드가 뜬다 (SiteChrome이 같은 기준으로 헤더·푸터를 유지).
+ */
+export default async function AccessDenied() {
+  const session = await getServerSession(authOptions);
+  const inAdminShell = hasAnyPermission(session?.user);
 
   return (
-    <AuthShell variant="admin">
+    <AuthShell variant={inAdminShell ? "admin" : "site"}>
       <div
         className="mx-auto mt-6 flex h-[52px] w-[52px] items-center justify-center rounded-full bg-[var(--danger)]/10 text-[var(--danger-ink)]"
         aria-hidden
@@ -24,33 +31,7 @@ export default function AccessDenied() {
         <br />
         관리자 계정으로 로그인하거나 관리자에게 문의해주세요.
       </p>
-
-      <div className="mt-6 space-y-2.5">
-        {session ? (
-          <button
-            onClick={() => signOut({ callbackUrl: "/" })}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border-[1.5px] border-[var(--danger)]/20 bg-[var(--danger)]/10 px-4 py-3.5 text-[15px] font-bold text-[var(--danger-ink)] transition-colors hover:bg-[var(--danger)]/20 active:scale-[0.99]"
-          >
-            <LogOut size={18} aria-hidden />
-            로그아웃
-          </button>
-        ) : (
-          <button
-            onClick={() => signIn()}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border-[1.5px] border-miku-400 bg-miku-400 px-4 py-3.5 text-[15px] font-bold text-miku-ink transition-colors hover:bg-miku-500 active:scale-[0.99]"
-          >
-            <LogIn size={18} aria-hidden />
-            로그인
-          </button>
-        )}
-        <Link
-          href="/"
-          className="flex w-full items-center justify-center gap-2 rounded-xl border-[1.5px] border-[var(--line)] bg-transparent px-4 py-3.5 text-[15px] font-bold text-[var(--ink)] transition-colors hover:border-[var(--border-hover)] hover:bg-[var(--mint-band)] active:scale-[0.99]"
-        >
-          <Home size={18} aria-hidden />
-          홈으로
-        </Link>
-      </div>
+      <AccessDeniedActions loggedIn={!!session} />
     </AuthShell>
   );
 }

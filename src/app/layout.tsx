@@ -13,6 +13,9 @@ import AuthProvider from "@/components/AuthProvider";
 import { MotionProvider } from "@/components/motion";
 import { PageShell } from "@/components/PageShell";
 import { SiteChrome } from "@/components/SiteChrome";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { hasAnyPermission } from "@/lib/permissions";
 import { Analytics } from "@vercel/analytics/next";
 import { OG_IMAGE, SITE_NAME, SITE_TITLE_NAME, SITE_URL } from "@/lib/seo";
 
@@ -127,12 +130,16 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   // 푸터에 필요한 데이터 조회 (병렬 처리)
-  const [birthdays, sites, promoPopups, cookieStore] = await Promise.all([
+  const [birthdays, sites, promoPopups, cookieStore, session] = await Promise.all([
     getVocaBirthdays(),
     getVocaSites(),
     getActivePromoPopups(),
     cookies(),
+    getServerSession(authOptions),
   ]);
+  // 어드민 셸을 쓰는 유저만 /admin에서 사이트 헤더·푸터를 감춘다.
+  // 권한 없는 유저의 접근 권한 화면은 헤더·푸터 사이 컨텐츠 영역에 들어간다.
+  const hasAdminAccess = hasAnyPermission(session?.user);
   // 쿠키에 저장된 테마가 있으면 서버 렌더부터 dark 클래스와 배경색을 맞춰
   // hydration 불일치로 인한 라이트 번쩍임을 없앤다. 쿠키가 없으면
   // 인라인 스크립트가 localStorage/시스템 설정으로 적용한다.
@@ -168,13 +175,13 @@ export default async function RootLayout({
         <AuthProvider>
           <MotionProvider>
           <div className="relative flex min-h-screen flex-col">
-            <SiteChrome><Header /></SiteChrome>
+            <SiteChrome hasAdminAccess={hasAdminAccess}><Header /></SiteChrome>
             <main className="flex-1">
               <PageShell>{children}</PageShell>
             </main>
-            <SiteChrome><Footer birthdays={birthdays} sites={sites} /></SiteChrome>
-            <SiteChrome><ScrollToTopButton /></SiteChrome>
-            <SiteChrome>
+            <SiteChrome hasAdminAccess={hasAdminAccess}><Footer birthdays={birthdays} sites={sites} /></SiteChrome>
+            <SiteChrome hasAdminAccess={hasAdminAccess}><ScrollToTopButton /></SiteChrome>
+            <SiteChrome hasAdminAccess={hasAdminAccess}>
               <PromoPopup popups={promoPopups} />
             </SiteChrome>
             <Analytics />

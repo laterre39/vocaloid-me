@@ -2,11 +2,23 @@
  * 어드민 로딩 스켈레톤 (대시보드용 / 목록용).
  *
  * 두 스켈레톤 모두 admin/layout의 children으로 렌더링된다.
- * 즉 AdminShell 본문(main, max-w-1180px) 안, 권한이 없을 때는
- * 최소 프레임 main 안에서만 표시되며, 자체 프레임·풀스크린
- * 레이어(min-h-screen, fixed 등)를 만들지 않는다.
+ * 권한이 있으면 AdminShell 본문(main, max-w-1180px) 안에서,
+ * 권한이 없으면 사이트 헤더·푸터 사이 컨텐츠 영역(site-container) 안에서
+ * 표시되며, 자체 프레임·풀스크린 레이어(min-h-screen, fixed 등)를 만들지 않는다.
  * 공개 페이지 스켈레톤과 같은 animate-pulse + 테마 토큰을 쓴다.
  */
+
+import type { ReactNode } from "react";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { hasAnyPermission } from "@/lib/permissions";
+
+/** 권한 없는 유저는 어드민 셸이 없으므로 스켈레톤을 사이트 컨텐츠 영역에 넣는다. */
+export async function AdminLoadingFrame({ children }: { children: ReactNode }) {
+  const session = await getServerSession(authOptions);
+  if (hasAnyPermission(session?.user)) return <>{children}</>;
+  return <div className="site-container py-10 sm:py-14">{children}</div>;
+}
 
 function Bar({ className }: { className: string }) {
   return (

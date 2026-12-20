@@ -7,8 +7,9 @@ import { LogoMark } from "@/components/LogoMark";
  *
  * - site: 사이트 헤더·푸터 사이의 본문 영역. 자체 여백을 가져
  *   PageShell 컨테이너와 겹치지 않는다 (PageShell은 이 화면들을 감싸지 않음).
- * - admin: 어드민 본문 전체 너비 패널. 사이드바 셸 안이든, 권한이 없어
- *   셸 없이 최소 프레임만 있는 경우든 본문 영역을 채우는 배경이 된다.
+ * - admin: 어드민 본문 영역. 사이드바 셸 안이든, 권한이 없어 셸 없이
+ *   최소 프레임만 있는 경우든 본문 흐름 안에 카드 크기 패널만 둔다.
+ *   패널이 본문 전체를 채우거나 화면 높이를 지배하지 않는다.
  */
 export function AuthShell({
   children,
@@ -29,22 +30,19 @@ export function AuthShell({
     </div>
   );
 
+  const panel = (
+    <div className="piano-roll relative flex w-full max-w-md justify-center overflow-hidden rounded-[18px] border-[1.5px] border-[var(--line)] bg-[var(--mint-band)] px-4 py-8 sm:px-6 sm:py-10">
+      {card}
+    </div>
+  );
+
   if (variant === "admin") {
-    return (
-      <section className="piano-roll relative flex min-h-[calc(100dvh-190px)] w-full items-center justify-center overflow-hidden rounded-[18px] border-[1.5px] border-[var(--line)] bg-[var(--mint-band)] px-4 py-8 sm:px-6 sm:py-10">
-        {card}
-      </section>
-    );
+    return <section className="flex justify-center py-6 sm:py-10">{panel}</section>;
   }
 
   return (
-    <section
-      data-auth-shell
-      className="flex min-h-[70vh] items-center justify-center px-4 py-14 sm:px-6 sm:py-20"
-    >
-      <div className="piano-roll relative flex w-full max-w-md justify-center overflow-hidden rounded-[18px] border-[1.5px] border-[var(--line)] bg-[var(--mint-band)] px-4 py-8 sm:px-6 sm:py-10">
-        {card}
-      </div>
+    <section data-auth-shell className="flex justify-center px-4 py-10 sm:px-6 sm:py-14">
+      {panel}
     </section>
   );
 }

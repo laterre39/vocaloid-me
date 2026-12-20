@@ -3,7 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Home, Mail, RotateCcw } from "lucide-react";
-import { AuthShell } from "@/components/AuthShell";
+import { AuthShell, AuthShellLoading } from "@/components/AuthShell";
 import { Suspense } from "react";
 
 function AuthErrorContent() {
@@ -77,7 +77,7 @@ function AuthErrorContent() {
 
 export default function AuthErrorPage() {
   return (
-    <Suspense fallback={<div className="flex min-h-[60vh] items-center justify-center text-sm text-[var(--muted)]">로딩 중…</div>}>
+    <Suspense fallback={<AuthShellLoading />}>
       <AuthErrorContent />
     </Suspense>
   );

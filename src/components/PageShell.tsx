@@ -4,15 +4,29 @@ import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 
 /**
- * 홈은 섹션 밴드가 전체 너비를 쓰므로 그대로 렌더링한다.
- * 로그인도 자체 중앙 정렬 레이아웃을 쓰므로 컨테이너 없이 렌더링한다.
- * 그 외 페이지(어드민 포함)는 테마(라이트/다크)를 강제하지 않는
- * 중립 컨테이너로 감싼다. 배경·글자색은 body의 테마 변수를 그대로 따른다.
+ * 공개 서브페이지만 사이트 컨테이너로 감싼다.
+ * 홈(섹션 밴드 전체 너비), 인증·에러·404(AuthShell 자체 컨테이너),
+ * 어드민(AdminShell/최소 프레임)은 각자 프레임을 가져 여기서 감싸면
+ * 컨테이너가 이중으로 중첩되므로 그대로 렌더링한다.
+ * 새 공개 페이지를 추가하면 아래 목록에 경로를 넣어야 한다.
  */
+const CONTAINER_ROUTES = [
+  '/about',
+  '/albums',
+  '/event',
+  '/gallery',
+  '/music',
+  '/news',
+  '/playlists',
+];
+
 export function PageShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
 
-  if (pathname === '/' || pathname === '/auth/signin' || pathname.startsWith('/admin')) {
+  const inContainer = CONTAINER_ROUTES.some(
+    (route) => pathname === route || pathname.startsWith(`${route}/`),
+  );
+  if (!inContainer) {
     return <>{children}</>;
   }
 

@@ -188,6 +188,13 @@
     @apply mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8;
   }
 
+  /* 공개 라우트 하위에서 에러/404(AuthShell)가 뜨면 PageShell 컨테이너가
+     겹치므로, 그 경우 컨테이너 여백을 걷어 로그인 화면과 여백·높이를 맞춘다. */
+  .site-container:has(> [data-auth-shell]) {
+    max-width: none;
+    padding: 0;
+  }
+
   /* 대형 아웃라인 영문 타이포 (섹션 배경 레이어) */
   .outline-word {
     max-width: 100%;

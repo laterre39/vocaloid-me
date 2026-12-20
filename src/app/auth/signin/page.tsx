@@ -5,19 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, Suspense } from "react";
 import { FaGoogle } from "react-icons/fa";
 import { SiNaver } from "react-icons/si";
-import { AuthShell } from "@/components/AuthShell";
-
-function Spinner() {
-  return (
-    <div className="flex min-h-[60vh] items-center justify-center px-4">
-      <div
-        className="h-12 w-12 animate-spin rounded-full border-4 border-[var(--line)] border-t-miku-400"
-        role="status"
-        aria-label="로딩 중"
-      />
-    </div>
-  );
-}
+import { AuthShell, AuthShellLoading } from "@/components/AuthShell";
 
 function SignInContent() {
   const { status } = useSession();
@@ -32,7 +20,7 @@ function SignInContent() {
   }, [status, router, callbackUrl]);
 
   if (status === "loading") {
-    return <Spinner />;
+    return <AuthShellLoading />;
   }
 
   return (
@@ -73,7 +61,7 @@ function SignInContent() {
 
 export default function SignInPage() {
   return (
-    <Suspense fallback={<Spinner />}>
+    <Suspense fallback={<AuthShellLoading />}>
       <SignInContent />
     </Suspense>
   );

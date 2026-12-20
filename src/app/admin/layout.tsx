@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import prisma from "@/lib/prisma";
-import { AdminShell } from "@/components/admin/AdminShell";
+import { AdminShell, AdminTopBar } from "@/components/admin/AdminShell";
 import {
   effectivePermissions,
   hasAnyPermission,
@@ -12,14 +12,23 @@ import {
 
 /**
  * 어드민 공통 레이아웃: 사이드바 셸 + 메뉴 개수 배지.
- * 권한 체크·리다이렉트는 각 페이지의 기존 로직을 그대로 유지하고,
- * 여기서는 세션이 어드민일 때만 셸을 씌운다.
+ * 권한 체크·리다이렉트는 각 페이지의 기존 로직을 그대로 유지한다.
+ * 세션이 없거나 권한이 하나도 없으면 사이드바 없이, 셸 본문과 같은
+ * 너비·여백·상단바를 가진 최소 프레임을 씌워 접근 권한 화면과
+ * 로딩 스켈레톤이 프레임 없이 뜨지 않게 한다.
  */
 export default async function AdminLayout({ children }: { children: ReactNode }) {
   const session = await getServerSession(authOptions);
 
   if (!session || !hasAnyPermission(session.user)) {
-    return <>{children}</>;
+    return (
+      <div className="min-h-dvh bg-[var(--surface)]">
+        <main className="mx-auto w-full min-w-0 max-w-[1180px] px-4 pb-14 pt-5 min-[821px]:px-8 min-[821px]:pb-16 min-[821px]:pt-[26px]">
+          <AdminTopBar showLogout={false} />
+          {children}
+        </main>
+      </div>
+    );
   }
   const can = (permission: AdminPermission) =>
     hasPermission(session.user, permission);

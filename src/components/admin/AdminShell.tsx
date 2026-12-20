@@ -57,6 +57,37 @@ export interface AdminShellUser {
   providerLabel?: string;
 }
 
+/** 어드민 본문 상단바 (사이트 보기·테마·모바일 로그아웃). 권한 없는 최소 프레임에서도 공유한다. */
+export function AdminTopBar({ showLogout = true }: { showLogout?: boolean }) {
+  return (
+    <div className="mb-[22px] flex items-center gap-3">
+      <div className="flex-1" />
+      <Link
+        href="/"
+        target="_blank"
+        rel="noopener"
+        className="inline-flex min-h-10 items-center gap-1.5 rounded-[10px] border-[1.5px] border-[var(--line)] bg-[var(--card)] px-3 text-[13.5px] font-semibold text-[var(--ink)] transition-colors hover:border-miku-400 sm:px-3.5"
+      >
+        <ExternalLink className="h-4 w-4" aria-hidden />
+        <span className="hidden sm:inline">사이트 보기</span>
+      </Link>
+      <span className="grid h-10 w-10 place-items-center rounded-[10px] border-[1.5px] border-[var(--line)] bg-[var(--card)]">
+        <ThemeToggle />
+      </span>
+      {showLogout && (
+        <span className="min-[821px]:hidden">
+          <LogoutButton
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-[10px] border-[1.5px] border-[var(--line)] bg-[var(--card)] px-3 text-[13.5px] font-semibold text-[var(--muted)]"
+            iconSize={15}
+          >
+            로그아웃
+          </LogoutButton>
+        </span>
+      )}
+    </div>
+  );
+}
+
 export function AdminShell({
   user,
   counts,
@@ -200,31 +231,7 @@ export function AdminShell({
       </aside>
 
       <main className="mx-auto w-full min-w-0 max-w-[1180px] px-4 pb-14 pt-5 min-[821px]:px-8 min-[821px]:pb-16 min-[821px]:pt-[26px]">
-        <div className="mb-[22px] flex items-center gap-3">
-          <div className="flex-1" />
-          <Link
-            href="/"
-            target="_blank"
-            rel="noopener"
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-[10px] border-[1.5px] border-[var(--line)] bg-[var(--card)] px-3 text-[13.5px] font-semibold text-[var(--ink)] transition-colors hover:border-miku-400 sm:px-3.5"
-          >
-            <ExternalLink className="h-4 w-4" aria-hidden />
-            <span className="hidden sm:inline">사이트 보기</span>
-          </Link>
-          <span className="grid h-10 w-10 place-items-center rounded-[10px] border-[1.5px] border-[var(--line)] bg-[var(--card)]">
-            <ThemeToggle />
-          </span>
-          {showLogout && (
-            <span className="min-[821px]:hidden">
-              <LogoutButton
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-[10px] border-[1.5px] border-[var(--line)] bg-[var(--card)] px-3 text-[13.5px] font-semibold text-[var(--muted)]"
-                iconSize={15}
-              >
-                로그아웃
-              </LogoutButton>
-            </span>
-          )}
-        </div>
+        <AdminTopBar showLogout={showLogout} />
         {children}
       </main>
     </div>

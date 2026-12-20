@@ -9,7 +9,7 @@ export default function AccessDenied() {
   const { data: session } = useSession();
 
   return (
-    <AuthShell>
+    <AuthShell variant="admin">
       <div
         className="mx-auto mt-6 flex h-[52px] w-[52px] items-center justify-center rounded-full bg-[var(--danger)]/10 text-[var(--danger-ink)]"
         aria-hidden

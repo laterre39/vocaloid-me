@@ -32,13 +32,14 @@ type SelectedUser = {
 };
 
 // AdapterUser.email은 string이라 nullable인 DB email을 변환한다.
-function toAdapterUser<T extends SelectedUser>(user: T): AdapterUser & { role: string };
-function toAdapterUser(user: null): null;
-function toAdapterUser(
+function toAdapterUser(user: SelectedUser): AdapterUser & { role: string } {
+  return { ...user, email: user.email ?? "" };
+}
+
+function toAdapterUserOrNull(
   user: SelectedUser | null,
 ): (AdapterUser & { role: string }) | null {
-  if (!user) return null;
-  return { ...user, email: user.email ?? "" };
+  return user ? toAdapterUser(user) : null;
 }
 
 function createAdapter(): Adapter {
@@ -48,9 +49,9 @@ function createAdapter(): Adapter {
     createUser: (data: Parameters<NonNullable<Adapter["createUser"]>>[0]) =>
       prisma.user.create({ data, select: USER_SELECT }).then(toAdapterUser),
     getUser: (id: string) =>
-      prisma.user.findUnique({ where: { id }, select: USER_SELECT }).then(toAdapterUser),
+      prisma.user.findUnique({ where: { id }, select: USER_SELECT }).then(toAdapterUserOrNull),
     getUserByEmail: (email: string) =>
-      prisma.user.findUnique({ where: { email }, select: USER_SELECT }).then(toAdapterUser),
+      prisma.user.findUnique({ where: { email }, select: USER_SELECT }).then(toAdapterUserOrNull),
     getUserByAccount: async ({ provider, providerAccountId }) => {
       const account = await prisma.account.findUnique({
         where: {
@@ -58,7 +59,7 @@ function createAdapter(): Adapter {
         },
         select: { user: { select: USER_SELECT } },
       });
-      return toAdapterUser(account?.user ?? null);
+      return toAdapterUserOrNull(account?.user ?? null);
     },
     updateUser: ({ id, ...data }: Parameters<NonNullable<Adapter["updateUser"]>>[0]) =>
       prisma.user.update({ where: { id }, data, select: USER_SELECT }).then(toAdapterUser),

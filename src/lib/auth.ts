@@ -111,12 +111,10 @@ export const authOptions: NextAuthOptions = {
     GoogleProvider({
       clientId: process.env.GOOGLE_CLIENT_ID ?? "",
       clientSecret: process.env.GOOGLE_CLIENT_SECRET ?? "",
-      allowDangerousEmailAccountLinking: true,
     }),
     NaverProvider({
       clientId: process.env.NAVER_CLIENT_ID ?? "",
       clientSecret: process.env.NAVER_CLIENT_SECRET ?? "",
-      allowDangerousEmailAccountLinking: true,
     }),
   ],
   callbacks: {

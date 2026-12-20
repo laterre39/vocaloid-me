@@ -360,13 +360,13 @@ export default function PromoPopupManagementClient({
                           <img
                             src={popup.image_url}
                             alt=""
-                            className="h-10 w-10 flex-none rounded-[8px] object-cover"
+                            className="h-12 w-[72px] flex-none rounded-[8px] border border-[var(--line)] object-cover"
                           />
                         )}
                         <div className="min-w-0">
                           <b className="block truncate font-bold">{popup.title}</b>
                           {popup.description && (
-                            <span className="block max-w-[320px] truncate text-xs text-[var(--muted)]">
+                            <span className="block truncate text-xs text-[var(--muted)] min-[821px]:max-w-[320px]">
                               {popup.description}
                             </span>
                           )}

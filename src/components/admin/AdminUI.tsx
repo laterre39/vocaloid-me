@@ -36,7 +36,7 @@ export function AdminPageHead({
         <p className="ml-[19px] mt-[5px] text-sm text-[var(--muted)]">{description}</p>
       </div>
       {(addLabel || children) && (
-        <div className="ml-[19px] flex flex-wrap gap-2 sm:ml-auto">
+        <div className="ml-auto flex flex-wrap gap-2">
           {children}
           {addLabel && onAdd && (
             <button type="button" onClick={onAdd} className="admin-btn admin-btn-primary">
@@ -80,7 +80,7 @@ export function AdminToolbar({
 }) {
   return (
     <div className="mb-3.5 flex flex-wrap items-center gap-2.5">
-      <div className="relative min-w-[200px] max-w-[360px] flex-1">
+      <div className="relative w-full min-w-0 flex-1 max-[820px]:basis-full min-[821px]:min-w-[200px] min-[821px]:max-w-[360px]">
         <Search
           className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted)]"
           aria-hidden

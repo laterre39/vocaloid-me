@@ -94,7 +94,8 @@ export function normalizeYouTubeVideoId(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const candidate = value.trim();
   if (!candidate) return null;
-  if (isYouTubeVideoId(candidate)) return candidate;
+  // isYouTubeVideoId 타입 가드를 쓰면 string인 candidate가 never로 좁혀진다.
+  if (/^[A-Za-z0-9_-]{11}$/.test(candidate)) return candidate;
 
   const url = parseYouTubeUrl(candidate);
   if (url) {

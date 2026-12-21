@@ -12,7 +12,7 @@ export const preferredRegion = 'icn1';
 export async function GET(request: NextRequest) {
   const session = await requirePermission("albums");
   if (!session) {
-    return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
+    return NextResponse.json({ message: "권한이 없습니다." }, { status: 403 });
   }
 
   const q = request.nextUrl.searchParams.get("q")?.trim();
@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
     }
     if (!res.ok) {
       return NextResponse.json(
-        { message: "VocaDB 검색 실패" },
+        { message: "VocaDB 검색에 실패했습니다." },
         { status: 502 },
       );
     }
@@ -62,6 +62,6 @@ export async function GET(request: NextRequest) {
     );
   } catch (error) {
     console.error("VocaDB 앨범 검색 실패:", error);
-    return NextResponse.json({ message: "VocaDB 검색 실패" }, { status: 502 });
+    return NextResponse.json({ message: "VocaDB 검색에 실패했습니다." }, { status: 502 });
   }
 }

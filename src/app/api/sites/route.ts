@@ -8,7 +8,7 @@ import { requirePermission } from "@/lib/adminAuth";
 export async function GET() {
   const session = await requirePermission("sites");
   if (!session) {
-    return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
+    return NextResponse.json({ message: "권한이 없습니다." }, { status: 403 });
   }
 
   try {
@@ -21,7 +21,7 @@ export async function GET() {
     return NextResponse.json(sites);
   } catch (error) {
     console.error("Error fetching sites:", error);
-    return NextResponse.json({ message: "Error fetching sites" }, { status: 500 });
+    return NextResponse.json({ message: "사이트 조회에 실패했습니다." }, { status: 500 });
   }
 }
 
@@ -29,7 +29,7 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   const session = await requirePermission("sites");
   if (!session) {
-    return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
+    return NextResponse.json({ message: "권한이 없습니다." }, { status: 403 });
   }
 
   try {
@@ -37,7 +37,7 @@ export async function POST(request: NextRequest) {
     const { name, url, show } = body;
 
     if (!name || !url) {
-      return NextResponse.json({ message: "Name and URL are required" }, { status: 400 });
+      return NextResponse.json({ message: "이름과 URL을 입력해 주세요." }, { status: 400 });
     }
 
     const lastSite = await prisma.vocaSite.findFirst({
@@ -60,7 +60,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(newSite);
   } catch (error) {
     console.error("Error creating site:", error);
-    return NextResponse.json({ message: "Error creating site" }, { status: 500 });
+    return NextResponse.json({ message: "사이트 등록에 실패했습니다." }, { status: 500 });
   }
 }
 
@@ -68,7 +68,7 @@ export async function POST(request: NextRequest) {
 export async function PATCH(request: NextRequest) {
   const session = await requirePermission("sites");
   if (!session) {
-    return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
+    return NextResponse.json({ message: "권한이 없습니다." }, { status: 403 });
   }
 
   try {
@@ -76,7 +76,7 @@ export async function PATCH(request: NextRequest) {
     const { items } = body;
 
     if (!items || !Array.isArray(items)) {
-      return NextResponse.json({ message: "Invalid data" }, { status: 400 });
+      return NextResponse.json({ message: "입력값이 올바르지 않습니다." }, { status: 400 });
     }
 
     await prisma.$transaction(
@@ -91,10 +91,10 @@ export async function PATCH(request: NextRequest) {
     revalidateTag("voca-sites");
     revalidatePath("/", "layout");
 
-    return NextResponse.json({ message: "Order updated successfully" });
+    return NextResponse.json({ message: "순서 저장이 완료됐습니다." });
   } catch (error) {
     console.error("Error updating order:", error);
-    return NextResponse.json({ message: "Error updating order" }, { status: 500 });
+    return NextResponse.json({ message: "순서 수정에 실패했습니다." }, { status: 500 });
   }
 }
 
@@ -102,7 +102,7 @@ export async function PATCH(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   const session = await requirePermission("sites");
   if (!session) {
-    return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
+    return NextResponse.json({ message: "권한이 없습니다." }, { status: 403 });
   }
 
   try {
@@ -110,7 +110,7 @@ export async function DELETE(request: NextRequest) {
     const { ids } = body;
 
     if (!isValidIds(ids, "int")) {
-      return NextResponse.json({ message: "IDs array is required" }, { status: 400 });
+      return NextResponse.json({ message: "삭제할 항목을 선택해 주세요." }, { status: 400 });
     }
 
     await prisma.vocaSite.deleteMany({
@@ -122,9 +122,9 @@ export async function DELETE(request: NextRequest) {
     revalidateTag("voca-sites");
     revalidatePath("/", "layout");
 
-    return NextResponse.json({ message: "Sites deleted successfully" });
+    return NextResponse.json({ message: "사이트 삭제가 완료됐습니다." });
   } catch (error) {
     console.error("Error deleting sites:", error);
-    return NextResponse.json({ message: "Error deleting sites" }, { status: 500 });
+    return NextResponse.json({ message: "사이트 삭제에 실패했습니다." }, { status: 500 });
   }
 }

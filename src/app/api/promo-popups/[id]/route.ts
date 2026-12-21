@@ -11,14 +11,14 @@ export async function PATCH(
 ) {
   const session = await requirePermission("promoPopups");
   if (!session) {
-    return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
+    return NextResponse.json({ message: "권한이 없습니다." }, { status: 403 });
   }
 
   try {
     const { id } = await params;
     const popupId = Number(id);
     if (!Number.isInteger(popupId) || popupId <= 0) {
-      return NextResponse.json({ message: "Invalid id" }, { status: 400 });
+      return NextResponse.json({ message: "잘못된 항목입니다." }, { status: 400 });
     }
 
     const body = await request.json();
@@ -39,7 +39,7 @@ export async function PATCH(
   } catch (error) {
     console.error("Error updating promo popup:", error);
     return NextResponse.json(
-      { message: "Error updating promo popup" },
+      { message: "홍보 팝업 수정에 실패했습니다." },
       { status: 500 },
     );
   }

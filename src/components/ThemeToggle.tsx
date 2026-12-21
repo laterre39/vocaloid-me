@@ -29,7 +29,16 @@ function applyTheme(next: boolean) {
  * 다크모드 토글. 초기값은 layout의 인라인 스크립트가
  * localStorage > 시스템 설정 순으로 <html class="dark">에 반영한다.
  */
-export function ThemeToggle() {
+export function ThemeToggle({
+  variant = 'circle',
+}: {
+  /**
+   * circle: 사이트 헤더용. 모바일은 테두리 없이, lg부터 원형 테두리.
+   * square: 어드민 상단바용. 옆 버튼들과 같은 네모 테두리를 버튼 자체에
+   * 입힌다. 네모 래퍼로 감싸면 lg에서 원형 테두리와 겹쳐 보인다.
+   */
+  variant?: 'circle' | 'square';
+} = {}) {
   const [isDark, setIsDark] = useState<boolean | null>(null);
   // 첫 테마 확정(마운트) 때는 아이콘 전환 애니메이션을 돌리지 않는다.
   const themeResolvedRef = useRef(false);
@@ -90,7 +99,11 @@ export function ThemeToggle() {
       onClick={toggle}
       aria-label={isDark ? '라이트 모드로 전환' : '다크 모드로 전환'}
       aria-pressed={isDark ?? undefined}
-      className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-[1.5px] border-transparent text-neutral-600 transition-colors before:absolute before:-inset-1 before:content-[''] hover:text-[var(--accent)] dark:border-transparent dark:text-neutral-300 lg:border-neutral-300 lg:hover:border-miku-400 dark:lg:border-[var(--line)] dark:lg:hover:border-miku-400"
+      className={
+        variant === 'square'
+          ? "relative flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] border-[1.5px] border-[var(--line)] bg-[var(--card)] text-neutral-600 transition-colors before:absolute before:-inset-1 before:content-[''] hover:border-miku-400 hover:text-[var(--accent)] dark:text-neutral-300"
+          : "relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-[1.5px] border-transparent text-neutral-600 transition-colors before:absolute before:-inset-1 before:content-[''] hover:text-[var(--accent)] dark:border-transparent dark:text-neutral-300 lg:border-neutral-300 lg:hover:border-miku-400 dark:lg:border-[var(--line)] dark:lg:hover:border-miku-400"
+      }
     >
       <AnimatePresence initial={false}>
         <motion.span

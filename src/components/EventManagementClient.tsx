@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ExternalLink } from "lucide-react";
 import {
@@ -91,6 +91,8 @@ export default function EventManagementClient({
   } | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  // 종료일을 직접 바꾼 뒤에는 시작일 변경으로 덮지 않는다.
+  const endDateTouchedRef = useRef(false);
   const today = todayKst();
 
   useEffect(() => {
@@ -131,6 +133,7 @@ export default function EventManagementClient({
   };
 
   const openModal = (event?: VocaEvent) => {
+    endDateTouchedRef.current = false;
     setCurrentEvent(event ?? null);
     setFormData(
       event
@@ -148,6 +151,7 @@ export default function EventManagementClient({
   };
 
   const closeModal = () => {
+    endDateTouchedRef.current = false;
     setIsModalOpen(false);
     setCurrentEvent(null);
     setFormData({ name: "", startDate: "", endDate: "", url: "", comment: "" });
@@ -238,14 +242,14 @@ export default function EventManagementClient({
     <div>
       <AdminPageHead
         title="이벤트"
-        description="메인에는 종료되지 않은 이벤트가 시작일 순으로 최대 5개 표시됩니다."
+        description="메인에는 종료되지 않은 이벤트가 시작일 순으로 최대 5개 표시되고, 이벤트 페이지와 캘린더 구독에는 전체 일정이 표시됩니다."
         addLabel="이벤트 등록"
         onAdd={() => openModal()}
       />
       <AdminToolbar
         query={list.query}
         onQueryChange={list.setQuery}
-        placeholder="이벤트명·코멘트 검색"
+        placeholder="이벤트명·코멘트·URL 검색"
         filters={[
           { value: "전체", label: "전체" },
           { value: "예정", label: "예정" },
@@ -266,7 +270,7 @@ export default function EventManagementClient({
       />
       <AdminPanel>
         {list.pageRows.length === 0 ? (
-          <AdminEmpty message="표시할 이벤트가 없습니다" />
+          <AdminEmpty message="등록된 이벤트가 없습니다" searching={list.isFiltered} />
         ) : (
           <>
           <table className="admin-table min-w-[760px]">
@@ -351,6 +355,7 @@ export default function EventManagementClient({
               checked: isAllSelected,
               indeterminate: isSomeSelected,
               onChange: handleSelectAll,
+              label: "현재 페이지 전체 선택",
             }}
             items={list.pageRows.map((event) => ({
               key: event.id,
@@ -362,6 +367,11 @@ export default function EventManagementClient({
                     {formatDate(event.start_date)} ~ {formatDate(event.end_date)}
                   </span>
                 </>
+              ),
+              meta2: (
+                <span className="min-w-0 truncate">
+                  {event.comment || eventStatus(event, today)}
+                </span>
               ),
               checked: selectedIds.has(event.id),
               onCheck: () => handleSelectOne(event.id),
@@ -426,26 +436,40 @@ export default function EventManagementClient({
               <input
                 type="date"
                 value={formData.startDate}
-                onChange={(e) =>
-                  setFormData({ ...formData, startDate: e.target.value })
-                }
+                onChange={(e) => {
+                  const startDate = e.target.value;
+                  setFormData((prev) => ({
+                    ...prev,
+                    startDate,
+                    // 종료일이 비어 있거나 시작일보다 빠르면 같은 날짜로 맞춘다.
+                    // 종료일을 직접 바꾼 뒤에는 덮지 않는다.
+                    endDate:
+                      startDate &&
+                      !endDateTouchedRef.current &&
+                      (!prev.endDate || prev.endDate < startDate)
+                        ? startDate
+                        : prev.endDate,
+                  }));
+                }}
                 className="admin-input"
                 required
               />
             </AdminField>
-            <AdminField label="종료일">
+            <AdminField label="종료일" hint="시작일을 정하면 같은 날짜로 자동 입력">
               <input
                 type="date"
                 value={formData.endDate}
-                onChange={(e) =>
-                  setFormData({ ...formData, endDate: e.target.value })
-                }
+                min={formData.startDate || undefined}
+                onChange={(e) => {
+                  endDateTouchedRef.current = true;
+                  setFormData({ ...formData, endDate: e.target.value });
+                }}
                 className="admin-input"
                 required
               />
             </AdminField>
           </div>
-          <AdminField label="URL">
+          <AdminField label="URL" hint="https 주소만 허용">
             <input
               type="url"
               value={formData.url}
@@ -457,7 +481,7 @@ export default function EventManagementClient({
               required
             />
           </AdminField>
-          <AdminField label="코멘트" hint="(선택)">
+          <AdminField label="코멘트" hint="(선택) 이벤트 상세 화면에 공개 표시됩니다">
             <textarea
               value={formData.comment}
               onChange={(e) =>
@@ -465,7 +489,7 @@ export default function EventManagementClient({
               }
               className="admin-input"
               rows={3}
-              placeholder="이벤트 관련 메모"
+              placeholder="이벤트 상세 화면에 표시될 코멘트"
             />
           </AdminField>
           <AdminError error={formError} />
@@ -488,6 +512,7 @@ export default function EventManagementClient({
         open={deleteTarget !== null}
         title="이벤트 삭제"
         targetName={deleteTarget?.name}
+        description="삭제하시겠습니까? 이벤트 일정에서 삭제되며 되돌릴 수 없습니다."
         loading={deleteLoading}
         error={deleteError}
         onCancel={() => setDeleteTarget(null)}

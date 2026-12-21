@@ -19,7 +19,7 @@ export async function PATCH(
 ) {
   const session = await requirePermission("users");
   if (!session) {
-    return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
+    return NextResponse.json({ message: "권한이 없습니다." }, { status: 403 });
   }
 
   try {
@@ -30,7 +30,7 @@ export async function PATCH(
 
     // 역할 유효성 검사 (USER, ADMIN, STAFF)
     if (!role || !["USER", "ADMIN", "STAFF"].includes(role)) {
-      return NextResponse.json({ message: "Invalid role" }, { status: 400 });
+      return NextResponse.json({ message: "올바르지 않은 역할입니다." }, { status: 400 });
     }
 
     // 본인 역할 강등 방지 (관리자 잠금 사고 예방)
@@ -88,7 +88,7 @@ export async function PATCH(
     return NextResponse.json(updatedUser);
   } catch (error) {
     console.error("Failed to update user role:", error);
-    return NextResponse.json({ message: "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ message: "서버 오류가 발생했습니다." }, { status: 500 });
   }
 }
 
@@ -99,7 +99,7 @@ export async function DELETE(
 ) {
   const session = await requirePermission("users");
   if (!session) {
-    return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
+    return NextResponse.json({ message: "권한이 없습니다." }, { status: 403 });
   }
 
   try {
@@ -107,7 +107,7 @@ export async function DELETE(
 
     // 본인 계정 삭제 방지
     if (id === session.user.id) {
-      return NextResponse.json({ message: "Cannot delete yourself" }, { status: 400 });
+      return NextResponse.json({ message: "본인 계정은 삭제할 수 없습니다." }, { status: 400 });
     }
 
     // users 권한만 가진 STAFF는 ADMIN 계정을 삭제할 수 없다.
@@ -131,9 +131,9 @@ export async function DELETE(
 
     revalidateTag("users");
 
-    return NextResponse.json({ message: "User deleted successfully" });
+    return NextResponse.json({ message: "유저 삭제가 완료됐습니다." });
   } catch (error) {
     console.error("Failed to delete user:", error);
-    return NextResponse.json({ message: "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ message: "서버 오류가 발생했습니다." }, { status: 500 });
   }
 }

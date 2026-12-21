@@ -7,7 +7,7 @@ import { requirePermission } from "@/lib/adminAuth";
 export async function DELETE(request: NextRequest) {
   const session = await requirePermission("users");
   if (!session) {
-    return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
+    return NextResponse.json({ message: "권한이 없습니다." }, { status: 403 });
   }
 
   try {
@@ -15,7 +15,7 @@ export async function DELETE(request: NextRequest) {
     const { ids } = body;
 
     if (!isValidIds(ids, "string")) {
-      return NextResponse.json({ message: "IDs array is required" }, { status: 400 });
+      return NextResponse.json({ message: "삭제할 항목을 선택해 주세요." }, { status: 400 });
     }
 
     // 본인 계정은 삭제 목록에서 제외
@@ -39,9 +39,9 @@ export async function DELETE(request: NextRequest) {
 
     revalidateTag("users");
 
-    return NextResponse.json({ message: "Users deleted successfully" });
+    return NextResponse.json({ message: "유저 삭제가 완료됐습니다." });
   } catch (error) {
     console.error("Error deleting users:", error);
-    return NextResponse.json({ message: "Error deleting users" }, { status: 500 });
+    return NextResponse.json({ message: "유저 삭제에 실패했습니다." }, { status: 500 });
   }
 }

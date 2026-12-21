@@ -8,7 +8,7 @@ import { requirePermission } from "@/lib/adminAuth";
 export async function GET() {
   const session = await requirePermission("playlists");
   if (!session) {
-    return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
+    return NextResponse.json({ message: "권한이 없습니다." }, { status: 403 });
   }
 
   try {
@@ -21,7 +21,7 @@ export async function GET() {
     return NextResponse.json(playlists);
   } catch (error) {
     console.error("Error fetching playlists:", error);
-    return NextResponse.json({ message: "Error fetching playlists" }, { status: 500 });
+    return NextResponse.json({ message: "플레이리스트 조회에 실패했습니다." }, { status: 500 });
   }
 }
 
@@ -29,7 +29,7 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   const session = await requirePermission("playlists");
   if (!session) {
-    return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
+    return NextResponse.json({ message: "권한이 없습니다." }, { status: 403 });
   }
 
   try {
@@ -37,12 +37,12 @@ export async function POST(request: NextRequest) {
     const { playlistId, platform, name, description, creator, isSlider } = body;
 
     if (!playlistId || !platform || !name) {
-      return NextResponse.json({ message: "Missing required fields" }, { status: 400 });
+      return NextResponse.json({ message: "필수 항목을 입력해 주세요." }, { status: 400 });
     }
 
     // 스포티파이는 정책상 곡 조회가 막혀 신규 등록을 받지 않는다.
     if (platform !== "youtube") {
-      return NextResponse.json({ message: "Only YouTube playlists are supported" }, { status: 400 });
+      return NextResponse.json({ message: "유튜브 플레이리스트만 등록할 수 있습니다." }, { status: 400 });
     }
 
     const lastPlaylist = await prisma.vocaPlaylist.findFirst({
@@ -52,7 +52,7 @@ export async function POST(request: NextRequest) {
 
     const normalizedId = normalizeYouTubePlaylistId(playlistId);
     if (!normalizedId) {
-      return NextResponse.json({ message: "Invalid YouTube playlist ID" }, { status: 400 });
+      return NextResponse.json({ message: "올바른 유튜브 플레이리스트 ID나 링크를 입력해 주세요." }, { status: 400 });
     }
 
     const newPlaylist = await prisma.vocaPlaylist.create({
@@ -74,7 +74,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(newPlaylist);
   } catch (error) {
     console.error("Error creating playlist:", error);
-    return NextResponse.json({ message: "Error creating playlist" }, { status: 500 });
+    return NextResponse.json({ message: "플레이리스트 등록에 실패했습니다." }, { status: 500 });
   }
 }
 
@@ -82,7 +82,7 @@ export async function POST(request: NextRequest) {
 export async function PATCH(request: NextRequest) {
   const session = await requirePermission("playlists");
   if (!session) {
-    return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
+    return NextResponse.json({ message: "권한이 없습니다." }, { status: 403 });
   }
 
   try {
@@ -90,7 +90,7 @@ export async function PATCH(request: NextRequest) {
     const { items } = body; // [{ id: 1, order: 0 }, { id: 2, order: 1 }, ...]
 
     if (!items || !Array.isArray(items)) {
-      return NextResponse.json({ message: "Invalid data" }, { status: 400 });
+      return NextResponse.json({ message: "입력값이 올바르지 않습니다." }, { status: 400 });
     }
 
     // 트랜잭션으로 일괄 업데이트
@@ -107,10 +107,10 @@ export async function PATCH(request: NextRequest) {
     revalidateTag("playlist-tracks");
     revalidatePath("/playlists");
 
-    return NextResponse.json({ message: "Order updated successfully" });
+    return NextResponse.json({ message: "순서 저장이 완료됐습니다." });
   } catch (error) {
     console.error("Error updating order:", error);
-    return NextResponse.json({ message: "Error updating order" }, { status: 500 });
+    return NextResponse.json({ message: "순서 수정에 실패했습니다." }, { status: 500 });
   }
 }
 
@@ -118,7 +118,7 @@ export async function PATCH(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   const session = await requirePermission("playlists");
   if (!session) {
-    return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
+    return NextResponse.json({ message: "권한이 없습니다." }, { status: 403 });
   }
 
   try {
@@ -126,7 +126,7 @@ export async function DELETE(request: NextRequest) {
     const { ids } = body;
 
     if (!isValidIds(ids, "int")) {
-      return NextResponse.json({ message: "IDs array is required" }, { status: 400 });
+      return NextResponse.json({ message: "삭제할 항목을 선택해 주세요." }, { status: 400 });
     }
 
     await prisma.vocaPlaylist.deleteMany({
@@ -139,9 +139,9 @@ export async function DELETE(request: NextRequest) {
     revalidateTag("playlist-tracks");
     revalidatePath("/playlists");
 
-    return NextResponse.json({ message: "Playlists deleted successfully" });
+    return NextResponse.json({ message: "플레이리스트 삭제가 완료됐습니다." });
   } catch (error) {
     console.error("Error deleting playlists:", error);
-    return NextResponse.json({ message: "Error deleting playlists" }, { status: 500 });
+    return NextResponse.json({ message: "플레이리스트 삭제에 실패했습니다." }, { status: 500 });
   }
 }

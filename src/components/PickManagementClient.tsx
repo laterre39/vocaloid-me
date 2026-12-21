@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ExternalLink } from "lucide-react";
 import Image from "next/image";
 import { handleYouTubeThumbLoad } from "@/lib/youtubeThumbnail";
+import { normalizeYouTubeVideoId } from "@/lib/validation";
 import {
   AdminConfirmModal,
   AdminEmpty,
@@ -111,6 +112,11 @@ export default function PickManagementClient({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (loading) return;
+    // 전체 링크를 붙여넣은 경우에도 ID만 저장되게 제출 전에 정규화한다.
+    const payload = {
+      ...formData,
+      videoId: normalizeYouTubeVideoId(formData.videoId) ?? formData.videoId,
+    };
     setLoading(true);
     setFormError(null);
     try {
@@ -119,7 +125,7 @@ export default function PickManagementClient({
         {
           method: currentPick ? "PATCH" : "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(formData),
+          body: JSON.stringify(payload),
         },
       );
       if (!response.ok) {
@@ -132,7 +138,7 @@ export default function PickManagementClient({
       // 수정이 반영되지 않은 것처럼 보이지 않게 한다.
       const merged: VocaPick = {
         id: saved.id ?? currentPick?.id ?? 0,
-        video_id: saved.video_id ?? formData.videoId,
+        video_id: saved.video_id ?? payload.videoId,
         comment: saved.comment ?? (formData.comment || null),
       };
       setPicks((prev) =>
@@ -185,7 +191,7 @@ export default function PickManagementClient({
     <div>
       <AdminPageHead
         title="추천곡"
-        description="메인 상단 슬라이드 후보입니다. 무작위로 섞어 10곡이 표시되고, 삭제·비공개 영상은 다른 곡으로 교체됩니다."
+        description="메인 상단 슬라이드 후보입니다. 후보를 무작위로 섞어 최대 10곡이 표시되고, 삭제·비공개 영상은 다른 곡으로 교체됩니다."
         addLabel="추천곡 등록"
         onAdd={() => openModal()}
       />
@@ -212,7 +218,7 @@ export default function PickManagementClient({
       />
       <AdminPanel>
         {list.pageRows.length === 0 ? (
-          <AdminEmpty message="표시할 추천곡이 없습니다" />
+          <AdminEmpty message="등록된 추천곡이 없습니다" searching={list.isFiltered} />
         ) : (
           <>
           <table className="admin-table min-w-[640px]">
@@ -294,6 +300,7 @@ export default function PickManagementClient({
               checked: isAllSelected,
               indeterminate: isSomeSelected,
               onChange: handleSelectAll,
+              label: "현재 페이지 전체 선택",
             }}
             items={list.pageRows.map((pick) => ({
               key: pick.id,
@@ -311,6 +318,11 @@ export default function PickManagementClient({
               ),
               title: pick.comment?.trim() || pick.video_id,
               meta: <span className="font-mono">{pick.video_id}</span>,
+              meta2: (
+                <span className="min-w-0 truncate">
+                  {pick.comment?.trim() || "설명 없음"}
+                </span>
+              ),
               checked: selectedIds.has(pick.id),
               onCheck: () => handleSelectOne(pick.id),
               checkLabel: `${pick.video_id} 선택`,
@@ -354,15 +366,30 @@ export default function PickManagementClient({
         onClose={closeModal}
       >
         <form onSubmit={handleSubmit}>
-          <AdminField label="유튜브 영상 ID">
+          <AdminField label="유튜브 영상 ID" hint="링크를 붙여넣으면 ID만 추출됩니다">
             <input
               type="text"
               value={formData.videoId}
               onChange={(e) =>
                 setFormData({ ...formData, videoId: e.target.value })
               }
+              onPaste={(e) => {
+                const extracted = normalizeYouTubeVideoId(
+                  e.clipboardData.getData("text"),
+                );
+                if (extracted) {
+                  e.preventDefault();
+                  setFormData({ ...formData, videoId: extracted });
+                }
+              }}
+              onBlur={() => {
+                const extracted = normalizeYouTubeVideoId(formData.videoId);
+                if (extracted && extracted !== formData.videoId) {
+                  setFormData({ ...formData, videoId: extracted });
+                }
+              }}
               className="admin-input"
-              placeholder="예: dQw4w9WgXcQ"
+              placeholder="예: dQw4w9WgXcQ 또는 유튜브 링크 붙여넣기"
               required
             />
             {formData.videoId && (
@@ -378,7 +405,7 @@ export default function PickManagementClient({
               </div>
             )}
           </AdminField>
-          <AdminField label="설명" hint="(선택)">
+          <AdminField label="설명" hint="(선택) 메인 슬라이드에 공개 표시 · 최대 2줄">
             <textarea
               value={formData.comment}
               onChange={(e) =>
@@ -386,7 +413,7 @@ export default function PickManagementClient({
               }
               className="admin-input"
               rows={3}
-              placeholder="영상에 대한 설명을 입력하세요."
+              placeholder="메인 슬라이드에 표시될 설명"
             />
           </AdminField>
           <AdminError error={formError} />
@@ -409,6 +436,7 @@ export default function PickManagementClient({
         open={deleteTarget !== null}
         title="추천곡 삭제"
         targetName={deleteTarget?.name}
+        description="삭제하시겠습니까? 메인 추천곡 후보에서 제외되며 되돌릴 수 없습니다."
         loading={deleteLoading}
         error={deleteError}
         onCancel={() => setDeleteTarget(null)}

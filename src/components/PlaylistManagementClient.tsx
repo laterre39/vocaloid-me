@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowUpDown } from "lucide-react";
 import { AdminOrderMode } from "@/components/admin/AdminOrderMode";
+import { normalizeYouTubePlaylistId } from "@/lib/validation";
 import { FaSpotify, FaYoutube } from "react-icons/fa";
 import {
   AdminBadge,
@@ -254,12 +255,22 @@ export default function PlaylistManagementClient({
       const isTurningOn = currentPlaylist ? !currentPlaylist.is_slider : true;
       if (isTurningOn && sliderCount >= MAX_SLIDERS) {
         setFormError(
-          `추천 노출(슬라이더)은 최대 ${MAX_SLIDERS}개까지만 가능합니다. 다른 항목을 비활성화한 후 다시 시도해 주세요.`,
+          `추천 플레이리스트는 최대 ${MAX_SLIDERS}개까지만 지정할 수 있습니다. 다른 항목의 추천 노출을 끈 후 다시 시도해 주세요.`,
         );
         return;
       }
     }
 
+    // 전체 링크를 붙여넣은 경우에도 ID만 저장되게 제출 전에 정규화한다.
+    const payload =
+      formData.platform === "youtube"
+        ? {
+            ...formData,
+            playlistId:
+              normalizeYouTubePlaylistId(formData.playlistId) ??
+              formData.playlistId,
+          }
+        : formData;
     setLoading(true);
     setFormError(null);
     try {
@@ -270,7 +281,7 @@ export default function PlaylistManagementClient({
         {
           method: currentPlaylist ? "PATCH" : "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(formData),
+          body: JSON.stringify(payload),
         },
       );
       if (!response.ok) {
@@ -304,7 +315,7 @@ export default function PlaylistManagementClient({
       sliderCount >= MAX_SLIDERS
     ) {
       setPageError(
-        `추천 노출(슬라이더)은 최대 ${MAX_SLIDERS}개까지만 가능합니다. 다른 항목을 비활성화한 후 다시 시도해 주세요.`,
+        `추천 플레이리스트는 최대 ${MAX_SLIDERS}개까지만 지정할 수 있습니다. 다른 항목의 추천 노출을 끈 후 다시 시도해 주세요.`,
       );
       return;
     }
@@ -429,7 +440,7 @@ export default function PlaylistManagementClient({
     return (
       <AdminOrderMode
         title="플레이리스트 순서 조정"
-        description="전체 목록을 펼쳐 드래그로 순서를 바꿉니다. 공개 미표시 항목도 포함되며, 저장하면 플레이리스트 페이지에 바로 반영됩니다."
+        description="전체 목록을 펼쳐 드래그로 순서를 바꿉니다. 공개 미표시 항목도 포함되며, 저장하면 플레이리스트 페이지와 메인 추천 플레이리스트 순서에 바로 반영됩니다."
         items={playlists.map((p) => ({
           id: p.id,
           title: p.name,
@@ -457,7 +468,7 @@ export default function PlaylistManagementClient({
     <div>
       <AdminPageHead
         title="플레이리스트"
-        description="유튜브 플레이리스트만 공개 표시됩니다."
+        description="유튜브 플레이리스트만 공개 표시됩니다. 추천 노출 항목은 순서순 앞 3개가 메인 추천 플레이리스트와 플레이리스트 페이지 상단에 표시됩니다."
         addLabel="플레이리스트 등록"
         onAdd={() => openModal()}
       >
@@ -474,7 +485,7 @@ export default function PlaylistManagementClient({
       <AdminToolbar
         query={list.query}
         onQueryChange={list.setQuery}
-        placeholder="제목·제작자·플레이리스트 ID 검색"
+        placeholder="제목·제작자·설명·플레이리스트 ID 검색"
         filters={[
           { value: "전체", label: "전체" },
           { value: "youtube", label: "YouTube" },
@@ -496,7 +507,7 @@ export default function PlaylistManagementClient({
       <div className={pageError ? "mt-3.5" : undefined}>
         <AdminPanel>
           {list.pageRows.length === 0 ? (
-            <AdminEmpty message="표시할 플레이리스트가 없습니다" />
+            <AdminEmpty message="등록된 플레이리스트가 없습니다" searching={list.isFiltered} />
           ) : (
             <>
             <table className="admin-table min-w-[820px]">
@@ -543,6 +554,7 @@ export default function PlaylistManagementClient({
                 checked: isAllSelected,
                 indeterminate: isSomeSelected,
                 onChange: handleSelectAll,
+                label: "현재 페이지 전체 선택",
               }}
               items={list.pageRows.map((playlist) => ({
                 key: playlist.id,
@@ -561,6 +573,14 @@ export default function PlaylistManagementClient({
                       {playlist.creator || "제작자 없음"}
                     </span>
                   </>
+                ),
+                meta2: (
+                  <span className="min-w-0 truncate">
+                    {playlist.description ||
+                      `순서 ${playlists.findIndex((p) => p.id === playlist.id) + 1} · ${
+                        playlist.is_slider ? "추천 노출" : "추천 미노출"
+                      }`}
+                  </span>
                 ),
                 checked: selectedIds.has(playlist.id),
                 onCheck: () => handleSelectOne(playlist.id),
@@ -644,21 +664,40 @@ export default function PlaylistManagementClient({
             {formData.platform !== "youtube" && (
               <p className="mt-2 text-xs leading-relaxed text-amber-700 dark:text-amber-400">
                 스포티파이 항목은 정책상 곡 조회가 막혀 공개 페이지에
-                표시되지 않습니다. 값을 유지한 채 수정할 수 있고, YouTube를
-                선택하면 전환됩니다.
+                표시되지 않습니다. 추천 노출을 켜도 공개 효과가 없습니다. 값을
+                유지한 채 수정할 수 있고, YouTube를 선택하면 전환됩니다.
               </p>
             )}
           </AdminField>
 
-          <AdminField label="플레이리스트 ID">
+          <AdminField label="플레이리스트 ID" hint="유튜브 링크를 붙여넣으면 ID만 추출됩니다">
             <input
               type="text"
               value={formData.playlistId}
               onChange={(e) =>
                 setFormData({ ...formData, playlistId: e.target.value })
               }
+              onPaste={(e) => {
+                if (formData.platform !== "youtube") return;
+                const extracted = normalizeYouTubePlaylistId(
+                  e.clipboardData.getData("text"),
+                );
+                if (extracted) {
+                  e.preventDefault();
+                  setFormData({ ...formData, playlistId: extracted });
+                }
+              }}
+              onBlur={() => {
+                if (formData.platform !== "youtube") return;
+                const extracted = normalizeYouTubePlaylistId(
+                  formData.playlistId,
+                );
+                if (extracted && extracted !== formData.playlistId) {
+                  setFormData({ ...formData, playlistId: extracted });
+                }
+              }}
               className="admin-input"
-              placeholder="예: PL4DYOoQTb3ib..."
+              placeholder="예: PL4DYOoQTb3ib... 또는 유튜브 링크 붙여넣기"
               required
             />
           </AdminField>
@@ -676,7 +715,7 @@ export default function PlaylistManagementClient({
             />
           </AdminField>
 
-          <AdminField label="제작자" hint="(선택)">
+          <AdminField label="제작자" hint="(선택) 공개 화면에 Curated by로 표시">
             <input
               type="text"
               value={formData.creator}
@@ -688,7 +727,7 @@ export default function PlaylistManagementClient({
             />
           </AdminField>
 
-          <AdminField label="설명" hint="(선택)">
+          <AdminField label="설명" hint="(선택) 공개 화면에 Curator's Note로 표시">
             <textarea
               value={formData.description}
               onChange={(e) =>
@@ -701,8 +740,8 @@ export default function PlaylistManagementClient({
           </AdminField>
 
           <AdminToggleField
-            label="추천 플리(슬라이더)에 노출"
-            hint={`유튜브 항목 최대 ${MAX_SLIDERS}개`}
+            label="추천 플레이리스트에 노출"
+            hint={`메인과 플레이리스트 페이지 상단에 순서순 앞 3개 표시 · 유튜브 항목 최대 ${MAX_SLIDERS}개 지정`}
             checked={formData.isSlider}
             onChange={(next) => setFormData({ ...formData, isSlider: next })}
           />
@@ -727,6 +766,7 @@ export default function PlaylistManagementClient({
         open={deleteTarget !== null}
         title="플레이리스트 삭제"
         targetName={deleteTarget?.name}
+        description="삭제하시겠습니까? 플레이리스트 목록에서 삭제되며 되돌릴 수 없습니다."
         loading={deleteLoading}
         error={deleteError}
         onCancel={() => setDeleteTarget(null)}

@@ -19,7 +19,7 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> },
 ) {
   if (!(await requireAdmin())) {
-    return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
+    return NextResponse.json({ message: "권한이 없습니다." }, { status: 403 });
   }
   const delegate = getAlbumDelegate();
   if (!delegate) {
@@ -34,7 +34,7 @@ export async function PUT(
     const vocadbId = Number(body.vocadbId);
     if (!Number.isInteger(vocadbId) || vocadbId <= 0) {
       return NextResponse.json(
-        { message: "vocadbId는 양의 정수여야 합니다" },
+        { message: "VocaDB 앨범 ID는 양의 정수여야 합니다." },
         { status: 400 },
       );
     }
@@ -46,7 +46,7 @@ export async function PUT(
         : Number(body.order);
     if (order !== undefined && !Number.isInteger(order)) {
       return NextResponse.json(
-        { message: "order는 정수여야 합니다" },
+        { message: "순서는 정수여야 합니다." },
         { status: 400 },
       );
     }
@@ -67,7 +67,7 @@ export async function PUT(
   } catch (error) {
     console.error("앨범 수정 실패:", error);
     return NextResponse.json(
-      { message: "Error updating album" },
+      { message: "앨범 수정에 실패했습니다." },
       { status: 500 },
     );
   }
@@ -79,7 +79,7 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> },
 ) {
   if (!(await requireAdmin())) {
-    return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
+    return NextResponse.json({ message: "권한이 없습니다." }, { status: 403 });
   }
   const delegate = getAlbumDelegate();
   if (!delegate) {
@@ -92,11 +92,11 @@ export async function DELETE(
     const { id } = await params;
     await delegate.delete({ where: { id: Number(id) } });
     revalidateAlbums();
-    return NextResponse.json({ message: "Album deleted successfully" });
+    return NextResponse.json({ message: "앨범 삭제가 완료됐습니다." });
   } catch (error) {
     console.error("앨범 삭제 실패:", error);
     return NextResponse.json(
-      { message: "Error deleting album" },
+      { message: "앨범 삭제에 실패했습니다." },
       { status: 500 },
     );
   }

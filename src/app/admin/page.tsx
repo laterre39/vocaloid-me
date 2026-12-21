@@ -214,7 +214,7 @@ export default async function AdminDashboard() {
       value: albums ? albums.length : null,
       unit: "장",
       description: albums
-        ? `추천 노출 ${albums.filter((album) => album.is_featured).length}장`
+        ? `추천 지정 ${albums.filter((album) => album.is_featured).length}장 (메인 앞 4장·쇼케이스 앞 5장)`
         : "조회 실패",
     },
     {
@@ -225,7 +225,9 @@ export default async function AdminDashboard() {
       value: playlistCount,
       unit: "개",
       description:
-        playlistSliderCount !== null ? `슬라이더 노출 ${playlistSliderCount}개` : "조회 실패",
+        playlistSliderCount !== null
+          ? `추천 지정 ${playlistSliderCount}개 (YouTube 순서순 앞 3개 표시)`
+          : "조회 실패",
     },
     {
       permission: "events",
@@ -234,7 +236,7 @@ export default async function AdminDashboard() {
       label: "다가오는 이벤트",
       value: upcomingEventCount,
       unit: "개",
-      description: "메인 최대 5개 표시",
+      description: "메인·이벤트 페이지·캘린더에 표시 (메인 최대 5개)",
     },
     {
       permission: "news",
@@ -243,10 +245,7 @@ export default async function AdminDashboard() {
       label: "뉴스",
       value: newsCount,
       unit: "건",
-      description:
-        recentNews && recentNews.length > 0
-          ? `최근 ${formatDate(recentNews[0].date)}`
-          : "수집된 소식",
+      description: "뉴스 서비스 점검 중",
     },
     {
       permission: "picks",
@@ -255,7 +254,7 @@ export default async function AdminDashboard() {
       label: "추천곡",
       value: pickCount,
       unit: "곡",
-      description: "슬라이드 노출 중",
+      description: "후보 중 최대 10곡 표시",
     },
     {
       permission: "communities",
@@ -264,7 +263,7 @@ export default async function AdminDashboard() {
       label: "커뮤니티",
       value: communityCount,
       unit: "곳",
-      description: "링크 관리",
+      description: "메인 처음 6개·나머지 더보기",
     },
     {
       permission: "sites",
@@ -273,7 +272,10 @@ export default async function AdminDashboard() {
       label: "사이트",
       value: siteCount,
       unit: "곳",
-      description: siteShownCount !== null ? `푸터 표시 ${siteShownCount}곳` : "푸터 위젯",
+      description:
+        siteShownCount !== null
+          ? `푸터 바로 표시 ${siteShownCount}곳 (나머지는 전체 보기)`
+          : "푸터 위젯",
     },
     {
       permission: "users",
@@ -289,13 +291,13 @@ export default async function AdminDashboard() {
 
   const quickLinks = (
     [
-      { permission: "albums", href: "/admin/albums", label: "앨범 등록" },
-      { permission: "events", href: "/admin/events", label: "이벤트 등록" },
-      { permission: "picks", href: "/admin/picks", label: "추천곡 등록" },
+      { permission: "albums", href: "/admin/albums", label: "앨범 관리" },
+      { permission: "events", href: "/admin/events", label: "이벤트 관리" },
+      { permission: "picks", href: "/admin/picks", label: "추천곡 관리" },
       {
         permission: "playlists",
         href: "/admin/playlists",
-        label: "플레이리스트 등록",
+        label: "플레이리스트 관리",
       },
     ] as Array<{ permission: AdminPermission; href: string; label: string }>
   ).filter((link) => can(link.permission));
@@ -311,11 +313,11 @@ export default async function AdminDashboard() {
         <div className="mb-3 flex gap-[11px] rounded-xl bg-[var(--mint-chip)] px-4 py-3.5 text-[13.5px] leading-[1.55] text-[var(--ink)]">
           <Users className="mt-px h-[18px] w-[18px] flex-none text-[var(--accent)]" aria-hidden />
           <div>
-            권한이 부여되지 않은 신규 유저가 <b>{pendingUserCount}명</b> 있습니다.{" "}
+            권한이 없는 일반 계정이 <b>{pendingUserCount}명</b> 있습니다.{" "}
             <Link href="/admin/users" className="font-bold text-[var(--accent)] underline">
               유저 관리
             </Link>
-            에서 에디터 역할과 권한을 부여하세요.
+            에서 에디터 역할과 기능 권한을 부여하세요.
           </div>
         </div>
       )}
@@ -384,7 +386,7 @@ export default async function AdminDashboard() {
       <div className="grid items-start gap-3 min-[1021px]:grid-cols-[1.55fr_1fr]">
         <div className="grid gap-3">
           {quickLinks.length > 0 && (
-            <DashCard title="빠른 등록" description="자주 쓰는 등록 화면으로 바로 이동">
+            <DashCard title="빠른 이동" description="자주 쓰는 관리 화면으로 바로 이동합니다. 등록은 각 화면에서 합니다.">
               <div className="grid grid-cols-1 gap-2 min-[480px]:grid-cols-2">
                 {quickLinks.map((link) => (
                   <Link
@@ -401,7 +403,7 @@ export default async function AdminDashboard() {
           )}
 
           {can("news") && (
-            <DashCard title="최근 뉴스" description="수집된 최신 소식">
+            <DashCard title="최근 뉴스" description="뉴스 서비스 점검 중이라 목록이 표시되지 않을 수 있습니다.">
               {recentNews && recentNews.length > 0 ? (
                 recentNews.map((news) => (
                   <div key={news.id} className={rowClass}>
@@ -420,7 +422,9 @@ export default async function AdminDashboard() {
                 ))
               ) : (
                 <DashEmpty>
-                  {recentNews === null ? "뉴스를 불러오지 못했습니다." : "등록된 뉴스가 없습니다."}
+                  {recentNews === null
+                    ? "뉴스 서비스 점검 중이라 목록을 불러오지 못했습니다."
+                    : "표시할 뉴스가 없습니다. 뉴스 서비스 점검 중입니다."}
                 </DashEmpty>
               )}
             </DashCard>
@@ -460,7 +464,7 @@ export default async function AdminDashboard() {
           )}
 
           {can("birthdays") && (
-            <DashCard title="가까운 생일" description="푸터 생일 카드에 표시됩니다">
+            <DashCard title="가까운 생일" description="푸터 생일 카드와 생일 당일 팝업에 표시됩니다.">
               {upcomingBirthdays.length > 0 ? (
                 upcomingBirthdays.slice(0, 3).map((birthday) => (
                   <div key={birthday.id} className={rowClass}>

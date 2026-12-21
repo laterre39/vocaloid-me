@@ -85,7 +85,7 @@ function SiteRow({
           checked={site.show}
           disabled={toggling}
           onChange={(next) => onToggleShow(site, next)}
-          label={`${site.name} 공개 전환`}
+          label={`${site.name} 푸터 표시 전환`}
         />
       </td>
       <td>
@@ -130,8 +130,8 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
     sites,
     (s) => `${s.name} ${s.url}`,
     (s, filter) => {
-      if (filter === "공개") return s.show;
-      if (filter === "비공개") return !s.show;
+      if (filter === "푸터 표시") return s.show;
+      if (filter === "전체 보기만") return !s.show;
       return true;
     },
   );
@@ -217,14 +217,14 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
       });
       if (!response.ok) {
         setSites((prev) => prev.map((s) => (s.id === site.id ? { ...s, show: site.show } : s)));
-        setBannerError(await adminErrorMessage(response, "공개 여부 저장에 실패했습니다."));
+        setBannerError(await adminErrorMessage(response, "표시 방식 저장에 실패했습니다."));
         return;
       }
       router.refresh();
     } catch (error) {
       console.error(error);
       setSites((prev) => prev.map((s) => (s.id === site.id ? { ...s, show: site.show } : s)));
-      setBannerError("공개 여부 저장에 실패했습니다.");
+      setBannerError("표시 방식 저장에 실패했습니다.");
     } finally {
       setTogglingId(null);
     }
@@ -306,12 +306,12 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
     return (
       <AdminOrderMode
         title="사이트 순서 조정"
-        description="전체 목록을 펼쳐 드래그로 순서를 바꿉니다. 비공개 항목도 포함되며, 저장하면 푸터 사이트 위젯에 바로 반영됩니다."
+        description="전체 목록을 펼쳐 드래그로 순서를 바꿉니다. 전체 보기 모달에만 표시되는 항목도 포함되며, 저장하면 푸터 사이트 위젯에 바로 반영됩니다."
         items={sites.map((site) => ({
           id: site.id,
           title: site.name,
           subtitle: site.url.replace(/^https?:\/\//, ""),
-          badge: site.show ? undefined : "비공개",
+          badge: site.show ? undefined : "전체 보기만",
         }))}
         saving={orderSaving}
         error={orderError}
@@ -328,7 +328,7 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
     <div>
       <AdminPageHead
         title="사이트"
-        description="푸터 사이트 위젯에 표시되는 링크입니다."
+        description="푸터에 바로 표시되는 링크와 전체 보기 모달에만 표시되는 링크를 관리합니다. 끄면 푸터 목록에서 빠지고 전체 보기 모달에만 표시됩니다."
         addLabel="사이트 등록"
         onAdd={() => openModal()}
       >
@@ -345,11 +345,11 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
       <AdminToolbar
         query={list.query}
         onQueryChange={list.setQuery}
-        placeholder="사이트 검색"
+        placeholder="이름·URL 검색"
         filters={[
           { value: "전체", label: "전체" },
-          { value: "공개", label: "공개" },
-          { value: "비공개", label: "비공개" },
+          { value: "푸터 표시", label: "푸터 표시" },
+          { value: "전체 보기만", label: "전체 보기만" },
         ]}
         filter={list.filter}
         onFilterChange={list.setFilter}
@@ -367,7 +367,7 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
 
       <AdminPanel>
         {list.pageRows.length === 0 ? (
-          <AdminEmpty />
+          <AdminEmpty message="등록된 사이트가 없습니다" searching={list.isFiltered} />
         ) : (
           <>
           <table className="admin-table">
@@ -378,14 +378,14 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
                       checked={isAllSelected}
                       indeterminate={isSomeSelected}
                       onChange={handleSelectAll}
-                      ariaLabel="전체 선택"
+                      ariaLabel={list.isFiltered ? "검색·필터 결과 전체 선택" : "전체 선택"}
                       className="h-[18px] w-[18px] cursor-pointer accent-miku-400"
                     />
                   </th>
                   <th>이름</th>
                   <th>링크</th>
                   <th>순서</th>
-                  <th>공개</th>
+                  <th>표시 방식</th>
                   <th className="text-right">관리</th>
                 </tr>
               </thead>
@@ -410,6 +410,7 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
               checked: isAllSelected,
               indeterminate: isSomeSelected,
               onChange: handleSelectAll,
+              label: list.isFiltered ? "검색·필터 결과 전체 선택" : "전체 선택",
             }}
             items={list.pageRows.map((site) => ({
               key: site.id,
@@ -417,12 +418,15 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
               meta: (
                 <>
                   <AdminBadge tone={site.show ? "mint" : "neutral"}>
-                    {site.show ? "공개" : "비공개"}
+                    {site.show ? "푸터 표시" : "전체 보기만"}
                   </AdminBadge>
                   <span className="min-w-0 truncate">
                     {site.url.replace(/^https?:\/\//, "").replace(/\/$/, "")}
                   </span>
                 </>
+              ),
+              meta2: (
+                <span>순서 {sites.findIndex((s) => s.id === site.id) + 1}</span>
               ),
               checked: selectedIds.has(site.id),
               onCheck: () => handleSelectOne(site.id),
@@ -432,7 +436,7 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
                   checked={site.show}
                   disabled={togglingId === site.id}
                   onChange={(next) => handleToggleShow(site, next)}
-                  label={`${site.name} 공개 전환`}
+                  label={`${site.name} 푸터 표시 전환`}
                 />
               ),
               onEdit: () => openModal(site),
@@ -455,7 +459,7 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
                   label: "순서",
                   value: sites.findIndex((s) => s.id === site.id) + 1,
                 },
-                { label: "공개 여부", value: site.show ? "공개" : "비공개" },
+                { label: "표시 방식", value: site.show ? "푸터 표시" : "전체 보기만" },
               ],
             }))}
           />
@@ -480,7 +484,7 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
               required
             />
           </AdminField>
-          <AdminField label="URL">
+          <AdminField label="URL" hint="https://를 포함한 전체 주소">
             <input
               type="url"
               value={formData.url}
@@ -491,8 +495,8 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
             />
           </AdminField>
           <AdminToggleField
-            label="공개"
-            hint="끄면 사이트에 표시되지 않음"
+            label="푸터에 바로 표시"
+            hint="끄면 전체 보기 모달에만 표시됩니다"
             checked={formData.show}
             onChange={(next) => setFormData({ ...formData, show: next })}
           />
@@ -512,6 +516,7 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
         open={deleteTarget !== null}
         title="사이트 삭제"
         targetName={deleteTarget?.name}
+        description="삭제하시겠습니까? 푸터와 전체 보기 모달에서 사라지며 되돌릴 수 없습니다."
         loading={deleting}
         error={deleteError}
         onCancel={() => setDeleteTarget(null)}

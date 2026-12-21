@@ -51,12 +51,67 @@ export function normalizeYouTubePlaylistId(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   let candidate = value.trim();
   if (!candidate) return null;
-  try {
-    const url = new URL(candidate);
+  const url = parseYouTubeUrl(candidate);
+  if (url) {
     candidate = url.searchParams.get('list') ?? '';
-  } catch {
+  } else {
     // URL이 아니면 ID 뒤에 붙은 쿼리 꼬리(&si=..., ?...)를 잘라낸다.
     candidate = candidate.split(/[&?#\s]/)[0];
   }
   return /^[A-Za-z0-9_-]{10,}$/.test(candidate) ? candidate : null;
+}
+
+/**
+ * 프로토콜 없는 주소(youtube.com/watch?v=..., youtu.be/...)도 URL로 읽는다.
+ * 유튜브 도메인이 아니면 null.
+ */
+function parseYouTubeUrl(value: string): URL | null {
+  const withProtocol = /^[a-z][a-z0-9+.-]*:\/\//i.test(value)
+    ? value
+    : `https://${value}`;
+  try {
+    const url = new URL(withProtocol);
+    const host = url.hostname.toLowerCase();
+    const isYouTube =
+      host === 'youtu.be' ||
+      host === 'youtube.com' ||
+      host.endsWith('.youtube.com') ||
+      host === 'youtube-nocookie.com' ||
+      host.endsWith('.youtube-nocookie.com');
+    return isYouTube ? url : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * YouTube 영상 ID 정규화.
+ * 전체 URL(watch?v=, youtu.be/, music.youtube.com, shorts/, live/, embed/)이나
+ * 쿼리 꼬리가 붙은 값을 붙여넣어도 11자 ID만 뽑는다.
+ * 정규화할 수 없으면 null.
+ */
+export function normalizeYouTubeVideoId(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const candidate = value.trim();
+  if (!candidate) return null;
+  // isYouTubeVideoId 타입 가드를 쓰면 string인 candidate가 never로 좁혀진다.
+  if (/^[A-Za-z0-9_-]{11}$/.test(candidate)) return candidate;
+
+  const url = parseYouTubeUrl(candidate);
+  if (url) {
+    const fromQuery = url.searchParams.get('v');
+    if (isYouTubeVideoId(fromQuery)) return fromQuery;
+    const segments = url.pathname.split('/').filter(Boolean);
+    const pathId =
+      url.hostname.toLowerCase() === 'youtu.be'
+        ? segments[0]
+        : ['shorts', 'live', 'embed', 'v'].includes(segments[0] ?? '')
+          ? segments[1]
+          : undefined;
+    return isYouTubeVideoId(pathId) ? pathId : null;
+  }
+
+  // URL이 아니면 ID 뒤에 붙은 쿼리 꼬리(&si=..., ?...)를 잘라낸다.
+  const head = candidate.split(/[&?#\s]/)[0];
+  return isYouTubeVideoId(head) ? head : null;
 }

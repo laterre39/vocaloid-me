@@ -180,14 +180,14 @@ export default function BirthdayManagementClient({ initialBirthdays }: BirthdayM
     <div>
       <AdminPageHead
         title="생일"
-        description="오늘 생일인 보컬로이드가 있으면 생일 팝업과 폭죽 효과가 표시됩니다."
+        description="한국 시간 기준 생일 당일에는 메인 페이지에 생일 팝업과 폭죽 효과가 표시되고, 같은 데이터가 푸터 생일 위젯에도 쓰입니다."
         addLabel="생일 등록"
         onAdd={() => openModal()}
       />
       <AdminToolbar
         query={list.query}
         onQueryChange={list.setQuery}
-        placeholder="생일 검색"
+        placeholder="캐릭터명·날짜(MM-DD) 검색"
         filters={[
           { value: "전체", label: "전체" },
           { value: "오늘 생일", label: "오늘 생일" },
@@ -205,7 +205,7 @@ export default function BirthdayManagementClient({ initialBirthdays }: BirthdayM
 
       <AdminPanel>
         {list.pageRows.length === 0 ? (
-          <AdminEmpty />
+          <AdminEmpty message="등록된 생일이 없습니다" searching={list.isFiltered} />
         ) : (
           <>
           <table className="admin-table">
@@ -216,7 +216,7 @@ export default function BirthdayManagementClient({ initialBirthdays }: BirthdayM
                     checked={isAllSelected}
                     indeterminate={isSomeSelected}
                     onChange={handleSelectAll}
-                    ariaLabel="전체 선택"
+                    ariaLabel={list.isFiltered ? "검색·필터 결과 전체 선택" : "전체 선택"}
                     className="h-[18px] w-[18px] cursor-pointer accent-miku-400"
                   />
                 </th>
@@ -278,6 +278,7 @@ export default function BirthdayManagementClient({ initialBirthdays }: BirthdayM
               checked: isAllSelected,
               indeterminate: isSomeSelected,
               onChange: handleSelectAll,
+              label: list.isFiltered ? "검색·필터 결과 전체 선택" : "전체 선택",
             }}
             items={list.pageRows.map((birthday) => {
               const info = birthdayInfo(birthday.date);
@@ -299,6 +300,12 @@ export default function BirthdayManagementClient({ initialBirthdays }: BirthdayM
                     </AdminBadge>
                   </>
                 ),
+                meta2: (
+                  <span className="font-mono">
+                    {new Date(birthday.date).toISOString().slice(0, 10)} ·{" "}
+                    {birthday.color}
+                  </span>
+                ),
                 checked: selectedIds.has(birthday.id),
                 onCheck: () => handleSelectOne(birthday.id),
                 checkLabel: `${birthday.name} 선택`,
@@ -309,6 +316,14 @@ export default function BirthdayManagementClient({ initialBirthdays }: BirthdayM
                   setDeleteTarget({ ids: [birthday.id], name: birthday.name });
                 },
                 deleteLabel: `${birthday.name} 삭제`,
+                details: [
+                  {
+                    label: "생일 (출시일)",
+                    value: new Date(birthday.date).toISOString().slice(0, 10),
+                  },
+                  { label: "다음 생일", value: info.label },
+                  { label: "컬러", value: birthday.color },
+                ],
               };
             })}
           />
@@ -320,20 +335,21 @@ export default function BirthdayManagementClient({ initialBirthdays }: BirthdayM
       <AdminFormModal
         open={isModalOpen}
         title={currentBirthday ? "생일 수정" : "생일 등록"}
+        description="캐릭터명으로 VocaDB 프로필 이미지를 검색합니다. 두 명을 함께 표시하려면 이름 사이에 &를 넣으세요."
         onClose={closeModal}
       >
         <form onSubmit={handleSubmit}>
-          <AdminField label="캐릭터명">
+          <AdminField label="캐릭터명" hint="VocaDB 프로필 이미지 검색 기준">
             <input
               type="text"
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
               className="admin-input"
-              placeholder="캐릭터 이름"
+              placeholder="예: 하츠네 미쿠"
               required
             />
           </AdminField>
-          <AdminField label="생일 (출시일)">
+          <AdminField label="생일 (출시일)" hint="연도는 주년 계산에 사용됩니다">
             <input
               type="date"
               value={formData.date}
@@ -342,7 +358,7 @@ export default function BirthdayManagementClient({ initialBirthdays }: BirthdayM
               required
             />
           </AdminField>
-          <AdminField label="캐릭터 컬러" hint="예: #39C5BB">
+          <AdminField label="캐릭터 컬러" hint="#RRGGBB 형식 · 예: #39C5BB">
             <div className="flex gap-2.5">
               <input
                 type="color"
@@ -377,6 +393,7 @@ export default function BirthdayManagementClient({ initialBirthdays }: BirthdayM
         open={deleteTarget !== null}
         title="생일 삭제"
         targetName={deleteTarget?.name}
+        description="삭제하시겠습니까? 생일 목록과 팝업 대상에서 제외되며 되돌릴 수 없습니다."
         loading={deleting}
         error={deleteError}
         onCancel={() => setDeleteTarget(null)}

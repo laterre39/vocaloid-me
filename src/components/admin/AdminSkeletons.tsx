@@ -140,7 +140,7 @@ export function AdminDashboardSkeleton() {
 /**
  * 관리 화면(/admin/*): 제목 + 검색/필터 툴바 + 목록.
  * 데스크톱(821px 이상)은 표 형태, 모바일(820px 이하)은
- * AdminMobileList와 같은 컴팩트 리스트 행 형태(제목 한 줄 + 메타 한 줄)로
+ * AdminMobileList와 같은 컴팩트 리스트 행 형태(제목 한 줄 + 메타 두 줄)로
  * 나눠서 실제 화면과 모양이 어긋나지 않게 한다.
  */
 export function AdminListSkeleton() {
@@ -170,6 +170,7 @@ export function AdminListSkeleton() {
           <div className="flex items-center gap-2 border-b border-[var(--line)] px-3.5 py-2.5">
             <Bar className="h-[18px] w-[18px] rounded-[5px]" />
             <Bar className="h-3.5 w-14" />
+            <Bar className="ml-auto h-[30px] w-24 rounded-full" />
           </div>
           {Array.from({ length: 6 }).map((_, i) => (
             <div
@@ -184,6 +185,7 @@ export function AdminListSkeleton() {
                   <Bar className="h-[18px] w-14 flex-none rounded-full" />
                   <Bar className="h-3 w-24" />
                 </div>
+                <Bar className="mt-[5px] h-3 w-2/5 min-w-20" />
               </div>
               <Bar className="h-[34px] w-[34px] flex-none rounded-[9px]" />
             </div>

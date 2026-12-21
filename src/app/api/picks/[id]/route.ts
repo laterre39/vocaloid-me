@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { revalidateTag, revalidatePath } from "next/cache";
-import { isYouTubeVideoId } from "@/lib/validation";
+import { normalizeYouTubeVideoId } from "@/lib/validation";
 import { requirePermission } from "@/lib/adminAuth";
 
 // 영상 수정
@@ -11,7 +11,7 @@ export async function PATCH(
 ) {
   const session = await requirePermission("picks");
   if (!session) {
-    return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
+    return NextResponse.json({ message: "권한이 없습니다." }, { status: 403 });
   }
 
   try {
@@ -19,14 +19,16 @@ export async function PATCH(
     const body = await request.json();
     const { videoId, comment } = body;
 
-    if (videoId !== undefined && !isYouTubeVideoId(videoId)) {
-      return NextResponse.json({ message: "Invalid video ID" }, { status: 400 });
+    const normalizedVideoId =
+      videoId === undefined ? undefined : normalizeYouTubeVideoId(videoId);
+    if (videoId !== undefined && !normalizedVideoId) {
+      return NextResponse.json({ message: "올바른 유튜브 영상 ID나 링크를 입력해 주세요." }, { status: 400 });
     }
 
     const updatedPick = await prisma.vocaPick.update({
       where: { id: Number(id) },
       data: {
-        video_id: videoId,
+        video_id: normalizedVideoId ?? undefined,
         comment: comment,
       },
     });
@@ -38,7 +40,7 @@ export async function PATCH(
     return NextResponse.json(updatedPick);
   } catch (error) {
     console.error("Error updating pick:", error);
-    return NextResponse.json({ message: "Error updating pick" }, { status: 500 });
+    return NextResponse.json({ message: "추천곡 수정에 실패했습니다." }, { status: 500 });
   }
 }
 
@@ -49,7 +51,7 @@ export async function DELETE(
 ) {
   const session = await requirePermission("picks");
   if (!session) {
-    return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
+    return NextResponse.json({ message: "권한이 없습니다." }, { status: 403 });
   }
 
   try {
@@ -63,9 +65,9 @@ export async function DELETE(
     revalidateTag("voca-picks");
     revalidatePath("/");
 
-    return NextResponse.json({ message: "Pick deleted successfully" });
+    return NextResponse.json({ message: "추천곡 삭제가 완료됐습니다." });
   } catch (error) {
     console.error("Error deleting pick:", error);
-    return NextResponse.json({ message: "Error deleting pick" }, { status: 500 });
+    return NextResponse.json({ message: "추천곡 삭제에 실패했습니다." }, { status: 500 });
   }
 }

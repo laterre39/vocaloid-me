@@ -71,9 +71,7 @@ export function AdminTopBar({ showLogout = true }: { showLogout?: boolean }) {
         <ExternalLink className="h-4 w-4" aria-hidden />
         <span className="hidden sm:inline">사이트 보기</span>
       </Link>
-      <span className="grid h-10 w-10 place-items-center rounded-[10px] border-[1.5px] border-[var(--line)] bg-[var(--card)]">
-        <ThemeToggle />
-      </span>
+      <ThemeToggle variant="square" />
       {showLogout && (
         <span className="min-[821px]:hidden">
           <LogoutButton
@@ -139,7 +137,7 @@ export function AdminShell({
             <b className="block text-base leading-[1.2] tracking-[-0.02em] text-[var(--ink)]">
               Vocaloid.me
             </b>
-            <span className="text-xs text-[var(--muted)]">관리자</span>
+            <span className="text-xs text-[var(--muted)]">{user.roleLabel}</span>
           </div>
         </div>
 
@@ -181,7 +179,7 @@ export function AdminShell({
                         : "bg-[var(--surface)] text-[var(--muted)]"
                     }`}
                   >
-                    {count}
+                    <span title="전체 등록 수">{count}</span>
                   </span>
                 )}
               </>

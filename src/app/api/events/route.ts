@@ -8,7 +8,7 @@ import { requirePermission } from "@/lib/adminAuth";
 export async function GET() {
   const session = await requirePermission("events");
   if (!session) {
-    return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
+    return NextResponse.json({ message: "권한이 없습니다." }, { status: 403 });
   }
 
   try {
@@ -18,7 +18,7 @@ export async function GET() {
     return NextResponse.json(events);
   } catch (error) {
     console.error("Error fetching events:", error);
-    return NextResponse.json({ message: "Error fetching events" }, { status: 500 });
+    return NextResponse.json({ message: "이벤트 조회에 실패했습니다." }, { status: 500 });
   }
 }
 
@@ -26,7 +26,7 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   const session = await requirePermission("events");
   if (!session) {
-    return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
+    return NextResponse.json({ message: "권한이 없습니다." }, { status: 403 });
   }
 
   try {
@@ -34,7 +34,7 @@ export async function POST(request: NextRequest) {
     const { name, startDate, endDate, url, comment } = body;
 
     if (!name || !startDate || !endDate || !url) {
-      return NextResponse.json({ message: "Missing required fields" }, { status: 400 });
+      return NextResponse.json({ message: "필수 항목을 입력해 주세요." }, { status: 400 });
     }
     if (
       typeof name !== "string" ||
@@ -43,7 +43,7 @@ export async function POST(request: NextRequest) {
       new Date(endDate).getTime() < new Date(startDate).getTime() ||
       !isHttpsUrl(url)
     ) {
-      return NextResponse.json({ message: "Invalid event fields" }, { status: 400 });
+      return NextResponse.json({ message: "이벤트 입력값이 올바르지 않습니다. 종료일이 시작일보다 빠르지 않은지와 https URL인지 확인해 주세요." }, { status: 400 });
     }
 
     const newEvent = await prisma.vocaEvent.create({
@@ -62,7 +62,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(newEvent);
   } catch (error) {
     console.error("Error creating event:", error);
-    return NextResponse.json({ message: "Error creating event" }, { status: 500 });
+    return NextResponse.json({ message: "이벤트 등록에 실패했습니다." }, { status: 500 });
   }
 }
 
@@ -70,7 +70,7 @@ export async function POST(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   const session = await requirePermission("events");
   if (!session) {
-    return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
+    return NextResponse.json({ message: "권한이 없습니다." }, { status: 403 });
   }
 
   try {
@@ -78,7 +78,7 @@ export async function DELETE(request: NextRequest) {
     const { ids } = body;
 
     if (!isValidIds(ids, "int")) {
-      return NextResponse.json({ message: "IDs array is required" }, { status: 400 });
+      return NextResponse.json({ message: "삭제할 항목을 선택해 주세요." }, { status: 400 });
     }
 
     await prisma.vocaEvent.deleteMany({
@@ -90,9 +90,9 @@ export async function DELETE(request: NextRequest) {
     revalidateTag("voca-events");
     revalidatePath("/");
 
-    return NextResponse.json({ message: "Events deleted successfully" });
+    return NextResponse.json({ message: "이벤트 삭제가 완료됐습니다." });
   } catch (error) {
     console.error("Error deleting events:", error);
-    return NextResponse.json({ message: "Error deleting events" }, { status: 500 });
+    return NextResponse.json({ message: "이벤트 삭제에 실패했습니다." }, { status: 500 });
   }
 }

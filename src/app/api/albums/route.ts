@@ -31,7 +31,7 @@ function revalidateAlbums() {
 // 목록 조회 (어드민)
 export async function GET() {
   if (!(await requireAdmin())) {
-    return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
+    return NextResponse.json({ message: "권한이 없습니다." }, { status: 403 });
   }
   const delegate = getAlbumDelegate();
   if (!delegate) {
@@ -48,7 +48,7 @@ export async function GET() {
   } catch (error) {
     console.error("앨범 목록 조회 실패:", error);
     return NextResponse.json(
-      { message: "Error fetching albums" },
+      { message: "앨범 조회에 실패했습니다." },
       { status: 500 },
     );
   }
@@ -57,7 +57,7 @@ export async function GET() {
 // 앨범 큐레이션 추가
 export async function POST(request: NextRequest) {
   if (!(await requireAdmin())) {
-    return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
+    return NextResponse.json({ message: "권한이 없습니다." }, { status: 403 });
   }
   const delegate = getAlbumDelegate();
   if (!delegate) {
@@ -70,7 +70,7 @@ export async function POST(request: NextRequest) {
     const parsed = parseAlbumBody(await request.json());
     if (!parsed) {
       return NextResponse.json(
-        { message: "vocadbId는 양의 정수여야 합니다" },
+        { message: "VocaDB 앨범 ID는 양의 정수여야 합니다." },
         { status: 400 },
       );
     }
@@ -92,7 +92,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error("앨범 추가 실패:", error);
     return NextResponse.json(
-      { message: "Error creating album (이미 등록된 앨범일 수 있습니다)" },
+      { message: "앨범 등록에 실패했습니다. 이미 등록된 앨범인지 확인해 주세요." },
       { status: 500 },
     );
   }
@@ -102,7 +102,7 @@ export async function POST(request: NextRequest) {
 // 전체 앨범 목록은 등록순으로 표시하므로, 순서는 추천 노출 앨범끼리만 조정한다.
 export async function PATCH(request: NextRequest) {
   if (!(await requireAdmin())) {
-    return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
+    return NextResponse.json({ message: "권한이 없습니다." }, { status: 403 });
   }
   const delegate = getAlbumDelegate();
   if (!delegate) {
@@ -125,7 +125,7 @@ export async function PATCH(request: NextRequest) {
           item.order < 0,
       )
     ) {
-      return NextResponse.json({ message: "Invalid data" }, { status: 400 });
+      return NextResponse.json({ message: "입력값이 올바르지 않습니다." }, { status: 400 });
     }
 
     // 추천 노출 앨범 전체와 정확히 일치할 때만 저장한다.
@@ -159,11 +159,11 @@ export async function PATCH(request: NextRequest) {
     }
 
     revalidateAlbums();
-    return NextResponse.json({ message: "Order updated successfully" });
+    return NextResponse.json({ message: "순서 저장이 완료됐습니다." });
   } catch (error) {
     console.error("앨범 순서 저장 실패:", error);
     return NextResponse.json(
-      { message: "Error updating album order" },
+      { message: "앨범 순서 수정에 실패했습니다." },
       { status: 500 },
     );
   }

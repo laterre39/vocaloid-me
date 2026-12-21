@@ -264,7 +264,7 @@ export default function CommunityManagementClient({
     return (
       <AdminOrderMode
         title="커뮤니티 순서 조정"
-        description="전체 목록을 펼쳐 드래그로 순서를 바꿉니다. 저장하면 메인 커뮤니티 섹션에 바로 반영됩니다."
+        description="전체 목록을 펼쳐 드래그로 순서를 바꿉니다. 처음 6개가 메인에 바로 보이고 나머지는 더보기 뒤에 표시되며, 저장하면 바로 반영됩니다."
         items={communities.map((c) => ({
           id: c.id,
           title: c.name,
@@ -285,7 +285,7 @@ export default function CommunityManagementClient({
     <div>
       <AdminPageHead
         title="커뮤니티"
-        description="메인 커뮤니티 섹션에 표시되는 링크입니다."
+        description="메인 커뮤니티 섹션에 표시되는 링크입니다. 처음 6개만 바로 보이고 나머지는 더보기 뒤에 표시됩니다. 등록하면 즉시 공개되며 비공개 기능은 없습니다."
         addLabel="커뮤니티 등록"
         onAdd={() => openModal()}
       >
@@ -302,7 +302,7 @@ export default function CommunityManagementClient({
       <AdminToolbar
         query={list.query}
         onQueryChange={list.setQuery}
-        placeholder="커뮤니티 검색"
+        placeholder="이름·설명·URL 검색"
         total={list.filtered.length}
         selectedCount={selectedIds.size}
         onDeleteSelected={() =>
@@ -317,7 +317,7 @@ export default function CommunityManagementClient({
 
       <AdminPanel>
         {list.pageRows.length === 0 ? (
-          <AdminEmpty />
+          <AdminEmpty message="등록된 커뮤니티가 없습니다" searching={list.isFiltered} />
         ) : (
           <>
           <table className="admin-table">
@@ -328,7 +328,7 @@ export default function CommunityManagementClient({
                       checked={isAllSelected}
                       indeterminate={isSomeSelected}
                       onChange={handleSelectAll}
-                      ariaLabel="전체 선택"
+                      ariaLabel={list.isFiltered ? "검색·필터 결과 전체 선택" : "전체 선택"}
                       className="h-[18px] w-[18px] cursor-pointer accent-miku-400"
                     />
                   </th>
@@ -357,6 +357,7 @@ export default function CommunityManagementClient({
               checked: isAllSelected,
               indeterminate: isSomeSelected,
               onChange: handleSelectAll,
+              label: list.isFiltered ? "검색·필터 결과 전체 선택" : "전체 선택",
             }}
             items={list.pageRows.map((community) => ({
               key: community.id,
@@ -365,6 +366,13 @@ export default function CommunityManagementClient({
                 <span className="min-w-0 truncate">
                   {community.description ||
                     `순서 ${communities.findIndex((c) => c.id === community.id) + 1}`}
+                </span>
+              ),
+              meta2: (
+                <span className="min-w-0 truncate">
+                  {community.url.replace(/^https?:\/\//, "").replace(/\/$/, "")}
+                  {" · 순서 "}
+                  {communities.findIndex((c) => c.id === community.id) + 1}
                 </span>
               ),
               checked: selectedIds.has(community.id),
@@ -405,6 +413,7 @@ export default function CommunityManagementClient({
       <AdminFormModal
         open={isModalOpen}
         title={currentCommunity ? "커뮤니티 수정" : "커뮤니티 등록"}
+        description="저장하면 메인 커뮤니티 섹션에 즉시 공개됩니다."
         onClose={closeModal}
       >
         <form onSubmit={handleSubmit}>
@@ -418,7 +427,7 @@ export default function CommunityManagementClient({
               required
             />
           </AdminField>
-          <AdminField label="설명">
+          <AdminField label="설명" hint="메인에 최대 2줄까지 표시">
             <textarea
               value={formData.description}
               onChange={(e) => setFormData({ ...formData, description: e.target.value })}
@@ -427,7 +436,7 @@ export default function CommunityManagementClient({
               placeholder="커뮤니티 설명"
             />
           </AdminField>
-          <AdminField label="URL">
+          <AdminField label="URL" hint="https://를 포함한 전체 주소">
             <input
               type="url"
               value={formData.url}
@@ -453,6 +462,7 @@ export default function CommunityManagementClient({
         open={deleteTarget !== null}
         title="커뮤니티 삭제"
         targetName={deleteTarget?.name}
+        description="삭제하시겠습니까? 메인 커뮤니티 섹션에서 사라지며 되돌릴 수 없습니다."
         loading={deleting}
         error={deleteError}
         onCancel={() => setDeleteTarget(null)}

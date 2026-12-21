@@ -5,7 +5,15 @@
  * 색은 사이트 토큰, 테두리는 1.5px 기준을 따른다.
  */
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { useModalFocusTrap } from "@/hooks/useModalFocusTrap";
 import { AnimatePresence } from "motion/react";
@@ -648,6 +656,40 @@ export function AdminFormModal({
   );
 }
 
+/**
+ * 폼 입력 상태 직렬화 — 모달을 열 때와 닫으려 할 때를 비교해 변경 여부를 판정한다.
+ * 검색 입력(앨범 검색·화이트리스트 검색)과 목록 선택 체크박스는
+ * 저장 대상 입력값이 아니므로 제외한다.
+ */
+function serializeFormState(root: HTMLElement | null): string {
+  if (!root) return "";
+  const fields = root.querySelectorAll<
+    HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | HTMLElement
+  >('input, textarea, select, [role="switch"]');
+  const parts: string[] = [];
+  fields.forEach((field) => {
+    const placeholder = field.getAttribute("placeholder") ?? "";
+    if (placeholder.includes("검색")) return;
+    const ariaLabel = field.getAttribute("aria-label") ?? "";
+    if (ariaLabel.endsWith("선택")) return;
+    if (field.getAttribute("role") === "switch") {
+      parts.push(`switch:${field.getAttribute("aria-checked") ?? ""}`);
+      return;
+    }
+    const input = field as HTMLInputElement;
+    parts.push(
+      [
+        field.tagName,
+        input.type ?? "",
+        input.name ?? "",
+        input.value ?? "",
+        input.checked ? "1" : "0",
+      ].join(":"),
+    );
+  });
+  return parts.join("|");
+}
+
 function AdminFormModalPanel({
   title,
   description,
@@ -662,25 +704,65 @@ function AdminFormModalPanel({
   wide?: boolean;
 }) {
   const trapRef = useModalFocusTrap<HTMLDivElement>({ initialFocus: "firstField" });
+  const contentRef = useRef<HTMLDivElement | null>(null);
+  const initialStateRef = useRef<string | null>(null);
+  const [confirmingClose, setConfirmingClose] = useState(false);
+
+  // 오버레이는 포털 마운트 후 렌더되므로, 콘텐츠가 DOM에 붙는 시점에 초기값을 찍는다.
+  const setContentRef = useCallback((node: HTMLDivElement | null) => {
+    contentRef.current = node;
+    if (node && initialStateRef.current === null) {
+      initialStateRef.current = serializeFormState(node);
+    }
+  }, []);
+
+  const isDirty = useCallback(
+    () =>
+      initialStateRef.current !== null &&
+      serializeFormState(contentRef.current) !== initialStateRef.current,
+    [],
+  );
+
+  // 입력값이 바뀌었으면 확인창을 거치고, 아니면 바로 닫는다.
+  const requestClose = useCallback(() => {
+    if (isDirty()) {
+      setConfirmingClose(true);
+    } else {
+      onClose();
+    }
+  }, [isDirty, onClose]);
+
   useEffect(() => {
+    if (confirmingClose) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") requestClose();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [confirmingClose, requestClose]);
+
+  // 폼 안 취소 버튼은 각 화면이 직접 onClose를 호출하므로 캡처 단계에서 가로챈다.
+  const onContentClickCapture = (e: MouseEvent<HTMLDivElement>) => {
+    const button = (e.target as HTMLElement).closest("button");
+    if (!button || button.textContent?.trim() !== "취소") return;
+    if (!isDirty()) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setConfirmingClose(true);
+  };
 
   return (
-    <AnimatedOverlay
-      panelRef={trapRef}
-      onBackdropClick={onClose}
-      backdropClassName="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-5"
-      panelRole="dialog"
-      panelAriaLabel={title}
-      panelClassName={`max-h-[92dvh] w-full overflow-y-auto rounded-t-[18px] border-[1.5px] border-[var(--line)] bg-[var(--card)] p-6 shadow-2xl sm:rounded-[18px] ${
-        wide ? "max-w-2xl" : "max-w-[560px]"
-      }`}
-    >
+    <>
+      <AnimatedOverlay
+        panelRef={trapRef}
+        onBackdropClick={requestClose}
+        backdropClassName="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-5"
+        panelRole="dialog"
+        panelAriaLabel={title}
+        panelClassName={`max-h-[92dvh] w-full overflow-y-auto rounded-t-[18px] border-[1.5px] border-[var(--line)] bg-[var(--card)] p-6 shadow-2xl sm:rounded-[18px] ${
+          wide ? "max-w-2xl" : "max-w-[560px]"
+        }`}
+      >
         <div className="mb-1.5 flex items-start gap-3">
           <div className="flex-1">
             <h2 className="text-xl font-bold tracking-[-0.02em] text-[var(--ink)]">{title}</h2>
@@ -688,14 +770,68 @@ function AdminFormModalPanel({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={requestClose}
             aria-label="닫기"
             className="grid h-10 w-10 flex-none place-items-center rounded-[10px] border-[1.5px] border-[var(--line)] bg-[var(--card)] text-[var(--muted)] transition-colors hover:text-[var(--ink)]"
           >
             <X className="h-[19px] w-[19px]" aria-hidden />
           </button>
         </div>
-        {children}
+        <div ref={setContentRef} onClickCapture={onContentClickCapture}>
+          {children}
+        </div>
+      </AnimatedOverlay>
+      <AnimatePresence>
+        {confirmingClose && (
+          <AdminFormCloseConfirm
+            key="admin-form-close-confirm"
+            onKeep={() => setConfirmingClose(false)}
+            onDiscard={onClose}
+          />
+        )}
+      </AnimatePresence>
+    </>
+  );
+}
+
+/** 입력값이 바뀐 폼을 닫으려 할 때의 확인창. 바깥 클릭·ESC는 입력으로 돌아간다. */
+function AdminFormCloseConfirm({
+  onKeep,
+  onDiscard,
+}: {
+  onKeep: () => void;
+  onDiscard: () => void;
+}) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onKeep();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onKeep]);
+
+  return (
+    <AnimatedOverlay
+      onBackdropClick={onKeep}
+      backdropClassName="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 sm:items-center sm:p-5"
+      panelRole="dialog"
+      panelAriaLabel="입력 내용을 버리시겠습니까?"
+      panelClassName="w-full max-w-[440px] rounded-t-[18px] border-[1.5px] border-[var(--line)] bg-[var(--card)] p-6 shadow-2xl sm:rounded-[18px]"
+    >
+      <h2 className="text-xl font-bold tracking-[-0.02em] text-[var(--ink)]">
+        입력 내용을 버리시겠습니까?
+      </h2>
+      <p className="mt-2 text-[14.5px] leading-relaxed text-[var(--muted)]">
+        입력 내용이 사라집니다.
+      </p>
+      <div className="mt-6 flex justify-end gap-2">
+        <button type="button" onClick={onKeep} className="admin-btn" autoFocus>
+          계속 입력
+        </button>
+        <button type="button" onClick={onDiscard} className="admin-btn admin-btn-danger">
+          닫기
+        </button>
+      </div>
     </AnimatedOverlay>
   );
 }

@@ -232,7 +232,8 @@ export default function WhitelistManagementClient({
               items={list.pageRows.map((entry) => ({
                 key: entry.id,
                 title: entry.email,
-                meta: entry.memo || "—",
+                meta: entry.memo || "메모 없음",
+                meta2: <span>신규 가입 허용 이메일</span>,
                 checked: selectedIds.has(entry.id),
                 onCheck: () => handleSelectOne(entry.id),
                 checkLabel: `${entry.email} 선택`,
@@ -241,6 +242,10 @@ export default function WhitelistManagementClient({
                   setDeleteTarget({ ids: [entry.id], name: entry.email });
                 },
                 deleteLabel: `${entry.email} 삭제`,
+                details: [
+                  { label: "이메일", value: entry.email },
+                  { label: "메모", value: entry.memo || "-" },
+                ],
               }))}
             />
             </>

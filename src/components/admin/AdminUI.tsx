@@ -306,8 +306,10 @@ export interface AdminMobileItem {
   /** 썸네일/아바타 등 왼쪽 미디어 */
   media?: ReactNode;
   title: ReactNode;
-  /** 핵심 메타 한 줄 (상태 배지 등) */
+  /** 핵심 메타 첫 줄 (상태 배지 등) */
   meta?: ReactNode;
+  /** 핵심 메타 두 번째 줄 (항상 표시, 펼치지 않아도 확인 가능) */
+  meta2?: ReactNode;
   checked?: boolean;
   onCheck?: () => void;
   checkLabel?: string;
@@ -323,8 +325,8 @@ export interface AdminMobileItem {
 
 /**
  * 모바일 전용 컴팩트 리스트 (820px 이하에서만 표시).
- * PC 표를 변환하지 않고 행마다 제목 한 줄 + 핵심 메타 한 줄만 보여주며,
- * 정보량 많은 화면은 details로 펼쳐서 본다.
+ * PC 표를 변환하지 않고 행마다 제목 한 줄 + 핵심 메타 두 줄을 항상 보여주며,
+ * 나머지 세부 정보는 행 탭 또는 전체 펼치기로 본다.
  */
 export function AdminMobileList({
   items,
@@ -347,22 +349,47 @@ export function AdminMobileList({
       else next.add(key);
       return next;
     });
+  const expandableKeys = items
+    .filter((item) => item.details && item.details.length > 0)
+    .map((item) => item.key);
+  const allExpanded =
+    expandableKeys.length > 0 && expandableKeys.every((key) => expanded.has(key));
+  const toggleExpandAll = () =>
+    setExpanded(allExpanded ? new Set() : new Set(expandableKeys));
 
   const iconBtn =
     "grid h-[34px] w-[34px] flex-none place-items-center rounded-[9px] border-[1.5px] border-[var(--line)] bg-[var(--card)] text-[var(--muted)] transition-colors hover:border-miku-400 hover:text-[var(--accent)]";
 
   return (
     <div className="min-[821px]:hidden">
-      {selectAll && (
-        <label className="flex items-center gap-2 border-b border-[var(--line)] px-3.5 py-2.5 text-[12.5px] font-bold text-[var(--muted)]">
-          <AdminSelectAllCheckbox
-            checked={selectAll.checked}
-            indeterminate={selectAll.indeterminate}
-            onChange={selectAll.onChange}
-            ariaLabel={selectAll.label ?? "전체 선택"}
-          />
-          {selectAll.label ?? "전체 선택"}
-        </label>
+      {(selectAll || expandableKeys.length > 0) && (
+        <div className="flex items-center gap-2 border-b border-[var(--line)] px-3.5 py-2.5">
+          {selectAll && (
+            <label className="flex min-w-0 items-center gap-2 text-[12.5px] font-bold text-[var(--muted)]">
+              <AdminSelectAllCheckbox
+                checked={selectAll.checked}
+                indeterminate={selectAll.indeterminate}
+                onChange={selectAll.onChange}
+                ariaLabel={selectAll.label ?? "전체 선택"}
+              />
+              <span className="truncate">{selectAll.label ?? "전체 선택"}</span>
+            </label>
+          )}
+          {expandableKeys.length > 0 && (
+            <button
+              type="button"
+              onClick={toggleExpandAll}
+              aria-expanded={allExpanded}
+              className="ml-auto flex flex-none items-center gap-1 rounded-full border-[1.5px] border-[var(--line)] bg-[var(--card)] px-3 py-1.5 text-[12.5px] font-bold text-[var(--muted)] transition-colors hover:border-miku-400 hover:text-[var(--accent)]"
+            >
+              {allExpanded ? "전체 접기" : "전체 펼치기"}
+              <ChevronDown
+                className={`h-4 w-4 transition-transform ${allExpanded ? "rotate-180" : ""}`}
+                aria-hidden
+              />
+            </button>
+          )}
+        </div>
       )}
       <ul className="divide-y divide-[var(--line)]">
         {items.map((item) => {
@@ -374,8 +401,13 @@ export function AdminMobileList({
                 {item.title}
               </span>
               {item.meta && (
-                <span className="mt-[3px] flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-[var(--muted)]">
+                <span className="mt-[3px] flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs leading-[1.55] text-[var(--muted)]">
                   {item.meta}
+                </span>
+              )}
+              {item.meta2 && (
+                <span className="mt-[2px] flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs leading-[1.55] text-[var(--muted)]">
+                  {item.meta2}
                 </span>
               )}
             </>

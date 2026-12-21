@@ -368,6 +368,11 @@ export default function EventManagementClient({
                   </span>
                 </>
               ),
+              meta2: (
+                <span className="min-w-0 truncate">
+                  {event.comment || eventStatus(event, today)}
+                </span>
+              ),
               checked: selectedIds.has(event.id),
               onCheck: () => handleSelectOne(event.id),
               checkLabel: `${event.name} 선택`,

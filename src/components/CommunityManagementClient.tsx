@@ -368,6 +368,13 @@ export default function CommunityManagementClient({
                     `순서 ${communities.findIndex((c) => c.id === community.id) + 1}`}
                 </span>
               ),
+              meta2: (
+                <span className="min-w-0 truncate">
+                  {community.url.replace(/^https?:\/\//, "").replace(/\/$/, "")}
+                  {" · 순서 "}
+                  {communities.findIndex((c) => c.id === community.id) + 1}
+                </span>
+              ),
               checked: selectedIds.has(community.id),
               onCheck: () => handleSelectOne(community.id),
               checkLabel: `${community.name} 선택`,

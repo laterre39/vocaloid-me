@@ -425,6 +425,9 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
                   </span>
                 </>
               ),
+              meta2: (
+                <span>순서 {sites.findIndex((s) => s.id === site.id) + 1}</span>
+              ),
               checked: selectedIds.has(site.id),
               onCheck: () => handleSelectOne(site.id),
               checkLabel: `${site.name} 선택`,

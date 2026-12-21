@@ -344,6 +344,13 @@ export default function NewsManagementClient({
                   </span>
                 </>
               ),
+              meta2: (
+                <span className="min-w-0 truncate">
+                  {news.title_kr && news.title_jp
+                    ? news.title_jp
+                    : news.url.replace(/^https?:\/\//, "")}
+                </span>
+              ),
               checked: selectedIds.has(news.id),
               onCheck: () => handleSelectOne(news.id),
               checkLabel: `${news.title_kr || news.title_jp} 선택`,

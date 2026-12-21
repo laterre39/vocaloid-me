@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ArrowUpDown, Search } from "lucide-react";
 import { AdminOrderMode } from "@/components/admin/AdminOrderMode";
 import {
+  AdminBadge,
   AdminConfirmModal,
   AdminEmpty,
   AdminError,
@@ -504,7 +505,21 @@ export default function AlbumManagementClient({
                   />
                 ) : undefined,
                 title: album.name ?? `VocaDB #${album.vocadb_id}`,
-                meta: `순서 ${album.order} · VocaDB #${album.vocadb_id}`,
+                meta: (
+                  <>
+                    <AdminBadge tone={album.is_featured ? "mint" : "neutral"}>
+                      {album.is_featured ? "추천 노출" : "미노출"}
+                    </AdminBadge>
+                    <span>순서 {album.order}</span>
+                  </>
+                ),
+                meta2: (
+                  <span className="min-w-0 truncate">
+                    {[album.artistString, album.comment]
+                      .filter(Boolean)
+                      .join(" · ") || `VocaDB #${album.vocadb_id}`}
+                  </span>
+                ),
                 checked: selectedIds.has(album.id),
                 onCheck: () => handleSelectOne(album.id),
                 checkLabel: `VocaDB #${album.vocadb_id} 선택`,

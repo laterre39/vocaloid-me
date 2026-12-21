@@ -318,6 +318,11 @@ export default function PickManagementClient({
               ),
               title: pick.comment?.trim() || pick.video_id,
               meta: <span className="font-mono">{pick.video_id}</span>,
+              meta2: (
+                <span className="min-w-0 truncate">
+                  {pick.comment?.trim() || "설명 없음"}
+                </span>
+              ),
               checked: selectedIds.has(pick.id),
               onCheck: () => handleSelectOne(pick.id),
               checkLabel: `${pick.video_id} 선택`,

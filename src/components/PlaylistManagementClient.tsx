@@ -574,6 +574,14 @@ export default function PlaylistManagementClient({
                     </span>
                   </>
                 ),
+                meta2: (
+                  <span className="min-w-0 truncate">
+                    {playlist.description ||
+                      `순서 ${playlists.findIndex((p) => p.id === playlist.id) + 1} · ${
+                        playlist.is_slider ? "추천 노출" : "추천 미노출"
+                      }`}
+                  </span>
+                ),
                 checked: selectedIds.has(playlist.id),
                 onCheck: () => handleSelectOne(playlist.id),
                 checkLabel: `${playlist.name} 선택`,

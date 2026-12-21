@@ -432,9 +432,18 @@ export default function PromoPopupManagementClient({
                   <>
                     <AdminBadge tone={status.tone}>{status.label}</AdminBadge>
                     <span>
-                      {scope} · {formatPeriod(popup)} · 우선순위 {popup.priority}
+                      {scope} · {formatPeriod(popup)}
                     </span>
                   </>
+                ),
+                meta2: (
+                  <span className="min-w-0 truncate">
+                    우선순위 {popup.priority}
+                    {popup.button_label
+                      ? ` · 버튼: ${popup.button_label}`
+                      : ""}
+                    {popup.description ? ` · ${popup.description}` : ""}
+                  </span>
                 ),
                 checked: selectedIds.has(popup.id),
                 onCheck: () => handleSelectOne(popup.id),

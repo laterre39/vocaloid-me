@@ -300,6 +300,12 @@ export default function BirthdayManagementClient({ initialBirthdays }: BirthdayM
                     </AdminBadge>
                   </>
                 ),
+                meta2: (
+                  <span className="font-mono">
+                    {new Date(birthday.date).toISOString().slice(0, 10)} ·{" "}
+                    {birthday.color}
+                  </span>
+                ),
                 checked: selectedIds.has(birthday.id),
                 onCheck: () => handleSelectOne(birthday.id),
                 checkLabel: `${birthday.name} 선택`,
@@ -310,6 +316,14 @@ export default function BirthdayManagementClient({ initialBirthdays }: BirthdayM
                   setDeleteTarget({ ids: [birthday.id], name: birthday.name });
                 },
                 deleteLabel: `${birthday.name} 삭제`,
+                details: [
+                  {
+                    label: "생일 (출시일)",
+                    value: new Date(birthday.date).toISOString().slice(0, 10),
+                  },
+                  { label: "다음 생일", value: info.label },
+                  { label: "컬러", value: birthday.color },
+                ],
               };
             })}
           />

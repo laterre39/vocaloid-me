@@ -345,8 +345,15 @@ export default function UserManagementClient({
                 meta: (
                   <>
                     <RoleBadge role={user.role} />
-                    {permissionSummary && <span>{permissionSummary}</span>}
+                    {user.email && (
+                      <span className="min-w-0 truncate">{user.email}</span>
+                    )}
                   </>
+                ),
+                meta2: permissionSummary ? (
+                  <span className="min-w-0 truncate">{permissionSummary}</span>
+                ) : (
+                  <span>권한 없음</span>
                 ),
                 checked: selectedIds.has(user.id),
                 onCheck: () => handleSelectOne(user.id),

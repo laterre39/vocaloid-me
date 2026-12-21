@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import {
   AdminBadge,
@@ -110,6 +110,8 @@ export default function PromoPopupManagementClient({
   const [deleteTarget, setDeleteTarget] = useState<{ ids: number[]; name: string } | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  // 노출 종료를 직접 바꾼 뒤에는 노출 시작 변경으로 덮지 않는다.
+  const endsAtTouchedRef = useRef(false);
   const router = useRouter();
 
   useEffect(() => {
@@ -143,6 +145,7 @@ export default function PromoPopupManagementClient({
   };
 
   const openModal = (popup?: VocaPromoPopup) => {
+    endsAtTouchedRef.current = false;
     setFormError(null);
     if (popup) {
       setCurrentPopup(popup);
@@ -166,6 +169,7 @@ export default function PromoPopupManagementClient({
   };
 
   const closeModal = () => {
+    endsAtTouchedRef.current = false;
     setIsModalOpen(false);
     setCurrentPopup(null);
     setFormData(EMPTY_FORM);
@@ -568,15 +572,33 @@ export default function PromoPopupManagementClient({
               <input
                 type="datetime-local"
                 value={formData.starts_at}
-                onChange={(e) => setFormData({ ...formData, starts_at: e.target.value })}
+                onChange={(e) => {
+                  const startsAt = e.target.value;
+                  setFormData((prev) => ({
+                    ...prev,
+                    starts_at: startsAt,
+                    // 노출 종료가 비어 있거나 시작보다 빠르면 같은 시각으로 맞춘다.
+                    // 노출 종료를 직접 바꾼 뒤에는 덮지 않는다.
+                    ends_at:
+                      startsAt &&
+                      !endsAtTouchedRef.current &&
+                      (!prev.ends_at || prev.ends_at < startsAt)
+                        ? startsAt
+                        : prev.ends_at,
+                  }));
+                }}
                 className="admin-input"
               />
             </AdminField>
-            <AdminField label="노출 종료" hint="(선택) 비우면 무기한">
+            <AdminField label="노출 종료" hint="(선택) 비우면 무기한 · 시작 지정 시 자동 입력">
               <input
                 type="datetime-local"
                 value={formData.ends_at}
-                onChange={(e) => setFormData({ ...formData, ends_at: e.target.value })}
+                min={formData.starts_at || undefined}
+                onChange={(e) => {
+                  endsAtTouchedRef.current = true;
+                  setFormData({ ...formData, ends_at: e.target.value });
+                }}
                 className="admin-input"
               />
             </AdminField>

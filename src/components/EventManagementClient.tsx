@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ExternalLink } from "lucide-react";
 import {
@@ -91,6 +91,8 @@ export default function EventManagementClient({
   } | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  // 종료일을 직접 바꾼 뒤에는 시작일 변경으로 덮지 않는다.
+  const endDateTouchedRef = useRef(false);
   const today = todayKst();
 
   useEffect(() => {
@@ -131,6 +133,7 @@ export default function EventManagementClient({
   };
 
   const openModal = (event?: VocaEvent) => {
+    endDateTouchedRef.current = false;
     setCurrentEvent(event ?? null);
     setFormData(
       event
@@ -148,6 +151,7 @@ export default function EventManagementClient({
   };
 
   const closeModal = () => {
+    endDateTouchedRef.current = false;
     setIsModalOpen(false);
     setCurrentEvent(null);
     setFormData({ name: "", startDate: "", endDate: "", url: "", comment: "" });
@@ -427,20 +431,34 @@ export default function EventManagementClient({
               <input
                 type="date"
                 value={formData.startDate}
-                onChange={(e) =>
-                  setFormData({ ...formData, startDate: e.target.value })
-                }
+                onChange={(e) => {
+                  const startDate = e.target.value;
+                  setFormData((prev) => ({
+                    ...prev,
+                    startDate,
+                    // 종료일이 비어 있거나 시작일보다 빠르면 같은 날짜로 맞춘다.
+                    // 종료일을 직접 바꾼 뒤에는 덮지 않는다.
+                    endDate:
+                      startDate &&
+                      !endDateTouchedRef.current &&
+                      (!prev.endDate || prev.endDate < startDate)
+                        ? startDate
+                        : prev.endDate,
+                  }));
+                }}
                 className="admin-input"
                 required
               />
             </AdminField>
-            <AdminField label="종료일" hint="하루짜리 행사는 시작일과 같게">
+            <AdminField label="종료일" hint="시작일을 정하면 같은 날짜로 자동 입력">
               <input
                 type="date"
                 value={formData.endDate}
-                onChange={(e) =>
-                  setFormData({ ...formData, endDate: e.target.value })
-                }
+                min={formData.startDate || undefined}
+                onChange={(e) => {
+                  endDateTouchedRef.current = true;
+                  setFormData({ ...formData, endDate: e.target.value });
+                }}
                 className="admin-input"
                 required
               />

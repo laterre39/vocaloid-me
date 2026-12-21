@@ -45,11 +45,11 @@ interface UserManagementClientProps {
 const ROLE_LABELS: Record<string, string> = {
   ADMIN: "관리자",
   STAFF: "에디터",
-  USER: "비인가",
+  USER: "일반 (권한 없음)",
 };
 
 function roleLabel(role: string) {
-  return ROLE_LABELS[role] ?? "비인가";
+  return ROLE_LABELS[role] ?? "일반 (권한 없음)";
 }
 
 function RoleBadge({ role }: { role: string }) {
@@ -212,7 +212,7 @@ export default function UserManagementClient({
     <div>
       <AdminPageHead
         title="유저"
-        description="로그인은 Google·네이버로 하며, 등록된 유저만 어드민에 접근할 수 있습니다."
+        description="화이트리스트에 등록된 이메일만 Google·네이버로 신규 가입할 수 있습니다. 가입 후 에디터 역할과 기능 권한을 부여해야 어드민에 접근할 수 있습니다."
       >
         <button
           type="button"
@@ -226,12 +226,12 @@ export default function UserManagementClient({
       <AdminToolbar
         query={list.query}
         onQueryChange={list.setQuery}
-        placeholder="유저 검색"
+        placeholder="이름·이메일 검색"
         filters={[
           { value: "전체", label: "전체" },
           { value: "관리자", label: "관리자" },
           { value: "에디터", label: "에디터" },
-          { value: "비인가", label: "비인가" },
+          { value: "일반 (권한 없음)", label: "일반 (권한 없음)" },
         ]}
         filter={list.filter}
         onFilterChange={list.setFilter}
@@ -245,7 +245,7 @@ export default function UserManagementClient({
 
       <AdminPanel>
         {list.pageRows.length === 0 ? (
-          <AdminEmpty />
+          <AdminEmpty message="등록된 유저가 없습니다" searching={list.isFiltered} hint="화이트리스트에 등록된 이메일로 가입한 유저가 여기에 표시됩니다." />
         ) : (
           <>
           <table className="admin-table">
@@ -256,7 +256,7 @@ export default function UserManagementClient({
                     checked={isAllSelected}
                     indeterminate={isSomeSelected}
                     onChange={handleSelectAll}
-                    ariaLabel="전체 선택"
+                    ariaLabel={list.isFiltered ? "검색·필터 결과 전체 선택" : "전체 선택"}
                     className="h-[18px] w-[18px] cursor-pointer accent-miku-400"
                   />
                 </th>
@@ -324,6 +324,7 @@ export default function UserManagementClient({
               checked: isAllSelected,
               indeterminate: isSomeSelected,
               onChange: handleSelectAll,
+              label: list.isFiltered ? "검색·필터 결과 전체 선택" : "전체 선택",
             }}
             items={list.pageRows.map((user) => {
               const permissionLabels = ADMIN_PERMISSIONS.filter((permission) =>
@@ -377,7 +378,7 @@ export default function UserManagementClient({
         title="권한 수정"
         description={
           currentUser
-            ? `${currentUser.name ?? currentUser.email ?? "유저"} 님의 새로운 권한을 선택하세요.`
+            ? `${currentUser.name ?? currentUser.email ?? "유저"} 님의 역할과 기능 권한을 선택하세요. 변경은 재로그인 없이 바로 반영됩니다.`
             : undefined
         }
         onClose={closeRoleModal}
@@ -431,6 +432,9 @@ export default function UserManagementClient({
           <div className="mt-5">
             <div className="flex flex-wrap items-center gap-2">
               <b className="text-sm text-[var(--ink)]">기능 권한</b>
+              <span className="text-[12.5px] text-[var(--muted)]">
+                하나도 선택하지 않으면 어드민에 들어갈 수 없습니다. 전체 프리셋에는 유저 관리 권한도 포함됩니다.
+              </span>
               <span className="ml-auto flex gap-1.5">
                 {PERMISSION_PRESETS.map((preset) => (
                   <button
@@ -506,7 +510,7 @@ export default function UserManagementClient({
       <AdminFormModal
         open={isWhitelistModalOpen}
         title="화이트리스트 관리"
-        description="등록된 이메일만 어드민에 접근할 수 있습니다."
+        description="등록된 이메일만 신규 가입할 수 있습니다. 가입 후 역할과 기능 권한을 따로 부여해야 어드민에 접근할 수 있습니다."
         onClose={() => setIsWhitelistModalOpen(false)}
         wide
       >
@@ -517,7 +521,7 @@ export default function UserManagementClient({
         open={deleteTarget !== null}
         title="유저 삭제"
         targetName={deleteTarget?.name}
-        description="삭제하시겠습니까? 삭제하면 계정이 바로 사라집니다."
+        description="삭제하시겠습니까? 삭제한 계정은 되돌릴 수 없으며, 다시 가입하려면 화이트리스트에 등록된 이메일이어야 합니다."
         loading={deleting}
         error={deleteError}
         onCancel={() => setDeleteTarget(null)}

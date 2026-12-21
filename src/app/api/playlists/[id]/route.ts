@@ -11,7 +11,7 @@ export async function PATCH(
 ) {
   const session = await requirePermission("playlists");
   if (!session) {
-    return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
+    return NextResponse.json({ message: "권한이 없습니다." }, { status: 403 });
   }
 
   try {
@@ -26,7 +26,7 @@ export async function PATCH(
         select: { platform: true },
       });
       if (!existing || existing.platform !== platform) {
-        return NextResponse.json({ message: "Only YouTube playlists are supported" }, { status: 400 });
+        return NextResponse.json({ message: "유튜브 플레이리스트만 등록할 수 있습니다." }, { status: 400 });
       }
     }
 
@@ -36,7 +36,7 @@ export async function PATCH(
     if (platform === "youtube") {
       const parsed = normalizeYouTubePlaylistId(playlistId);
       if (!parsed) {
-        return NextResponse.json({ message: "Invalid YouTube playlist ID" }, { status: 400 });
+        return NextResponse.json({ message: "올바른 유튜브 플레이리스트 ID나 링크를 입력해 주세요." }, { status: 400 });
       }
       normalizedId = parsed;
     }
@@ -60,7 +60,7 @@ export async function PATCH(
     return NextResponse.json(updatedPlaylist);
   } catch (error) {
     console.error("Error updating playlist:", error);
-    return NextResponse.json({ message: "Error updating playlist" }, { status: 500 });
+    return NextResponse.json({ message: "플레이리스트 수정에 실패했습니다." }, { status: 500 });
   }
 }
 
@@ -71,7 +71,7 @@ export async function DELETE(
 ) {
   const session = await requirePermission("playlists");
   if (!session) {
-    return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
+    return NextResponse.json({ message: "권한이 없습니다." }, { status: 403 });
   }
 
   try {
@@ -85,9 +85,9 @@ export async function DELETE(
     revalidateTag("playlist-tracks");
     revalidatePath("/playlists");
 
-    return NextResponse.json({ message: "Playlist deleted successfully" });
+    return NextResponse.json({ message: "플레이리스트 삭제가 완료됐습니다." });
   } catch (error) {
     console.error("Error deleting playlist:", error);
-    return NextResponse.json({ message: "Error deleting playlist" }, { status: 500 });
+    return NextResponse.json({ message: "플레이리스트 삭제에 실패했습니다." }, { status: 500 });
   }
 }

@@ -121,7 +121,8 @@ export function AdminToolbar({
         </div>
       )}
       <span className="text-[13.5px] text-[var(--muted)]">
-        총 <b className="text-[var(--ink)]">{total}</b>건
+        {query.trim() || (filter && filter !== "전체") ? "검색·필터 결과" : "총"}{" "}
+        <b className="text-[var(--ink)]">{total}</b>건
       </span>
       {selectedCount !== undefined && selectedCount > 0 && onDeleteSelected && (
         <button
@@ -145,11 +146,22 @@ export function AdminPanel({ children }: { children: ReactNode }) {
   );
 }
 
-export function AdminEmpty({ message = "표시할 항목이 없습니다" }: { message?: string }) {
+export function AdminEmpty({
+  message = "등록된 항목이 없습니다",
+  searching = false,
+  hint = "새 항목을 등록하세요.",
+}: {
+  message?: string;
+  /** 검색·필터 적용 중이면 빈 상태 문구를 검색 결과 없음으로 바꾼다. */
+  searching?: boolean;
+  hint?: string;
+}) {
   return (
     <div className="px-5 py-[52px] text-center text-[14.5px] text-[var(--muted)]">
-      <b className="mb-1.5 block text-base text-[var(--ink)]">{message}</b>
-      검색어나 필터를 바꿔 보거나 새 항목을 등록하세요.
+      <b className="mb-1.5 block text-base text-[var(--ink)]">
+        {searching ? "검색 결과가 없습니다" : message}
+      </b>
+      {searching ? "검색어나 필터를 바꿔 보세요." : hint}
     </div>
   );
 }
@@ -323,6 +335,8 @@ export function AdminMobileList({
     checked: boolean;
     indeterminate: boolean;
     onChange: (checked: boolean) => void;
+    /** 선택 범위 문구 (현재 페이지 / 검색·필터 결과 전체 등) */
+    label?: string;
   };
 }) {
   const [expanded, setExpanded] = useState<Set<string | number>>(new Set());
@@ -345,9 +359,9 @@ export function AdminMobileList({
             checked={selectAll.checked}
             indeterminate={selectAll.indeterminate}
             onChange={selectAll.onChange}
-            ariaLabel="전체 선택"
+            ariaLabel={selectAll.label ?? "전체 선택"}
           />
-          전체 선택
+          {selectAll.label ?? "전체 선택"}
         </label>
       )}
       <ul className="divide-y divide-[var(--line)]">
@@ -599,7 +613,7 @@ function AdminConfirmModalPanel({
             </>
           )}
           {description ??
-            "삭제하시겠습니까? 삭제하면 사이트에서도 바로 사라집니다."}
+            "삭제하시겠습니까? 삭제한 항목은 되돌릴 수 없습니다."}
         </p>
         {error && (
           <p className="mt-3 rounded-[10px] bg-[var(--danger)]/10 px-3.5 py-2.5 text-sm font-medium text-[var(--danger-ink)]">
@@ -935,6 +949,7 @@ export function useAdminList<T>(
     totalPages,
     filtered,
     pageRows,
+    isFiltered: query.trim() !== "" || filter !== "전체",
   };
 }
 

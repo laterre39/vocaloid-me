@@ -238,14 +238,14 @@ export default function EventManagementClient({
     <div>
       <AdminPageHead
         title="이벤트"
-        description="메인에는 종료되지 않은 이벤트가 시작일 순으로 최대 5개 표시됩니다."
+        description="메인에는 종료되지 않은 이벤트가 시작일 순으로 최대 5개 표시되고, 이벤트 페이지와 캘린더 구독에는 전체 일정이 표시됩니다."
         addLabel="이벤트 등록"
         onAdd={() => openModal()}
       />
       <AdminToolbar
         query={list.query}
         onQueryChange={list.setQuery}
-        placeholder="이벤트명·코멘트 검색"
+        placeholder="이벤트명·코멘트·URL 검색"
         filters={[
           { value: "전체", label: "전체" },
           { value: "예정", label: "예정" },
@@ -266,7 +266,7 @@ export default function EventManagementClient({
       />
       <AdminPanel>
         {list.pageRows.length === 0 ? (
-          <AdminEmpty message="표시할 이벤트가 없습니다" />
+          <AdminEmpty message="등록된 이벤트가 없습니다" searching={list.isFiltered} />
         ) : (
           <>
           <table className="admin-table min-w-[760px]">
@@ -351,6 +351,7 @@ export default function EventManagementClient({
               checked: isAllSelected,
               indeterminate: isSomeSelected,
               onChange: handleSelectAll,
+              label: "현재 페이지 전체 선택",
             }}
             items={list.pageRows.map((event) => ({
               key: event.id,
@@ -433,7 +434,7 @@ export default function EventManagementClient({
                 required
               />
             </AdminField>
-            <AdminField label="종료일">
+            <AdminField label="종료일" hint="하루짜리 행사는 시작일과 같게">
               <input
                 type="date"
                 value={formData.endDate}
@@ -445,7 +446,7 @@ export default function EventManagementClient({
               />
             </AdminField>
           </div>
-          <AdminField label="URL">
+          <AdminField label="URL" hint="https 주소만 허용">
             <input
               type="url"
               value={formData.url}
@@ -457,7 +458,7 @@ export default function EventManagementClient({
               required
             />
           </AdminField>
-          <AdminField label="코멘트" hint="(선택)">
+          <AdminField label="코멘트" hint="(선택) 이벤트 상세 화면에 공개 표시됩니다">
             <textarea
               value={formData.comment}
               onChange={(e) =>
@@ -465,7 +466,7 @@ export default function EventManagementClient({
               }
               className="admin-input"
               rows={3}
-              placeholder="이벤트 관련 메모"
+              placeholder="이벤트 상세 화면에 표시될 코멘트"
             />
           </AdminField>
           <AdminError error={formError} />
@@ -488,6 +489,7 @@ export default function EventManagementClient({
         open={deleteTarget !== null}
         title="이벤트 삭제"
         targetName={deleteTarget?.name}
+        description="삭제하시겠습니까? 이벤트 일정에서 삭제되며 되돌릴 수 없습니다."
         loading={deleteLoading}
         error={deleteError}
         onCancel={() => setDeleteTarget(null)}

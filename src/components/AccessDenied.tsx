@@ -25,7 +25,7 @@ export default async function AccessDenied({
   const loggedIn = loggedInProp ?? !!session;
 
   return (
-    <AuthShell variant={inAdminShell ? "admin" : "site"} word="ACCESS" title="접근 권한이 없습니다" description="이 페이지에 접근할 수 있는 권한이 없습니다. 관리자 계정으로 로그인하거나 관리자에게 문의해주세요.">
+    <AuthShell variant={inAdminShell ? "admin" : "site"} word="ACCESS" title="접근 권한이 없습니다" description="이 페이지에 접근할 수 있는 권한이 없습니다. 관리자에게 권한 부여를 요청하세요.">
       <AuthStatusHeading
         icon={<ShieldAlert size={26} />}
         iconClassName="bg-[var(--danger)]/10 text-[var(--danger-ink)]"

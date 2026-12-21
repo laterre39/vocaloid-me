@@ -8,7 +8,7 @@ import { requirePermission } from "@/lib/adminAuth";
 export async function GET() {
   const session = await requirePermission("picks");
   if (!session) {
-    return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
+    return NextResponse.json({ message: "권한이 없습니다." }, { status: 403 });
   }
 
   try {
@@ -18,7 +18,7 @@ export async function GET() {
     return NextResponse.json(picks);
   } catch (error) {
     console.error("Error fetching picks:", error);
-    return NextResponse.json({ message: "Error fetching picks" }, { status: 500 });
+    return NextResponse.json({ message: "추천곡 조회에 실패했습니다." }, { status: 500 });
   }
 }
 
@@ -26,7 +26,7 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   const session = await requirePermission("picks");
   if (!session) {
-    return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
+    return NextResponse.json({ message: "권한이 없습니다." }, { status: 403 });
   }
 
   try {
@@ -34,11 +34,11 @@ export async function POST(request: NextRequest) {
     const { videoId, comment } = body;
 
     if (!videoId) {
-      return NextResponse.json({ message: "Video ID is required" }, { status: 400 });
+      return NextResponse.json({ message: "유튜브 영상 ID나 링크를 입력해 주세요." }, { status: 400 });
     }
     const normalizedVideoId = normalizeYouTubeVideoId(videoId);
     if (!normalizedVideoId) {
-      return NextResponse.json({ message: "Invalid video ID" }, { status: 400 });
+      return NextResponse.json({ message: "올바른 유튜브 영상 ID나 링크를 입력해 주세요." }, { status: 400 });
     }
 
     const newPick = await prisma.vocaPick.create({
@@ -55,7 +55,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(newPick);
   } catch (error) {
     console.error("Error creating pick:", error);
-    return NextResponse.json({ message: "Error creating pick" }, { status: 500 });
+    return NextResponse.json({ message: "추천곡 등록에 실패했습니다. 이미 등록된 영상인지 확인해 주세요." }, { status: 500 });
   }
 }
 
@@ -63,7 +63,7 @@ export async function POST(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   const session = await requirePermission("picks");
   if (!session) {
-    return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
+    return NextResponse.json({ message: "권한이 없습니다." }, { status: 403 });
   }
 
   try {
@@ -71,7 +71,7 @@ export async function DELETE(request: NextRequest) {
     const { ids } = body;
 
     if (!isValidIds(ids, "int")) {
-      return NextResponse.json({ message: "IDs array is required" }, { status: 400 });
+      return NextResponse.json({ message: "삭제할 항목을 선택해 주세요." }, { status: 400 });
     }
 
     await prisma.vocaPick.deleteMany({
@@ -84,9 +84,9 @@ export async function DELETE(request: NextRequest) {
     revalidateTag("voca-picks");
     revalidatePath("/");
 
-    return NextResponse.json({ message: "Picks deleted successfully" });
+    return NextResponse.json({ message: "추천곡 삭제가 완료됐습니다." });
   } catch (error) {
     console.error("Error deleting picks:", error);
-    return NextResponse.json({ message: "Error deleting picks" }, { status: 500 });
+    return NextResponse.json({ message: "추천곡 삭제에 실패했습니다." }, { status: 500 });
   }
 }

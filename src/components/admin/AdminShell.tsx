@@ -139,7 +139,7 @@ export function AdminShell({
             <b className="block text-base leading-[1.2] tracking-[-0.02em] text-[var(--ink)]">
               Vocaloid.me
             </b>
-            <span className="text-xs text-[var(--muted)]">관리자</span>
+            <span className="text-xs text-[var(--muted)]">{user.roleLabel}</span>
           </div>
         </div>
 
@@ -181,7 +181,7 @@ export function AdminShell({
                         : "bg-[var(--surface)] text-[var(--muted)]"
                     }`}
                   >
-                    {count}
+                    <span title="전체 등록 수">{count}</span>
                   </span>
                 )}
               </>

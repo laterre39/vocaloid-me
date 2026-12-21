@@ -92,7 +92,7 @@ function statusOf(popup: VocaPromoPopup): { label: string; tone: "mint" | "neutr
   if (popup.ends_at && new Date(popup.ends_at).getTime() <= now) {
     return { label: "종료", tone: "neutral" };
   }
-  return { label: "노출 중", tone: "mint" };
+  return { label: "노출 가능", tone: "mint" };
 }
 
 export default function PromoPopupManagementClient({
@@ -120,7 +120,7 @@ export default function PromoPopupManagementClient({
     popups,
     (p) => `${p.title} ${p.description ?? ""}`,
     (p, filter) => {
-      if (filter === "노출 중") return statusOf(p).label === "노출 중";
+      if (filter === "노출 가능") return statusOf(p).label === "노출 가능";
       if (filter === "꺼짐") return !p.is_active;
       return true;
     },
@@ -288,17 +288,17 @@ export default function PromoPopupManagementClient({
     <div>
       <AdminPageHead
         title="홍보 팝업"
-        description="사이트 자체 홍보·공지 팝업입니다. 여러 개면 우선순위가 가장 높은 하나만 방문당 한 번 표시되고, 생일 팝업과는 별개로 각각 표시됩니다. 오늘 하루 그만보기를 누르면 그날은 홍보 팝업이 다시 뜨지 않습니다."
+        description="사이트 자체 홍보·공지 팝업입니다. 켜져 있고 기간 안에 있어도 우선순위가 가장 높은 하나만 방문당 한 번 표시되며, 이미 본 방문자에게는 다시 뜨지 않습니다. 생일 팝업과는 별개로 각각 표시되고, 오늘 하루 그만보기를 누르면 그날은 홍보 팝업이 다시 뜨지 않습니다."
         addLabel="팝업 등록"
         onAdd={() => openModal()}
       />
       <AdminToolbar
         query={list.query}
         onQueryChange={list.setQuery}
-        placeholder="팝업 검색"
+        placeholder="제목·설명 검색"
         filters={[
           { value: "전체", label: "전체" },
-          { value: "노출 중", label: "노출 중" },
+          { value: "노출 가능", label: "노출 가능" },
           { value: "꺼짐", label: "꺼짐" },
         ]}
         filter={list.filter}
@@ -316,7 +316,7 @@ export default function PromoPopupManagementClient({
 
       <AdminPanel>
         {list.pageRows.length === 0 ? (
-          <AdminEmpty />
+          <AdminEmpty message="등록된 홍보 팝업이 없습니다" searching={list.isFiltered} />
         ) : (
           <>
           <table className="admin-table">
@@ -327,7 +327,7 @@ export default function PromoPopupManagementClient({
                     checked={isAllSelected}
                     indeterminate={isSomeSelected}
                     onChange={handleSelectAll}
-                    ariaLabel="전체 선택"
+                    ariaLabel={list.isFiltered ? "검색·필터 결과 전체 선택" : "전체 선택"}
                     className="h-[18px] w-[18px] cursor-pointer accent-miku-400"
                   />
                 </th>
@@ -378,7 +378,7 @@ export default function PromoPopupManagementClient({
                     <td>
                       <AdminBadge tone={status.tone}>{status.label}</AdminBadge>
                     </td>
-                    <td>{popup.display_scope === "home" ? "메인만" : "전체"}</td>
+                    <td>{popup.display_scope === "home" ? "메인만" : "전체 페이지"}</td>
                     <td className="whitespace-nowrap text-[13px]">{formatPeriod(popup)}</td>
                     <td className="font-mono">{popup.priority}</td>
                     <td>
@@ -407,10 +407,11 @@ export default function PromoPopupManagementClient({
               checked: isAllSelected,
               indeterminate: isSomeSelected,
               onChange: handleSelectAll,
+              label: list.isFiltered ? "검색·필터 결과 전체 선택" : "전체 선택",
             }}
             items={list.pageRows.map((popup) => {
               const status = statusOf(popup);
-              const scope = popup.display_scope === "home" ? "메인만" : "전체";
+              const scope = popup.display_scope === "home" ? "메인만" : "전체 페이지";
               return {
                 key: popup.id,
                 media: popup.image_url ? (
@@ -504,7 +505,7 @@ export default function PromoPopupManagementClient({
               required
             />
           </AdminField>
-          <AdminField label="설명" hint="선택">
+          <AdminField label="설명" hint="(선택)">
             <textarea
               value={formData.description}
               onChange={(e) => setFormData({ ...formData, description: e.target.value })}
@@ -513,7 +514,7 @@ export default function PromoPopupManagementClient({
               rows={3}
             />
           </AdminField>
-          <AdminField label="이미지 URL" hint="선택 · https">
+          <AdminField label="이미지 URL" hint="(선택) https 주소">
             <input
               type="url"
               value={formData.image_url}
@@ -527,7 +528,7 @@ export default function PromoPopupManagementClient({
             </p>
           </AdminField>
           <div className="grid gap-x-4 sm:grid-cols-2">
-            <AdminField label="링크 URL" hint="선택 · 내부 경로 또는 https">
+            <AdminField label="링크 URL" hint="(선택) 내부 경로 또는 https · 비우면 버튼이 닫기 역할">
               <input
                 type="text"
                 value={formData.link_url}
@@ -536,7 +537,7 @@ export default function PromoPopupManagementClient({
                 placeholder="/event 또는 https://..."
               />
             </AdminField>
-            <AdminField label="버튼 문구">
+            <AdminField label="버튼 문구" hint="비우면 자세히 보기">
               <input
                 type="text"
                 value={formData.button_label}
@@ -545,17 +546,17 @@ export default function PromoPopupManagementClient({
                 placeholder="자세히 보기"
               />
             </AdminField>
-            <AdminField label="노출 페이지">
+            <AdminField label="노출 페이지" hint="전체 페이지여도 어드민·로그인 페이지는 제외">
               <select
                 value={formData.display_scope}
                 onChange={(e) => setFormData({ ...formData, display_scope: e.target.value })}
                 className="admin-input"
               >
-                <option value="all">전체 페이지</option>
+                <option value="all">전체 페이지 (어드민·로그인 제외)</option>
                 <option value="home">메인만</option>
               </select>
             </AdminField>
-            <AdminField label="우선순위" hint="높을수록 먼저 · 하나만 표시">
+            <AdminField label="우선순위" hint="높을수록 먼저 · 하나만 표시 · 동률이면 최근 등록 우선">
               <input
                 type="number"
                 value={formData.priority}
@@ -563,7 +564,7 @@ export default function PromoPopupManagementClient({
                 className="admin-input"
               />
             </AdminField>
-            <AdminField label="노출 시작" hint="비우면 즉시">
+            <AdminField label="노출 시작" hint="(선택) 비우면 즉시">
               <input
                 type="datetime-local"
                 value={formData.starts_at}
@@ -571,7 +572,7 @@ export default function PromoPopupManagementClient({
                 className="admin-input"
               />
             </AdminField>
-            <AdminField label="노출 종료" hint="비우면 무기한">
+            <AdminField label="노출 종료" hint="(선택) 비우면 무기한">
               <input
                 type="datetime-local"
                 value={formData.ends_at}
@@ -602,6 +603,7 @@ export default function PromoPopupManagementClient({
         open={deleteTarget !== null}
         title="홍보 팝업 삭제"
         targetName={deleteTarget?.name}
+        description="삭제하시겠습니까? 홍보 팝업 목록에서 삭제되며 되돌릴 수 없습니다."
         loading={deleting}
         error={deleteError}
         onCancel={() => setDeleteTarget(null)}

@@ -10,7 +10,7 @@ export async function PATCH(
 ) {
   const session = await requirePermission("sites");
   if (!session) {
-    return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
+    return NextResponse.json({ message: "권한이 없습니다." }, { status: 403 });
   }
 
   try {
@@ -33,7 +33,7 @@ export async function PATCH(
     return NextResponse.json(updatedSite);
   } catch (error) {
     console.error("Error updating site:", error);
-    return NextResponse.json({ message: "Error updating site" }, { status: 500 });
+    return NextResponse.json({ message: "사이트 수정에 실패했습니다." }, { status: 500 });
   }
 }
 
@@ -44,7 +44,7 @@ export async function DELETE(
 ) {
   const session = await requirePermission("sites");
   if (!session) {
-    return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
+    return NextResponse.json({ message: "권한이 없습니다." }, { status: 403 });
   }
 
   try {
@@ -57,9 +57,9 @@ export async function DELETE(
     revalidateTag("voca-sites");
     revalidatePath("/", "layout"); // 모든 페이지의 푸터 갱신
 
-    return NextResponse.json({ message: "Site deleted successfully" });
+    return NextResponse.json({ message: "사이트 삭제가 완료됐습니다." });
   } catch (error) {
     console.error("Error deleting site:", error);
-    return NextResponse.json({ message: "Error deleting site" }, { status: 500 });
+    return NextResponse.json({ message: "사이트 삭제에 실패했습니다." }, { status: 500 });
   }
 }

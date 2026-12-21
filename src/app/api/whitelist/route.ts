@@ -8,7 +8,7 @@ import { requirePermission } from "@/lib/adminAuth";
 export async function GET() {
   const session = await requirePermission("users");
   if (!session) {
-    return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
+    return NextResponse.json({ message: "권한이 없습니다." }, { status: 403 });
   }
 
   try {
@@ -18,7 +18,7 @@ export async function GET() {
     return NextResponse.json(whitelist);
   } catch (error) {
     console.error("Error fetching whitelist:", error);
-    return NextResponse.json({ message: "Error fetching whitelist" }, { status: 500 });
+    return NextResponse.json({ message: "화이트리스트 조회에 실패했습니다." }, { status: 500 });
   }
 }
 
@@ -26,7 +26,7 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   const session = await requirePermission("users");
   if (!session) {
-    return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
+    return NextResponse.json({ message: "권한이 없습니다." }, { status: 403 });
   }
 
   try {
@@ -86,7 +86,7 @@ export async function POST(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   const session = await requirePermission("users");
   if (!session) {
-    return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
+    return NextResponse.json({ message: "권한이 없습니다." }, { status: 403 });
   }
 
   try {
@@ -94,7 +94,7 @@ export async function DELETE(request: NextRequest) {
     const { ids } = body;
 
     if (!isValidIds(ids, "int")) {
-      return NextResponse.json({ message: "IDs array is required" }, { status: 400 });
+      return NextResponse.json({ message: "삭제할 항목을 선택해 주세요." }, { status: 400 });
     }
 
     await prisma.whiteList.deleteMany({
@@ -105,9 +105,9 @@ export async function DELETE(request: NextRequest) {
 
     revalidateTag("whitelist");
 
-    return NextResponse.json({ message: "Whitelist entries deleted successfully" });
+    return NextResponse.json({ message: "화이트리스트 항목 삭제가 완료됐습니다." });
   } catch (error) {
     console.error("Error deleting whitelist entries:", error);
-    return NextResponse.json({ message: "Error deleting whitelist entries" }, { status: 500 });
+    return NextResponse.json({ message: "화이트리스트 항목 삭제에 실패했습니다." }, { status: 500 });
   }
 }

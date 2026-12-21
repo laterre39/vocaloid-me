@@ -99,8 +99,8 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   return (
     <AdminShell
       user={{
-        name: session.user.name ?? "관리자",
-        roleLabel: session.user.role === "ADMIN" ? "관리자" : "편집자",
+        name: session.user.name ?? "사용자",
+        roleLabel: session.user.role === "ADMIN" ? "관리자" : "에디터",
       }}
       permissions={effectivePermissions(session.user)}
       counts={{

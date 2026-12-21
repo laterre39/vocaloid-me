@@ -8,7 +8,7 @@ import { requirePermission } from "@/lib/adminAuth";
 export async function GET() {
   const session = await requirePermission("birthdays");
   if (!session) {
-    return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
+    return NextResponse.json({ message: "권한이 없습니다." }, { status: 403 });
   }
 
   try {
@@ -18,7 +18,7 @@ export async function GET() {
     return NextResponse.json(birthdays);
   } catch (error) {
     console.error("Error fetching birthdays:", error);
-    return NextResponse.json({ message: "Error fetching birthdays" }, { status: 500 });
+    return NextResponse.json({ message: "생일 조회에 실패했습니다." }, { status: 500 });
   }
 }
 
@@ -26,7 +26,7 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   const session = await requirePermission("birthdays");
   if (!session) {
-    return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
+    return NextResponse.json({ message: "권한이 없습니다." }, { status: 403 });
   }
 
   try {
@@ -34,7 +34,7 @@ export async function POST(request: NextRequest) {
     const { name, date, color } = body;
 
     if (!name || !date || !color) {
-      return NextResponse.json({ message: "Missing required fields" }, { status: 400 });
+      return NextResponse.json({ message: "필수 항목을 입력해 주세요." }, { status: 400 });
     }
 
     const newBirthday = await prisma.vocaBirthday.create({
@@ -51,7 +51,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(newBirthday);
   } catch (error) {
     console.error("Error creating birthday:", error);
-    return NextResponse.json({ message: "Error creating birthday" }, { status: 500 });
+    return NextResponse.json({ message: "생일 등록에 실패했습니다." }, { status: 500 });
   }
 }
 
@@ -59,7 +59,7 @@ export async function POST(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   const session = await requirePermission("birthdays");
   if (!session) {
-    return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
+    return NextResponse.json({ message: "권한이 없습니다." }, { status: 403 });
   }
 
   try {
@@ -67,7 +67,7 @@ export async function DELETE(request: NextRequest) {
     const { ids } = body;
 
     if (!isValidIds(ids, "int")) {
-      return NextResponse.json({ message: "IDs array is required" }, { status: 400 });
+      return NextResponse.json({ message: "삭제할 항목을 선택해 주세요." }, { status: 400 });
     }
 
     await prisma.vocaBirthday.deleteMany({
@@ -79,9 +79,9 @@ export async function DELETE(request: NextRequest) {
     revalidateTag("voca-birthdays");
     revalidatePath("/", "layout"); // 모든 페이지의 푸터 갱신
 
-    return NextResponse.json({ message: "Birthdays deleted successfully" });
+    return NextResponse.json({ message: "생일 삭제가 완료됐습니다." });
   } catch (error) {
     console.error("Error deleting birthdays:", error);
-    return NextResponse.json({ message: "Error deleting birthdays" }, { status: 500 });
+    return NextResponse.json({ message: "생일 삭제에 실패했습니다." }, { status: 500 });
   }
 }

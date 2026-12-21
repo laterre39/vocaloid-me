@@ -122,7 +122,7 @@ export default function WhitelistManagementClient({
     <div>
       <form onSubmit={handleSubmit}>
         <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-2">
-          <AdminField label="이메일">
+          <AdminField label="이메일" hint="신규 가입을 허용할 주소">
             <input
               type="email"
               value={formData.email}
@@ -132,13 +132,13 @@ export default function WhitelistManagementClient({
               required
             />
           </AdminField>
-          <AdminField label="메모">
+          <AdminField label="메모" hint="(선택)">
             <input
               type="text"
               value={formData.memo}
               onChange={(e) => setFormData({ ...formData, memo: e.target.value })}
               className="admin-input"
-              placeholder="메모 입력"
+              placeholder="누구인지 알아볼 수 있는 메모"
             />
           </AdminField>
         </div>
@@ -152,9 +152,12 @@ export default function WhitelistManagementClient({
       </form>
 
       <p className="mt-4 text-[13px] leading-[1.55] text-[var(--muted)]">
-        화이트리스트는 신규 가입을 허용할 이메일 목록입니다. 목록에서 삭제해도 이미
-        가입한 유저는 계속 로그인할 수 있으니, 접근을 막으려면 유저 관리에서 역할을
-        비인가로 바꾸거나 유저를 삭제하세요.
+        화이트리스트는 신규 가입을 허용할 이메일 목록입니다. 가입 직후에는 일반
+        (권한 없음) 상태라 유저 관리에서 에디터 역할과 기능 권한을 부여해야
+        어드민에 접근할 수 있습니다. 처음 가입할 때 사용한 Google·네이버 중 하나로만
+        로그인할 수 있습니다. 목록에서 삭제해도 이미 가입한 유저는 계속 로그인할 수
+        있으니, 접근을 막으려면 유저 관리에서 역할을 일반 (권한 없음)으로 바꾸거나
+        유저를 삭제하세요.
       </p>
 
       <div className="mt-6">
@@ -171,7 +174,7 @@ export default function WhitelistManagementClient({
         />
         <AdminPanel>
           {list.pageRows.length === 0 ? (
-            <AdminEmpty message="등록된 화이트리스트가 없습니다" />
+            <AdminEmpty message="등록된 화이트리스트가 없습니다" searching={list.isFiltered} hint="신규 가입을 허용할 이메일을 위에 추가하세요." />
           ) : (
             <>
             <table className="admin-table">
@@ -182,7 +185,7 @@ export default function WhitelistManagementClient({
                       checked={isAllSelected}
                       indeterminate={isSomeSelected}
                       onChange={handleSelectAll}
-                      ariaLabel="전체 선택"
+                      ariaLabel={list.isFiltered ? "검색·필터 결과 전체 선택" : "전체 선택"}
                       className="h-[18px] w-[18px] cursor-pointer accent-miku-400"
                     />
                   </th>
@@ -224,6 +227,7 @@ export default function WhitelistManagementClient({
                 checked: isAllSelected,
                 indeterminate: isSomeSelected,
                 onChange: handleSelectAll,
+                label: list.isFiltered ? "검색·필터 결과 전체 선택" : "전체 선택",
               }}
               items={list.pageRows.map((entry) => ({
                 key: entry.id,
@@ -249,7 +253,7 @@ export default function WhitelistManagementClient({
         open={deleteTarget !== null}
         title="화이트리스트 삭제"
         targetName={deleteTarget?.name}
-        description="삭제해도 이미 가입한 유저는 계속 로그인할 수 있습니다. 접근을 막으려면 유저 관리에서 역할을 비인가로 바꾸거나 유저를 삭제하세요."
+        description="삭제해도 이미 가입한 유저는 계속 로그인할 수 있습니다. 접근을 막으려면 유저 관리에서 역할을 일반 (권한 없음)으로 바꾸거나 유저를 삭제하세요."
         loading={deleting}
         error={deleteError}
         onCancel={() => setDeleteTarget(null)}

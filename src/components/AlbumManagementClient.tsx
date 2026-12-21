@@ -371,7 +371,7 @@ export default function AlbumManagementClient({
     <div>
       <AdminPageHead
         title="앨범"
-        description="VocaDB 앨범 ID와 추천 코멘트를 등록합니다. 추천 노출은 메인 앞 4장과 앨범 페이지 쇼케이스 앞 5장을 결정합니다."
+        description="VocaDB 앨범 ID와 추천 코멘트를 등록합니다. 추천 지정 앨범 중 순서 기준 앞 4장이 메인에, 앞 5장이 앨범 페이지 쇼케이스에 표시됩니다."
         addLabel="앨범 등록"
         onAdd={openCreate}
       >
@@ -410,7 +410,7 @@ export default function AlbumManagementClient({
       <div className={pageError ? "mt-3.5" : undefined}>
         <AdminPanel>
           {list.pageRows.length === 0 ? (
-            <AdminEmpty message="표시할 앨범이 없습니다" />
+            <AdminEmpty message="등록된 앨범이 없습니다" searching={list.isFiltered} />
           ) : (
             <>
             <table className="admin-table min-w-[680px]">
@@ -491,6 +491,7 @@ export default function AlbumManagementClient({
                 checked: isAllSelected,
                 indeterminate: isSomeSelected,
                 onChange: handleSelectAll,
+                label: "현재 페이지 전체 선택",
               }}
               items={list.pageRows.map((album) => ({
                 key: album.id,
@@ -555,10 +556,10 @@ export default function AlbumManagementClient({
       <AdminFormModal
         open={isModalOpen}
         title={editing ? "앨범 수정" : "앨범 등록"}
-        description="메타데이터는 VocaDB에서 가져오고, 여기서는 코멘트와 노출만 관리합니다."
+        description="메타데이터는 VocaDB에서 가져옵니다. 여기서는 앨범 ID·추천 코멘트·추천 노출·순서를 관리합니다. 존재하지 않는 ID는 공개 화면에 표시되지 않습니다."
         onClose={() => setIsModalOpen(false)}
       >
-        <AdminField label="VocaDB 앨범 검색">
+        <AdminField label="VocaDB 앨범 검색" hint="검색 결과가 없으면 ID를 직접 입력하세요">
           <div className="flex gap-2">
             <input
               value={query}
@@ -636,7 +637,7 @@ export default function AlbumManagementClient({
           />
         </AdminField>
 
-        <AdminField label="추천 코멘트">
+        <AdminField label="추천 코멘트" hint="(선택) 앨범 페이지에 공개 표시">
           <textarea
             value={form.comment}
             onChange={(e) => setForm((f) => ({ ...f, comment: e.target.value }))}
@@ -648,16 +649,19 @@ export default function AlbumManagementClient({
 
         <AdminToggleField
           label="추천 노출"
-          hint="메인 앞 4장·앨범 페이지 쇼케이스 앞 5장에 노출"
+          hint="추천 지정 중 순서 기준 메인 앞 4장·쇼케이스 앞 5장까지만 표시"
           checked={form.isFeatured}
           onChange={(next) => setForm((f) => ({ ...f, isFeatured: next }))}
         />
 
-        <AdminField label="순서" hint="(비우면 자동)">
+        <AdminField
+          label="순서"
+          hint={editing ? "(비우면 기존 순서 유지)" : "(비우면 자동)"}
+        >
           <input
             value={form.order}
             onChange={(e) => setForm((f) => ({ ...f, order: e.target.value }))}
-            placeholder="자동"
+            placeholder={editing ? "기존 순서 유지" : "자동"}
             inputMode="numeric"
             className="admin-input"
           />
@@ -687,6 +691,7 @@ export default function AlbumManagementClient({
         open={deleteTarget !== null}
         title="앨범 삭제"
         targetName={deleteTarget?.name}
+        description="삭제하시겠습니까? 앨범 목록에서 삭제되며 되돌릴 수 없습니다."
         loading={deleteLoading}
         error={deleteError}
         onCancel={() => setDeleteTarget(null)}

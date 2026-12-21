@@ -191,7 +191,7 @@ export default function PickManagementClient({
     <div>
       <AdminPageHead
         title="추천곡"
-        description="메인 상단 슬라이드 후보입니다. 무작위로 섞어 10곡이 표시되고, 삭제·비공개 영상은 다른 곡으로 교체됩니다."
+        description="메인 상단 슬라이드 후보입니다. 후보를 무작위로 섞어 최대 10곡이 표시되고, 삭제·비공개 영상은 다른 곡으로 교체됩니다."
         addLabel="추천곡 등록"
         onAdd={() => openModal()}
       />
@@ -218,7 +218,7 @@ export default function PickManagementClient({
       />
       <AdminPanel>
         {list.pageRows.length === 0 ? (
-          <AdminEmpty message="표시할 추천곡이 없습니다" />
+          <AdminEmpty message="등록된 추천곡이 없습니다" searching={list.isFiltered} />
         ) : (
           <>
           <table className="admin-table min-w-[640px]">
@@ -300,6 +300,7 @@ export default function PickManagementClient({
               checked: isAllSelected,
               indeterminate: isSomeSelected,
               onChange: handleSelectAll,
+              label: "현재 페이지 전체 선택",
             }}
             items={list.pageRows.map((pick) => ({
               key: pick.id,
@@ -360,7 +361,7 @@ export default function PickManagementClient({
         onClose={closeModal}
       >
         <form onSubmit={handleSubmit}>
-          <AdminField label="유튜브 영상 ID">
+          <AdminField label="유튜브 영상 ID" hint="링크를 붙여넣으면 ID만 추출됩니다">
             <input
               type="text"
               value={formData.videoId}
@@ -399,7 +400,7 @@ export default function PickManagementClient({
               </div>
             )}
           </AdminField>
-          <AdminField label="설명" hint="(선택)">
+          <AdminField label="설명" hint="(선택) 메인 슬라이드에 공개 표시 · 최대 2줄">
             <textarea
               value={formData.comment}
               onChange={(e) =>
@@ -407,7 +408,7 @@ export default function PickManagementClient({
               }
               className="admin-input"
               rows={3}
-              placeholder="영상에 대한 설명을 입력하세요."
+              placeholder="메인 슬라이드에 표시될 설명"
             />
           </AdminField>
           <AdminError error={formError} />
@@ -430,6 +431,7 @@ export default function PickManagementClient({
         open={deleteTarget !== null}
         title="추천곡 삭제"
         targetName={deleteTarget?.name}
+        description="삭제하시겠습니까? 메인 추천곡 후보에서 제외되며 되돌릴 수 없습니다."
         loading={deleteLoading}
         error={deleteError}
         onCancel={() => setDeleteTarget(null)}

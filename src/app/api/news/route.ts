@@ -9,7 +9,7 @@ import { requirePermission } from "@/lib/adminAuth";
 export async function GET() {
   const session = await requirePermission("news");
   if (!session) {
-    return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
+    return NextResponse.json({ message: "권한이 없습니다." }, { status: 403 });
   }
 
   try {
@@ -19,7 +19,7 @@ export async function GET() {
     return NextResponse.json(news);
   } catch (error) {
     console.error("Error fetching news:", error);
-    return NextResponse.json({ message: "Error fetching news" }, { status: 500 });
+    return NextResponse.json({ message: "뉴스 조회에 실패했습니다." }, { status: 500 });
   }
 }
 
@@ -27,7 +27,7 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   const session = await requirePermission("news");
   if (!session) {
-    return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
+    return NextResponse.json({ message: "권한이 없습니다." }, { status: 403 });
   }
 
   try {
@@ -35,7 +35,7 @@ export async function POST(request: NextRequest) {
     const { category, date, url, title_jp, title_kr } = body;
 
     if (!category || !date || !url || !title_jp) {
-      return NextResponse.json({ message: "Missing required fields" }, { status: 400 });
+      return NextResponse.json({ message: "필수 항목을 입력해 주세요." }, { status: 400 });
     }
 
     // external_id 생성 (날짜 + 제목 해시)
@@ -60,7 +60,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(newNews);
   } catch (error) {
     console.error("Error creating news:", error);
-    return NextResponse.json({ message: "Error creating news" }, { status: 500 });
+    return NextResponse.json({ message: "뉴스 등록에 실패했습니다." }, { status: 500 });
   }
 }
 
@@ -68,7 +68,7 @@ export async function POST(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   const session = await requirePermission("news");
   if (!session) {
-    return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
+    return NextResponse.json({ message: "권한이 없습니다." }, { status: 403 });
   }
 
   try {
@@ -76,7 +76,7 @@ export async function DELETE(request: NextRequest) {
     const { ids } = body;
 
     if (!isValidIds(ids, "int")) {
-      return NextResponse.json({ message: "IDs array is required" }, { status: 400 });
+      return NextResponse.json({ message: "삭제할 항목을 선택해 주세요." }, { status: 400 });
     }
 
     await prisma.vocaNews.deleteMany({
@@ -88,9 +88,9 @@ export async function DELETE(request: NextRequest) {
     revalidateTag("voca-news");
     revalidatePath("/news");
 
-    return NextResponse.json({ message: "News deleted successfully" });
+    return NextResponse.json({ message: "뉴스 삭제가 완료됐습니다." });
   } catch (error) {
     console.error("Error deleting news:", error);
-    return NextResponse.json({ message: "Error deleting news" }, { status: 500 });
+    return NextResponse.json({ message: "뉴스 삭제에 실패했습니다." }, { status: 500 });
   }
 }

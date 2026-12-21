@@ -213,14 +213,14 @@ export default function NewsManagementClient({
     <div>
       <AdminPageHead
         title="뉴스"
-        description="수집된 뉴스를 카테고리별로 관리합니다."
+        description="뉴스 서비스 점검 중입니다. 목록 조회와 공개 표시가 중단되어 등록한 뉴스도 사이트에 노출되지 않습니다."
         addLabel="뉴스 등록"
         onAdd={() => openModal()}
       />
       <AdminToolbar
         query={list.query}
         onQueryChange={list.setQuery}
-        placeholder="제목 검색"
+        placeholder="제목·URL·카테고리 검색"
         filters={[
           { value: "전체", label: "전체" },
           ...CATEGORIES.map((c) => ({ value: c.value, label: c.label })),
@@ -239,7 +239,7 @@ export default function NewsManagementClient({
       />
       <AdminPanel>
         {list.pageRows.length === 0 ? (
-          <AdminEmpty message="표시할 뉴스가 없습니다" />
+          <AdminEmpty message="표시할 뉴스가 없습니다" searching={list.isFiltered} hint="뉴스 서비스 점검 중이라 목록 조회와 공개 표시가 중단되어 있습니다." />
         ) : (
           <>
           <table className="admin-table min-w-[760px]">
@@ -329,6 +329,7 @@ export default function NewsManagementClient({
               checked: isAllSelected,
               indeterminate: isSomeSelected,
               onChange: handleSelectAll,
+              label: "현재 페이지 전체 선택",
             }}
             items={list.pageRows.map((news) => ({
               key: news.id,
@@ -392,6 +393,7 @@ export default function NewsManagementClient({
       <AdminFormModal
         open={isModalOpen}
         title={currentNews ? "뉴스 수정" : "뉴스 등록"}
+        description="뉴스 서비스 점검 중이라 저장해도 공개 페이지에 표시되지 않으며, 목록에도 다시 나타나지 않을 수 있습니다."
         onClose={closeModal}
       >
         <form onSubmit={handleSubmit}>
@@ -434,7 +436,7 @@ export default function NewsManagementClient({
             />
           </AdminField>
 
-          <AdminField label="URL">
+          <AdminField label="URL" hint="원문 주소">
             <input
               type="url"
               value={formData.url}
@@ -492,6 +494,7 @@ export default function NewsManagementClient({
         open={deleteTarget !== null}
         title="뉴스 삭제"
         targetName={deleteTarget?.name}
+        description="삭제하시겠습니까? 삭제한 뉴스는 되돌릴 수 없습니다."
         loading={deleteLoading}
         error={deleteError}
         onCancel={() => setDeleteTarget(null)}

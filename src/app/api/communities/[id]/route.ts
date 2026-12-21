@@ -10,7 +10,7 @@ export async function PATCH(
 ) {
   const session = await requirePermission("communities");
   if (!session) {
-    return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
+    return NextResponse.json({ message: "권한이 없습니다." }, { status: 403 });
   }
 
   try {
@@ -33,7 +33,7 @@ export async function PATCH(
     return NextResponse.json(updatedCommunity);
   } catch (error) {
     console.error("Error updating community:", error);
-    return NextResponse.json({ message: "Error updating community" }, { status: 500 });
+    return NextResponse.json({ message: "커뮤니티 수정에 실패했습니다." }, { status: 500 });
   }
 }
 
@@ -44,7 +44,7 @@ export async function DELETE(
 ) {
   const session = await requirePermission("communities");
   if (!session) {
-    return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
+    return NextResponse.json({ message: "권한이 없습니다." }, { status: 403 });
   }
 
   try {
@@ -57,9 +57,9 @@ export async function DELETE(
     revalidateTag("voca-communities");
     revalidatePath("/");
 
-    return NextResponse.json({ message: "Community deleted successfully" });
+    return NextResponse.json({ message: "커뮤니티 삭제가 완료됐습니다." });
   } catch (error) {
     console.error("Error deleting community:", error);
-    return NextResponse.json({ message: "Error deleting community" }, { status: 500 });
+    return NextResponse.json({ message: "커뮤니티 삭제에 실패했습니다." }, { status: 500 });
   }
 }

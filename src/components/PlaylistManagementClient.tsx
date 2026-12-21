@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowUpDown } from "lucide-react";
 import { AdminOrderMode } from "@/components/admin/AdminOrderMode";
+import { normalizeYouTubePlaylistId } from "@/lib/validation";
 import { FaSpotify, FaYoutube } from "react-icons/fa";
 import {
   AdminBadge,
@@ -260,6 +261,16 @@ export default function PlaylistManagementClient({
       }
     }
 
+    // 전체 링크를 붙여넣은 경우에도 ID만 저장되게 제출 전에 정규화한다.
+    const payload =
+      formData.platform === "youtube"
+        ? {
+            ...formData,
+            playlistId:
+              normalizeYouTubePlaylistId(formData.playlistId) ??
+              formData.playlistId,
+          }
+        : formData;
     setLoading(true);
     setFormError(null);
     try {
@@ -270,7 +281,7 @@ export default function PlaylistManagementClient({
         {
           method: currentPlaylist ? "PATCH" : "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(formData),
+          body: JSON.stringify(payload),
         },
       );
       if (!response.ok) {
@@ -657,8 +668,27 @@ export default function PlaylistManagementClient({
               onChange={(e) =>
                 setFormData({ ...formData, playlistId: e.target.value })
               }
+              onPaste={(e) => {
+                if (formData.platform !== "youtube") return;
+                const extracted = normalizeYouTubePlaylistId(
+                  e.clipboardData.getData("text"),
+                );
+                if (extracted) {
+                  e.preventDefault();
+                  setFormData({ ...formData, playlistId: extracted });
+                }
+              }}
+              onBlur={() => {
+                if (formData.platform !== "youtube") return;
+                const extracted = normalizeYouTubePlaylistId(
+                  formData.playlistId,
+                );
+                if (extracted && extracted !== formData.playlistId) {
+                  setFormData({ ...formData, playlistId: extracted });
+                }
+              }}
               className="admin-input"
-              placeholder="예: PL4DYOoQTb3ib..."
+              placeholder="예: PL4DYOoQTb3ib... 또는 유튜브 링크 붙여넣기"
               required
             />
           </AdminField>

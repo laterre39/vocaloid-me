@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { revalidateTag, revalidatePath } from "next/cache";
-import { isValidIds, isYouTubeVideoId } from "@/lib/validation";
+import { isValidIds, normalizeYouTubeVideoId } from "@/lib/validation";
 import { requirePermission } from "@/lib/adminAuth";
 
 // 목록 조회
@@ -36,13 +36,14 @@ export async function POST(request: NextRequest) {
     if (!videoId) {
       return NextResponse.json({ message: "Video ID is required" }, { status: 400 });
     }
-    if (!isYouTubeVideoId(videoId)) {
+    const normalizedVideoId = normalizeYouTubeVideoId(videoId);
+    if (!normalizedVideoId) {
       return NextResponse.json({ message: "Invalid video ID" }, { status: 400 });
     }
 
     const newPick = await prisma.vocaPick.create({
       data: {
-        video_id: videoId,
+        video_id: normalizedVideoId,
         comment: comment,
       },
     });

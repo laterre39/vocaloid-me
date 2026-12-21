@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { revalidateTag, revalidatePath } from "next/cache";
-import { isYouTubeVideoId } from "@/lib/validation";
+import { normalizeYouTubeVideoId } from "@/lib/validation";
 import { requirePermission } from "@/lib/adminAuth";
 
 // 영상 수정
@@ -19,14 +19,16 @@ export async function PATCH(
     const body = await request.json();
     const { videoId, comment } = body;
 
-    if (videoId !== undefined && !isYouTubeVideoId(videoId)) {
+    const normalizedVideoId =
+      videoId === undefined ? undefined : normalizeYouTubeVideoId(videoId);
+    if (videoId !== undefined && !normalizedVideoId) {
       return NextResponse.json({ message: "Invalid video ID" }, { status: 400 });
     }
 
     const updatedPick = await prisma.vocaPick.update({
       where: { id: Number(id) },
       data: {
-        video_id: videoId,
+        video_id: normalizedVideoId ?? undefined,
         comment: comment,
       },
     });

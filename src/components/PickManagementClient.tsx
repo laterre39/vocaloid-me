@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ExternalLink } from "lucide-react";
 import Image from "next/image";
 import { handleYouTubeThumbLoad } from "@/lib/youtubeThumbnail";
+import { normalizeYouTubeVideoId } from "@/lib/validation";
 import {
   AdminConfirmModal,
   AdminEmpty,
@@ -111,6 +112,11 @@ export default function PickManagementClient({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (loading) return;
+    // 전체 링크를 붙여넣은 경우에도 ID만 저장되게 제출 전에 정규화한다.
+    const payload = {
+      ...formData,
+      videoId: normalizeYouTubeVideoId(formData.videoId) ?? formData.videoId,
+    };
     setLoading(true);
     setFormError(null);
     try {
@@ -119,7 +125,7 @@ export default function PickManagementClient({
         {
           method: currentPick ? "PATCH" : "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(formData),
+          body: JSON.stringify(payload),
         },
       );
       if (!response.ok) {
@@ -132,7 +138,7 @@ export default function PickManagementClient({
       // 수정이 반영되지 않은 것처럼 보이지 않게 한다.
       const merged: VocaPick = {
         id: saved.id ?? currentPick?.id ?? 0,
-        video_id: saved.video_id ?? formData.videoId,
+        video_id: saved.video_id ?? payload.videoId,
         comment: saved.comment ?? (formData.comment || null),
       };
       setPicks((prev) =>
@@ -361,8 +367,23 @@ export default function PickManagementClient({
               onChange={(e) =>
                 setFormData({ ...formData, videoId: e.target.value })
               }
+              onPaste={(e) => {
+                const extracted = normalizeYouTubeVideoId(
+                  e.clipboardData.getData("text"),
+                );
+                if (extracted) {
+                  e.preventDefault();
+                  setFormData({ ...formData, videoId: extracted });
+                }
+              }}
+              onBlur={() => {
+                const extracted = normalizeYouTubeVideoId(formData.videoId);
+                if (extracted && extracted !== formData.videoId) {
+                  setFormData({ ...formData, videoId: extracted });
+                }
+              }}
               className="admin-input"
-              placeholder="예: dQw4w9WgXcQ"
+              placeholder="예: dQw4w9WgXcQ 또는 유튜브 링크 붙여넣기"
               required
             />
             {formData.videoId && (

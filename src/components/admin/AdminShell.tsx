@@ -71,9 +71,7 @@ export function AdminTopBar({ showLogout = true }: { showLogout?: boolean }) {
         <ExternalLink className="h-4 w-4" aria-hidden />
         <span className="hidden sm:inline">사이트 보기</span>
       </Link>
-      <span className="grid h-10 w-10 place-items-center rounded-[10px] border-[1.5px] border-[var(--line)] bg-[var(--card)]">
-        <ThemeToggle />
-      </span>
+      <ThemeToggle variant="square" />
       {showLogout && (
         <span className="min-[821px]:hidden">
           <LogoutButton

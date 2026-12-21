@@ -72,14 +72,18 @@ function PromoPopupPanel({
           className="mx-auto mt-2.5 block h-1 w-10 rounded-full bg-[var(--line)] sm:hidden"
         />
         {popup.imageUrl && !imageFailed && (
-          // 어드민이 넣는 임의 https 이미지라 next/image 도메인 제한을 피한다
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={popup.imageUrl}
-            alt=""
-            className="mx-auto mt-3 block h-auto max-h-[50dvh] min-h-40 w-full object-contain sm:mt-0"
-            onError={() => setImageFailed(true)}
-          />
+          // 좌우 본문 여백(px-6)과 같은 여백을 위쪽에도 둬 이미지가 상단에 붙지 않게 한다.
+          // 모바일은 바텀시트 손잡이가 위에 있어 pt-3만 더하면 전체 상단 여백이 좌우와 비슷해진다.
+          <div className="px-6 pt-3 sm:pt-6">
+            {/* 어드민이 넣는 임의 https 이미지라 next/image 도메인 제한을 피한다 */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={popup.imageUrl}
+              alt=""
+              className="mx-auto block h-auto max-h-[50dvh] min-h-40 w-full rounded-2xl object-contain"
+              onError={() => setImageFailed(true)}
+            />
+          </div>
         )}
         <div className="px-6 pb-6 pt-5">
           <h2 className="text-xl font-black tracking-tight text-neutral-900 dark:text-neutral-50">

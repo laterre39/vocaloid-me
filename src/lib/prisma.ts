@@ -248,12 +248,30 @@ function createSoftDeleteHandler(base: PrismaClient) {
         };
         try {
           const { recordAudit } = await import("./auditLog");
+          // 추천곡·앨범은 ID 대신 제목으로 남긴다 (조회 실패 시 ID 표기).
+          let label = `${field}=${String(value)} (재등록 복구)`;
+          if (delegateName === "vocaPick" && typeof value === "string") {
+            const { getYouTubeVideoMeta } = await import(
+              "@/services/pickService"
+            );
+            const meta = await getYouTubeVideoMeta(value);
+            if (meta?.title) label = `${meta.title} (재등록 복구)`;
+          } else if (
+            delegateName === "vocaAlbum" &&
+            typeof value === "number"
+          ) {
+            const { getVocaDbAlbumName } = await import(
+              "@/services/albumService"
+            );
+            const meta = await getVocaDbAlbumName(value);
+            if (meta?.name) label = `${meta.name} (재등록 복구)`;
+          }
           await recordAudit(
             null,
             "restore",
             resourceByDelegate[delegateName] ?? delegateName,
             existing.id,
-            `${field}=${String(value)} (재등록 복구)`,
+            label,
           );
         } catch {
           // 감사 로그 실패가 복구 자체를 실패로 만들지 않는다.

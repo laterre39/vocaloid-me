@@ -1,5 +1,7 @@
 import { prisma, prismaBase, isDeletedAtColumnMissing } from "./prisma";
 import { recordAudits, type AuditActor } from "./auditLog";
+import { getYouTubeVideoMeta } from "@/services/pickService";
+import { getVocaDbAlbumName } from "@/services/albumService";
 
 /**
  * 콘텐츠 소프트 삭제/복구/영구 삭제와 휴지통 조회.
@@ -173,20 +175,48 @@ function rowIds(rows: Row[]): number[] {
     .filter((id): id is number => typeof id === "number");
 }
 
+/**
+ * 추천곡·앨범은 저장된 설명/ID만으로는 무슨 곡·앨범인지 알 수 없어
+ * 유튜브/VocaDB 제목으로 라벨을 바꾼다. 조회 실패 시 기존 라벨 유지.
+ */
+async function enrichLabel(
+  resource: SoftDeleteResource,
+  row: Row,
+): Promise<string> {
+  const fallback = REGISTRY[resource].formatLabel(row);
+  try {
+    if (resource === "picks") {
+      const videoId = text(row.video_id);
+      if (!videoId) return fallback;
+      const meta = await getYouTubeVideoMeta(videoId);
+      return meta?.title ?? fallback;
+    }
+    if (resource === "albums" && typeof row.vocadb_id === "number") {
+      const meta = await getVocaDbAlbumName(row.vocadb_id);
+      return meta?.name ?? fallback;
+    }
+  } catch {
+    return fallback;
+  }
+  return fallback;
+}
+
 async function recordEach(
   actor: AuditActor | null | undefined,
   action: "delete" | "restore" | "purge",
   resource: SoftDeleteResource,
   rows: Row[],
 ): Promise<void> {
-  const config = REGISTRY[resource];
+  const labels = await Promise.all(
+    rows.map((row) => enrichLabel(resource, row)),
+  );
   await recordAudits(
-    rows.map((row) => ({
+    rows.map((row, index) => ({
       actor,
       action,
       resource,
       resourceId: typeof row.id === "number" ? row.id : null,
-      label: config.formatLabel(row),
+      label: labels[index],
     })),
   );
 }
@@ -354,7 +384,7 @@ export async function listTrash(): Promise<ListTrashResult> {
           resource,
           resourceLabel: config.label,
           id: row.id,
-          label: config.formatLabel(row),
+          label: await enrichLabel(resource, row),
           deletedAt:
             deletedAt instanceof Date
               ? deletedAt.toISOString()

@@ -4,6 +4,7 @@ import { revalidateTag, revalidatePath } from "next/cache";
 import { normalizeYouTubeVideoId } from "@/lib/validation";
 import { requirePermission } from "@/lib/adminAuth";
 import { softDeleteResources } from "@/lib/softDelete";
+import { getYouTubeVideoMeta } from "@/services/pickService";
 
 // 영상 수정
 export async function PATCH(
@@ -38,7 +39,12 @@ export async function PATCH(
     revalidateTag("voca-picks");
     revalidatePath("/");
 
-    return NextResponse.json(updatedPick);
+    const meta = await getYouTubeVideoMeta(updatedPick.video_id);
+    return NextResponse.json({
+      ...updatedPick,
+      title: meta?.title ?? null,
+      author: meta?.author ?? null,
+    });
   } catch (error) {
     console.error("Error updating pick:", error);
     return NextResponse.json({ message: "추천곡 수정에 실패했습니다." }, { status: 500 });

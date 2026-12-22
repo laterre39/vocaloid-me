@@ -25,7 +25,7 @@ import {
   adminErrorMessage,
   useAdminList,
 } from "@/components/admin/AdminUI";
-import { adminToast } from "@/components/admin/AdminToast";
+import { adminToast, adminToastTarget } from "@/components/admin/AdminToast";
 
 interface VocaPlaylist {
   id: number;
@@ -299,7 +299,9 @@ export default function PlaylistManagementClient({
           : [...prev, saved],
       );
       closeModal();
-      adminToast.success(currentPlaylist ? "플레이리스트를 수정했습니다." : "플레이리스트를 등록했습니다.");
+      adminToast.success(
+        `${adminToastTarget(saved.name, "플레이리스트")}을(를) ${currentPlaylist ? "수정" : "등록"}했습니다.`,
+      );
       router.refresh();
     } catch {
       setFormError("저장에 실패했습니다. 네트워크 상태를 확인해 주세요.");
@@ -344,12 +346,12 @@ export default function PlaylistManagementClient({
           prev.map((p) => (p.id === playlist.id ? playlist : p)),
         );
         adminToast.error(
-          await adminErrorMessage(response, "추천 노출 변경에 실패했습니다."),
+          `${adminToastTarget(playlist.name, "플레이리스트")} 추천 노출 변경에 실패했습니다.`,
         );
         return;
       }
       adminToast.success(
-        playlist.is_slider ? "추천 노출을 껐습니다." : "추천 노출을 켰습니다.",
+        `${adminToastTarget(playlist.name, "플레이리스트")} 추천 노출을 ${playlist.is_slider ? "껐" : "켰"}습니다.`,
       );
       router.refresh();
     } catch {
@@ -357,7 +359,7 @@ export default function PlaylistManagementClient({
         prev.map((p) => (p.id === playlist.id ? playlist : p)),
       );
       adminToast.error(
-        "추천 노출 변경에 실패했습니다. 네트워크 상태를 확인해 주세요.",
+        `${adminToastTarget(playlist.name, "플레이리스트")} 추천 노출 변경에 실패했습니다. 네트워크 상태를 확인해 주세요.`,
       );
     } finally {
       setTogglingId(null);
@@ -393,7 +395,9 @@ export default function PlaylistManagementClient({
         return next;
       });
       setDeleteTarget(null);
-      adminToast.success("삭제했습니다. 휴지통에서 복구할 수 있습니다.");
+      adminToast.success(
+        `${adminToastTarget(deleteTarget.name, "플레이리스트")}을(를) 삭제했습니다. 휴지통에서 복구할 수 있습니다.`,
+      );
       router.refresh();
     } catch {
       setDeleteError("삭제에 실패했습니다. 네트워크 상태를 확인해 주세요.");
@@ -430,7 +434,7 @@ export default function PlaylistManagementClient({
           .filter((p): p is VocaPlaylist => p !== null),
       );
       setOrderMode(false);
-      adminToast.success("순서를 저장했습니다.");
+      adminToast.success("플레이리스트 순서를 저장했습니다.");
       router.refresh();
     } catch {
       setOrderError("순서 저장에 실패했습니다. 네트워크 상태를 확인해 주세요.");

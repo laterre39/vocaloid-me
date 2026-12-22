@@ -167,6 +167,23 @@ const getVocaDbAlbumData = unstable_cache(
   { revalidate: 21600, tags: ['voca-album-data'] },
 );
 
+/**
+ * VocaDB 앨범명·아티스트만 조회한다 (휴지통·감사 로그 라벨용).
+ * 실패하면 null을 돌려 호출부가 ID 표기로 폴백하게 한다.
+ */
+export async function getVocaDbAlbumName(
+  vocadbId: number,
+): Promise<{ name: string; artistString: string } | null> {
+  try {
+    const data = await getVocaDbAlbumData(vocadbId);
+    return data
+      ? { name: data.name, artistString: data.artistString ?? "" }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 function mapAlbum(
   row: VocaAlbumRow,
   data: VocaDbAlbumResponse,

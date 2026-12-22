@@ -15,7 +15,7 @@ import {
   AdminSelectAllCheckbox,
   adminErrorMessage,
 } from "@/components/admin/AdminUI";
-import { adminToast } from "@/components/admin/AdminToast";
+import { adminToast, adminToastTarget } from "@/components/admin/AdminToast";
 import type { SoftDeleteResource, TrashItem } from "@/lib/softDelete";
 import {
   RESOURCE_LABELS,
@@ -180,10 +180,17 @@ export default function TrashManagementClient({
       router.refresh();
     }
     if (!failure) {
+      const succeeded = targets.filter((item) =>
+        succeededKeys.has(itemKey(item)),
+      );
+      const subject =
+        succeeded.length === 1
+          ? adminToastTarget(succeeded[0].label, "항목")
+          : `${succeeded.length}개 항목`;
       adminToast.success(
         action === "restore"
-          ? `${succeededKeys.size}개 항목을 복구했습니다.`
-          : `${succeededKeys.size}개 항목을 영구 삭제했습니다.`,
+          ? `${subject}을(를) 복구했습니다.`
+          : `${subject}을(를) 영구 삭제했습니다.`,
       );
     }
     if (failure) {

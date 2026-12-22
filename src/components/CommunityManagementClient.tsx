@@ -20,7 +20,7 @@ import {
   adminErrorMessage,
   useAdminList,
 } from "@/components/admin/AdminUI";
-import { adminToast } from "@/components/admin/AdminToast";
+import { adminToast, adminToastTarget } from "@/components/admin/AdminToast";
 
 interface VocaCommunity {
   id: number;
@@ -179,7 +179,9 @@ export default function CommunityManagementClient({
         currentCommunity ? prev.map((c) => (c.id === saved.id ? saved : c)) : [...prev, saved],
       );
       closeModal();
-      adminToast.success(currentCommunity ? "커뮤니티를 수정했습니다." : "커뮤니티를 등록했습니다.");
+      adminToast.success(
+        `${adminToastTarget(saved.name, "커뮤니티")}을(를) ${currentCommunity ? "수정" : "등록"}했습니다.`,
+      );
       router.refresh();
     } catch (error) {
       console.error(error);
@@ -212,7 +214,9 @@ export default function CommunityManagementClient({
       setCommunities((prev) => prev.filter((c) => !removed.has(c.id)));
       setSelectedIds((prev) => new Set([...prev].filter((id) => !removed.has(id))));
       setDeleteTarget(null);
-      adminToast.success("삭제했습니다. 휴지통에서 복구할 수 있습니다.");
+      adminToast.success(
+        `${adminToastTarget(deleteTarget.name, "커뮤니티")}을(를) 삭제했습니다. 휴지통에서 복구할 수 있습니다.`,
+      );
       router.refresh();
     } catch (error) {
       console.error(error);
@@ -248,7 +252,7 @@ export default function CommunityManagementClient({
           .filter((c): c is VocaCommunity => c !== null),
       );
       setOrderMode(false);
-      adminToast.success("순서를 저장했습니다.");
+      adminToast.success("커뮤니티 순서를 저장했습니다.");
       router.refresh();
     } catch (error) {
       console.error(error);

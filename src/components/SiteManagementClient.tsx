@@ -23,7 +23,7 @@ import {
   adminErrorMessage,
   useAdminList,
 } from "@/components/admin/AdminUI";
-import { adminToast } from "@/components/admin/AdminToast";
+import { adminToast, adminToastTarget } from "@/components/admin/AdminToast";
 
 interface VocaSite {
   id: number;
@@ -194,7 +194,9 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
         currentSite ? prev.map((s) => (s.id === saved.id ? saved : s)) : [...prev, saved],
       );
       closeModal();
-      adminToast.success(currentSite ? "사이트를 수정했습니다." : "사이트를 등록했습니다.");
+      adminToast.success(
+        `${adminToastTarget(saved.name, "사이트")}을(를) ${currentSite ? "수정" : "등록"}했습니다.`,
+      );
       router.refresh();
     } catch (error) {
       console.error(error);
@@ -217,15 +219,23 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
       });
       if (!response.ok) {
         setSites((prev) => prev.map((s) => (s.id === site.id ? { ...s, show: site.show } : s)));
-        adminToast.error(await adminErrorMessage(response, "표시 방식 저장에 실패했습니다."));
+        adminToast.error(
+          `${adminToastTarget(site.name, "사이트")} 표시 방식 저장에 실패했습니다.`,
+        );
         return;
       }
-      adminToast.success(next ? "푸터에 표시합니다." : "전체 보기만으로 바꿨습니다.");
+      adminToast.success(
+        next
+          ? `${adminToastTarget(site.name, "사이트")}을(를) 푸터에 표시합니다.`
+          : `${adminToastTarget(site.name, "사이트")}을(를) 전체 보기만으로 바꿨습니다.`,
+      );
       router.refresh();
     } catch (error) {
       console.error(error);
       setSites((prev) => prev.map((s) => (s.id === site.id ? { ...s, show: site.show } : s)));
-      adminToast.error("표시 방식 저장에 실패했습니다.");
+      adminToast.error(
+        `${adminToastTarget(site.name, "사이트")} 표시 방식 저장에 실패했습니다.`,
+      );
     } finally {
       setTogglingId(null);
     }
@@ -254,7 +264,9 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
       setSites((prev) => prev.filter((s) => !removed.has(s.id)));
       setSelectedIds((prev) => new Set([...prev].filter((id) => !removed.has(id))));
       setDeleteTarget(null);
-      adminToast.success("삭제했습니다. 휴지통에서 복구할 수 있습니다.");
+      adminToast.success(
+        `${adminToastTarget(deleteTarget.name, "사이트")}을(를) 삭제했습니다. 휴지통에서 복구할 수 있습니다.`,
+      );
       router.refresh();
     } catch (error) {
       console.error(error);
@@ -290,7 +302,7 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
           .filter((site): site is VocaSite => site !== null),
       );
       setOrderMode(false);
-      adminToast.success("순서를 저장했습니다.");
+      adminToast.success("사이트 순서를 저장했습니다.");
       router.refresh();
     } catch (error) {
       console.error(error);

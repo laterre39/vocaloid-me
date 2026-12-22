@@ -20,7 +20,7 @@ import {
   adminErrorMessage,
   useAdminList,
 } from "@/components/admin/AdminUI";
-import { adminToast } from "@/components/admin/AdminToast";
+import { adminToast, adminToastTarget } from "@/components/admin/AdminToast";
 
 interface VocaEvent {
   id: number;
@@ -186,7 +186,9 @@ export default function EventManagementClient({
           : [saved, ...prev],
       );
       closeModal();
-      adminToast.success(currentEvent ? "이벤트를 수정했습니다." : "이벤트를 등록했습니다.");
+      adminToast.success(
+        `${adminToastTarget(saved.name, "이벤트")}을(를) ${currentEvent ? "수정" : "등록"}했습니다.`,
+      );
       router.refresh();
     } catch {
       setFormError("저장에 실패했습니다. 네트워크 상태를 확인해 주세요.");
@@ -219,7 +221,9 @@ export default function EventManagementClient({
         return next;
       });
       setDeleteTarget(null);
-      adminToast.success("삭제했습니다. 휴지통에서 복구할 수 있습니다.");
+      adminToast.success(
+        `${adminToastTarget(deleteTarget.name, "이벤트")}을(를) 삭제했습니다. 휴지통에서 복구할 수 있습니다.`,
+      );
       router.refresh();
     } catch {
       setDeleteError("삭제에 실패했습니다. 네트워크 상태를 확인해 주세요.");

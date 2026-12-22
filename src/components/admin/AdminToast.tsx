@@ -36,6 +36,22 @@ function emit(tone: ToastTone, message: string) {
   );
 }
 
+/**
+ * 토스트에 대상 제목을 넣을 때 쓰는 표기. 긴 제목은 잘라 토스트가
+ * 화면을 덮지 않게 하고, 제목을 모르면 대체 표기를 그대로 쓴다.
+ */
+export function adminToastTarget(
+  name: string | null | undefined,
+  fallback: string,
+): string {
+  const trimmed = name?.trim();
+  if (!trimmed) return fallback;
+  // 일괄 작업의 "선택한 N개 항목"은 제목이 아니므로 따옴표 없이 쓴다.
+  if (trimmed.startsWith("선택한 ")) return trimmed;
+  const short = trimmed.length > 40 ? `${trimmed.slice(0, 40)}…` : trimmed;
+  return `‘${short}’`;
+}
+
 export const adminToast = {
   success: (message: string) => emit("success", message),
   error: (message: string) => emit("error", message),

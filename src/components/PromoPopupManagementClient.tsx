@@ -21,7 +21,7 @@ import {
   adminErrorMessage,
   useAdminList,
 } from "@/components/admin/AdminUI";
-import { adminToast } from "@/components/admin/AdminToast";
+import { adminToast, adminToastTarget } from "@/components/admin/AdminToast";
 
 export interface VocaPromoPopup {
   id: number;
@@ -217,7 +217,9 @@ export default function PromoPopupManagementClient({
         return next.sort((a, b) => b.priority - a.priority || b.id - a.id);
       });
       closeModal();
-      adminToast.success(currentPopup ? "홍보 팝업을 수정했습니다." : "홍보 팝업을 등록했습니다.");
+      adminToast.success(
+        `${adminToastTarget(saved.title, "홍보 팝업")}을(를) ${currentPopup ? "수정" : "등록"}했습니다.`,
+      );
       router.refresh();
     } catch (error) {
       console.error(error);
@@ -252,7 +254,9 @@ export default function PromoPopupManagementClient({
         }),
       });
       if (!response.ok) throw new Error("toggle failed");
-      adminToast.success(next ? "홍보 팝업을 켰습니다." : "홍보 팝업을 껐습니다.");
+      adminToast.success(
+        `${adminToastTarget(popup.title, "홍보 팝업")}을(를) ${next ? "켰" : "껐"}습니다.`,
+      );
       router.refresh();
     } catch (error) {
       console.error(error);
@@ -261,7 +265,9 @@ export default function PromoPopupManagementClient({
           p.id === popup.id ? { ...p, is_active: popup.is_active } : p,
         ),
       );
-      adminToast.error("노출 변경에 실패했습니다. 네트워크 상태를 확인해 주세요.");
+      adminToast.error(
+        `${adminToastTarget(popup.title, "홍보 팝업")} 노출 변경에 실패했습니다. 네트워크 상태를 확인해 주세요.`,
+      );
     }
   };
 
@@ -283,7 +289,9 @@ export default function PromoPopupManagementClient({
       setPopups((prev) => prev.filter((p) => !removed.has(p.id)));
       setSelectedIds((prev) => new Set([...prev].filter((id) => !removed.has(id))));
       setDeleteTarget(null);
-      adminToast.success("삭제했습니다. 휴지통에서 복구할 수 있습니다.");
+      adminToast.success(
+        `${adminToastTarget(deleteTarget.name, "홍보 팝업")}을(를) 삭제했습니다. 휴지통에서 복구할 수 있습니다.`,
+      );
       router.refresh();
     } catch (error) {
       console.error(error);

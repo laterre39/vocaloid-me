@@ -4,6 +4,7 @@ import { revalidateTag, revalidatePath } from "next/cache";
 import { isValidIds, normalizeYouTubeVideoId } from "@/lib/validation";
 import { requirePermission } from "@/lib/adminAuth";
 import { softDeleteResources } from "@/lib/softDelete";
+import { getYouTubeVideoMeta } from "@/services/pickService";
 
 // 목록 조회
 export async function GET() {
@@ -53,7 +54,12 @@ export async function POST(request: NextRequest) {
     revalidateTag("voca-picks");
     revalidatePath("/");
 
-    return NextResponse.json(newPick);
+    const meta = await getYouTubeVideoMeta(newPick.video_id);
+    return NextResponse.json({
+      ...newPick,
+      title: meta?.title ?? null,
+      author: meta?.author ?? null,
+    });
   } catch (error) {
     console.error("Error creating pick:", error);
     return NextResponse.json({ message: "추천곡 등록에 실패했습니다. 이미 등록된 영상인지 확인해 주세요." }, { status: 500 });

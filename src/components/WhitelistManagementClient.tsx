@@ -17,7 +17,7 @@ import {
   adminErrorMessage,
   useAdminList,
 } from "@/components/admin/AdminUI";
-import { adminToast } from "@/components/admin/AdminToast";
+import { adminToast, adminToastTarget } from "@/components/admin/AdminToast";
 
 interface WhiteListEntry {
   id: number;
@@ -83,7 +83,9 @@ export default function WhitelistManagementClient({
       const saved = (await response.json()) as WhiteListEntry;
       setWhitelist((prev) => [saved, ...prev]);
       setFormData({ email: "", memo: "" });
-      adminToast.success("화이트리스트에 추가했습니다.");
+      adminToast.success(
+        `${adminToastTarget(saved.email, "이메일")}을(를) 화이트리스트에 추가했습니다.`,
+      );
       router.refresh();
     } catch (error) {
       console.error(error);
@@ -111,7 +113,9 @@ export default function WhitelistManagementClient({
       setWhitelist((prev) => prev.filter((w) => !removed.has(w.id)));
       setSelectedIds((prev) => new Set([...prev].filter((id) => !removed.has(id))));
       setDeleteTarget(null);
-      adminToast.success("삭제했습니다. 휴지통에서 복구할 수 있습니다.");
+      adminToast.success(
+        `${adminToastTarget(deleteTarget.name, "화이트리스트 항목")}을(를) 삭제했습니다.`,
+      );
       router.refresh();
     } catch (error) {
       console.error(error);

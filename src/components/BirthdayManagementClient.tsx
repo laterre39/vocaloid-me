@@ -19,7 +19,7 @@ import {
   adminErrorMessage,
   useAdminList,
 } from "@/components/admin/AdminUI";
-import { adminToast } from "@/components/admin/AdminToast";
+import { adminToast, adminToastTarget } from "@/components/admin/AdminToast";
 
 interface VocaBirthday {
   id: number;
@@ -141,7 +141,9 @@ export default function BirthdayManagementClient({ initialBirthdays }: BirthdayM
           : [...prev, saved],
       );
       closeModal();
-      adminToast.success(currentBirthday ? "생일을 수정했습니다." : "생일을 등록했습니다.");
+      adminToast.success(
+        `${adminToastTarget(saved.name, "생일")} 생일을 ${currentBirthday ? "수정" : "등록"}했습니다.`,
+      );
       router.refresh();
     } catch (error) {
       console.error(error);
@@ -169,7 +171,9 @@ export default function BirthdayManagementClient({ initialBirthdays }: BirthdayM
       setBirthdays((prev) => prev.filter((b) => !removed.has(b.id)));
       setSelectedIds((prev) => new Set([...prev].filter((id) => !removed.has(id))));
       setDeleteTarget(null);
-      adminToast.success("삭제했습니다. 휴지통에서 복구할 수 있습니다.");
+      adminToast.success(
+        `${adminToastTarget(deleteTarget.name, "생일")}을(를) 삭제했습니다. 휴지통에서 복구할 수 있습니다.`,
+      );
       router.refresh();
     } catch (error) {
       console.error(error);

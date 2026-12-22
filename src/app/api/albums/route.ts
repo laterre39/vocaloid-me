@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { revalidateTag, revalidatePath } from "next/cache";
-import { getAlbumDelegate } from "@/services/albumService";
+import { getAlbumDelegate, getVocaAlbums } from "@/services/albumService";
 import { requirePermission } from "@/lib/adminAuth";
 
 async function requireAdmin() {
@@ -44,7 +44,23 @@ export async function GET() {
     const albums = await delegate.findMany({
       orderBy: [{ order: "asc" }, { id: "desc" }],
     });
-    return NextResponse.json(albums);
+    // 어드민 목록에 앨범명·아티스트·커버를 함께 보여주기 위해 메타데이터를 합친다.
+    const metaById = new Map(
+      (await getVocaAlbums()).map((album) => [album.id, album]),
+    );
+    return NextResponse.json(
+      albums.map((album) => {
+        const meta = metaById.get(album.id);
+        return meta
+          ? {
+              ...album,
+              name: meta.name,
+              artistString: meta.artistString,
+              coverUrl: meta.coverUrl,
+            }
+          : album;
+      }),
+    );
   } catch (error) {
     console.error("앨범 목록 조회 실패:", error);
     return NextResponse.json(

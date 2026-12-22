@@ -47,7 +47,8 @@ export async function PATCH(
       where: { id: communityId },
       data: {
         name,
-        description,
+        // description 컬럼은 null 불가라 null은 빈 문자열로, 미전송은 수정 제외로 둔다.
+        description: description === undefined ? undefined : description ?? "",
         url,
       },
     });

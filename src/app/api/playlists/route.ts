@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import prisma from "@/lib/prisma";
+import prisma, { runWithSoftDeleteFallback } from "@/lib/prisma";
 import { revalidateTag, revalidatePath } from "next/cache";
 import { isValidIds, normalizeYouTubePlaylistId } from "@/lib/validation";
 import { requirePermission } from "@/lib/adminAuth";
@@ -95,13 +95,15 @@ export async function PATCH(request: NextRequest) {
     }
 
     // 트랜잭션으로 일괄 업데이트
-    await prisma.$transaction(
-      items.map((item: { id: number; order: number }) =>
-        prisma.vocaPlaylist.update({
-          where: { id: item.id },
-          data: { order: item.order },
-        })
-      )
+    await runWithSoftDeleteFallback(() =>
+      prisma.$transaction(
+        items.map((item: { id: number; order: number }) =>
+          prisma.vocaPlaylist.update({
+            where: { id: item.id },
+            data: { order: item.order },
+          }),
+        ),
+      ),
     );
 
     revalidateTag("voca-playlists");

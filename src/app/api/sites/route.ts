@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import prisma from "@/lib/prisma";
+import prisma, { runWithSoftDeleteFallback } from "@/lib/prisma";
 import { revalidateTag, revalidatePath } from "next/cache";
 import { isValidIds } from "@/lib/validation";
 import { requirePermission } from "@/lib/adminAuth";
@@ -80,13 +80,15 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ message: "입력값이 올바르지 않습니다." }, { status: 400 });
     }
 
-    await prisma.$transaction(
-      items.map((item: { id: number; order: number }) =>
-        prisma.vocaSite.update({
-          where: { id: item.id },
-          data: { order: item.order },
-        })
-      )
+    await runWithSoftDeleteFallback(() =>
+      prisma.$transaction(
+        items.map((item: { id: number; order: number }) =>
+          prisma.vocaSite.update({
+            where: { id: item.id },
+            data: { order: item.order },
+          }),
+        ),
+      ),
     );
 
     revalidateTag("voca-sites");

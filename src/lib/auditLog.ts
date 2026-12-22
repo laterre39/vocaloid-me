@@ -31,7 +31,40 @@ type Row = Record<string, unknown>;
 
 interface AuditLogDelegate {
   create: (args: { data: Row }) => Promise<unknown>;
+  createMany: (args: { data: Row[] }) => Promise<unknown>;
   findMany: (args: Row) => Promise<Row[]>;
+}
+
+export interface AuditRecord {
+  actor: AuditActor | null | undefined;
+  action: AuditAction;
+  resource: string;
+  resourceId: number | null | undefined;
+  label: string | null | undefined;
+}
+
+function toData(record: AuditRecord): Row {
+  return {
+    actor_id: record.actor?.id ?? null,
+    actor_name: record.actor?.name ?? null,
+    actor_email: record.actor?.email ?? null,
+    action: record.action,
+    resource: record.resource,
+    resource_id: record.resourceId ?? null,
+    label: record.label ?? null,
+  };
+}
+
+/** 여러 건을 한 번에 기록한다 (다중 삭제 시 행마다 쿼리하지 않는다). */
+export async function recordAudits(records: AuditRecord[]): Promise<void> {
+  if (records.length === 0) return;
+  try {
+    const delegate = getDelegate();
+    if (!delegate) return;
+    await delegate.createMany({ data: records.map(toData) });
+  } catch (error) {
+    console.error("[auditLog] 감사 로그 기록 실패", error);
+  }
 }
 
 function getDelegate(): AuditLogDelegate | null {
@@ -52,15 +85,7 @@ export async function recordAudit(
     const delegate = getDelegate();
     if (!delegate) return;
     await delegate.create({
-      data: {
-        actor_id: actor?.id ?? null,
-        actor_name: actor?.name ?? null,
-        actor_email: actor?.email ?? null,
-        action,
-        resource,
-        resource_id: resourceId ?? null,
-        label: label ?? null,
-      },
+      data: toData({ actor, action, resource, resourceId, label }),
     });
   } catch (error) {
     console.error("[auditLog] 감사 로그 기록 실패", error);

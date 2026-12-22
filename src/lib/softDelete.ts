@@ -1,5 +1,5 @@
 import { prisma, prismaBase, isDeletedAtColumnMissing } from "./prisma";
-import { recordAudit, type AuditActor } from "./auditLog";
+import { recordAudits, type AuditActor } from "./auditLog";
 
 /**
  * 콘텐츠 소프트 삭제/복구/영구 삭제와 휴지통 조회.
@@ -180,15 +180,15 @@ async function recordEach(
   rows: Row[],
 ): Promise<void> {
   const config = REGISTRY[resource];
-  for (const row of rows) {
-    await recordAudit(
+  await recordAudits(
+    rows.map((row) => ({
       actor,
       action,
       resource,
-      typeof row.id === "number" ? row.id : null,
-      config.formatLabel(row),
-    );
-  }
+      resourceId: typeof row.id === "number" ? row.id : null,
+      label: config.formatLabel(row),
+    })),
+  );
 }
 
 /**
@@ -212,23 +212,36 @@ export async function softDeleteResources(
   if (rows.length === 0) return 0;
   const idsToDelete = rowIds(rows);
 
-  let count: number;
+  const deletedAt = new Date();
   try {
     const result = await getDelegate(prisma, resource).updateMany({
       where: { id: { in: idsToDelete } },
-      data: { deleted_at: new Date() },
+      data: { deleted_at: deletedAt },
     });
-    count = result.count;
+    // 동시 삭제와 겹치면 조회 행 수와 처리 건수가 다를 수 있어,
+    // 이번 삭제 시각이 찍힌 행만 감사 로그에 남긴다.
+    let affected = rows;
+    if (result.count !== rows.length) {
+      const stamped = await getDelegate(prismaBase, resource).findMany({
+        where: { id: { in: idsToDelete }, deleted_at: deletedAt },
+        select: { id: true },
+      });
+      const stampedIds = new Set(rowIds(stamped));
+      affected = rows.filter(
+        (row) => typeof row.id === "number" && stampedIds.has(row.id),
+      );
+    }
+    await recordEach(actor, "delete", resource, affected);
+    return result.count;
   } catch (error) {
     if (!isDeletedAtColumnMissing(error)) throw error;
     const result = await getDelegate(prismaBase, resource).deleteMany({
       where: { id: { in: idsToDelete } },
     });
-    count = result.count;
+    // 컬럼이 없어 실제로 지워진 경우라 휴지통 삭제가 아닌 영구 삭제로 남긴다.
+    await recordEach(actor, "purge", resource, rows);
+    return result.count;
   }
-
-  await recordEach(actor, "delete", resource, rows);
-  return count;
 }
 
 /** 휴지통 행을 복구한다. 반환값은 처리 건수. */
@@ -252,7 +265,18 @@ export async function restoreResources(
     data: { deleted_at: null },
   });
 
-  await recordEach(actor, "restore", resource, rows);
+  let affected = rows;
+  if (result.count !== rows.length) {
+    const active = await delegate.findMany({
+      where: { id: { in: rowIds(rows) }, deleted_at: null },
+      select: { id: true },
+    });
+    const activeIds = new Set(rowIds(active));
+    affected = rows.filter(
+      (row) => typeof row.id === "number" && activeIds.has(row.id),
+    );
+  }
+  await recordEach(actor, "restore", resource, affected);
   return result.count;
 }
 
@@ -276,7 +300,18 @@ export async function purgeResources(
     where: { id: { in: rowIds(rows) }, deleted_at: { not: null } },
   });
 
-  await recordEach(actor, "purge", resource, rows);
+  let affected = rows;
+  if (result.count !== rows.length) {
+    const remaining = await delegate.findMany({
+      where: { id: { in: rowIds(rows) } },
+      select: { id: true },
+    });
+    const remainingIds = new Set(rowIds(remaining));
+    affected = rows.filter(
+      (row) => typeof row.id === "number" && !remainingIds.has(row.id),
+    );
+  }
+  await recordEach(actor, "purge", resource, affected);
   return result.count;
 }
 
@@ -290,18 +325,19 @@ export interface TrashItem {
 
 export interface ListTrashResult {
   items: TrashItem[];
-  /** 모든 테이블 조회가 실패한 경우 true (마이그레이션 SQL 미실행 등) */
+  /** deleted_at 컬럼이 없는 테이블이 하나라도 있으면 true (SQL 미실행·부분 적용) */
   unavailable: boolean;
 }
 
 /**
  * 9개 테이블의 휴지통 행을 삭제일 최신순으로 모은다.
- * 개별 테이블 실패(컬럼/테이블 없음)는 건너뛰고, 전부 실패하면
- * throw하지 않고 unavailable: true를 돌려준다.
+ * 개별 테이블 실패는 건너뛰되, deleted_at 컬럼 없음이 하나라도 있으면
+ * 휴지통이 불완전하므로 unavailable: true를 돌려준다.
+ * 테이블 자체가 없는 경우(voca_news 등)는 휴지통 대상이 없어 제외한다.
  */
 export async function listTrash(): Promise<ListTrashResult> {
   const items: TrashItem[] = [];
-  let failures = 0;
+  let columnMissing = false;
 
   for (const resource of SOFT_DELETE_RESOURCES) {
     const config = REGISTRY[resource];
@@ -325,11 +361,11 @@ export async function listTrash(): Promise<ListTrashResult> {
               : String(deletedAt ?? ""),
         });
       }
-    } catch {
-      failures += 1;
+    } catch (error) {
+      if (isDeletedAtColumnMissing(error)) columnMissing = true;
     }
   }
 
   items.sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
-  return { items, unavailable: failures === SOFT_DELETE_RESOURCES.length };
+  return { items, unavailable: columnMissing };
 }

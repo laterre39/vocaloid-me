@@ -63,14 +63,16 @@ interface OperationParams {
 }
 
 const COLUMN_MISSING_SKIP_MS = 60_000;
-let skipInjectionUntil = 0;
+// 테이블별로 따로 기억한다. 일부 테이블만 SQL이 적용된 상태에서
+// 전역으로 주입을 끄면, 컬럼이 있는 테이블의 삭제 행까지 노출된다.
+const skipInjectionUntil = new Map<string, number>();
 
-function markColumnMissing(): void {
-  skipInjectionUntil = Date.now() + COLUMN_MISSING_SKIP_MS;
+function markColumnMissing(delegateName: string): void {
+  skipInjectionUntil.set(delegateName, Date.now() + COLUMN_MISSING_SKIP_MS);
 }
 
-function injectionSkipped(): boolean {
-  return Date.now() < skipInjectionUntil;
+function injectionSkipped(delegateName: string): boolean {
+  return Date.now() < (skipInjectionUntil.get(delegateName) ?? 0);
 }
 
 /** deleted_at 컬럼이 DB에 없어서 난 에러인지 판별한다. */
@@ -98,6 +100,26 @@ export function isDeletedAtColumnMissing(error: unknown): boolean {
   );
 }
 
+/**
+ * 트랜잭션 안에서는 컬럼 없음 에러 뒤 같은 트랜잭션에서 재시도해도
+ * 이미 중단된 트랜잭션이라 실패한다. 그 경우 주입 생략이 표시된 뒤
+ * 트랜잭션 전체를 한 번 다시 실행하면 주입 없이 성공한다.
+ */
+export async function runWithSoftDeleteFallback<T>(
+  run: () => Promise<T>,
+): Promise<T> {
+  const before = new Map(skipInjectionUntil);
+  try {
+    return await run();
+  } catch (error) {
+    const marked = [...skipInjectionUntil].some(
+      ([delegateName, until]) => until > (before.get(delegateName) ?? 0),
+    );
+    if (!marked) throw error;
+    return run();
+  }
+}
+
 function errorCode(error: unknown): unknown {
   if (!error || typeof error !== "object") return undefined;
   return (error as { code?: unknown }).code;
@@ -120,8 +142,11 @@ function withOmitDeletedAt(args: Args): Args {
 }
 
 /** where에 deleted_at이 없을 때만 deleted_at: null을 주입한다. */
-function injectWhere(args: Args): { args: Args; injected: boolean } {
-  if (injectionSkipped()) return { args, injected: false };
+function injectWhere(
+  delegateName: string,
+  args: Args,
+): { args: Args; injected: boolean } {
+  if (injectionSkipped(delegateName)) return { args, injected: false };
   const where = isRecord(args.where) ? args.where : undefined;
   if (where && where.deleted_at !== undefined) return { args, injected: false };
   return {
@@ -135,17 +160,18 @@ function injectWhere(args: Args): { args: Args; injected: boolean } {
  * 주입 없이 한 번 재시도한다 (omit은 유지해 반환 컬럼도 참조하지 않는다).
  */
 async function runWithInjection(
+  delegateName: string,
   args: Args,
   query: OperationParams["query"],
   omitDeletedAt: boolean,
 ): Promise<unknown> {
   const baseArgs = omitDeletedAt ? withOmitDeletedAt(args) : args;
-  const { args: injectedArgs, injected } = injectWhere(baseArgs);
+  const { args: injectedArgs, injected } = injectWhere(delegateName, baseArgs);
   try {
     return await query(injectedArgs);
   } catch (error) {
     if (injected && isDeletedAtColumnMissing(error)) {
-      markColumnMissing();
+      markColumnMissing(delegateName);
       return query(baseArgs);
     }
     throw error;
@@ -186,7 +212,7 @@ function createSoftDeleteHandler(base: PrismaClient) {
 
         const updateData: Args = { ...data, deleted_at: null };
         delete updateData.id;
-        return await delegates[delegateName].update(
+        const revived = await delegates[delegateName].update(
           withOmitDeletedAt({
             where: { id: existing.id },
             data: updateData,
@@ -195,8 +221,29 @@ function createSoftDeleteHandler(base: PrismaClient) {
             omit: args.omit,
           }),
         );
+        // 재등록으로 휴지통 행이 되살아난 것도 감사 로그에 남긴다.
+        // 행위자는 확장 레이어에서 알 수 없어 null로 기록한다.
+        const resourceByDelegate: Record<string, string> = {
+          vocaNews: "news",
+          vocaPick: "picks",
+          vocaPlaylist: "playlists",
+          vocaAlbum: "albums",
+        };
+        try {
+          const { recordAudit } = await import("./auditLog");
+          await recordAudit(
+            null,
+            "restore",
+            resourceByDelegate[delegateName] ?? delegateName,
+            existing.id,
+            `${field}=${String(value)} (재등록 복구)`,
+          );
+        } catch {
+          // 감사 로그 실패가 복구 자체를 실패로 만들지 않는다.
+        }
+        return revived;
       } catch (reviveError) {
-        if (isDeletedAtColumnMissing(reviveError)) markColumnMissing();
+        if (isDeletedAtColumnMissing(reviveError)) markColumnMissing(delegateName);
         throw originalError;
       }
     }
@@ -219,21 +266,24 @@ function createSoftDeleteHandler(base: PrismaClient) {
     const safeArgs: Args = isRecord(args) ? args : {};
 
     if (READ_OPERATIONS.has(operation)) {
-      return runWithInjection(safeArgs, query, true);
+      return runWithInjection(delegateName, safeArgs, query, true);
     }
 
     if (AGGREGATE_OPERATIONS.has(operation)) {
       // count/aggregate의 select는 집계 필드 지정이라 omit을 붙일 수 없다.
-      return runWithInjection(safeArgs, query, false);
+      return runWithInjection(delegateName, safeArgs, query, false);
     }
 
     switch (operation) {
       case "update":
         // 삭제된 행 수정 방지. 복구는 where에 deleted_at을 명시하므로 통과한다.
-        return runWithInjection(safeArgs, query, true);
+        return runWithInjection(delegateName, safeArgs, query, true);
 
       case "updateMany":
-        return runWithInjection(safeArgs, query, false);
+        return runWithInjection(delegateName, safeArgs, query, false);
+
+      case "updateManyAndReturn":
+        return runWithInjection(delegateName, safeArgs, query, true);
 
       case "delete": {
         const where = isRecord(safeArgs.where) ? safeArgs.where : {};
@@ -251,7 +301,7 @@ function createSoftDeleteHandler(base: PrismaClient) {
           );
         } catch (error) {
           if (!isDeletedAtColumnMissing(error)) throw error;
-          markColumnMissing();
+          markColumnMissing(delegateName);
           // 컬럼이 아직 없으면 기존 동작대로 실제 삭제한다.
           return delegate.delete(withOmitDeletedAt(safeArgs));
         }
@@ -270,7 +320,7 @@ function createSoftDeleteHandler(base: PrismaClient) {
           });
         } catch (error) {
           if (!isDeletedAtColumnMissing(error)) throw error;
-          markColumnMissing();
+          markColumnMissing(delegateName);
           return delegate.deleteMany(
             safeArgs.where !== undefined ? { where: safeArgs.where } : {},
           );
@@ -299,7 +349,7 @@ function createSoftDeleteHandler(base: PrismaClient) {
           return await query(upsertArgs);
         } catch (error) {
           if (!isDeletedAtColumnMissing(error)) throw error;
-          markColumnMissing();
+          markColumnMissing(delegateName);
           return query(withOmitDeletedAt(safeArgs));
         }
       }

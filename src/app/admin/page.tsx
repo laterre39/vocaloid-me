@@ -120,13 +120,13 @@ export default async function AdminDashboard() {
 
   const [
     albums,
-    playlistGroups,
+    playlistCounts,
     upcomingEventCount,
     newsCount,
     pickCount,
     communityCount,
-    siteGroups,
-    userGroups,
+    siteCounts,
+    userCounts,
     promoPopupCount,
     upcomingEvents,
     birthdays,
@@ -137,31 +137,34 @@ export default async function AdminDashboard() {
       if (!delegate) return null;
       return delegate.findMany({ orderBy: [{ order: "asc" }, { id: "desc" }] });
     }),
-    // 총합+부분합 카운트는 groupBy 한 쿼리로 합친다 (감사 24).
-    // safe<T>의 명시 제네릭이 groupBy 제네릭 추론과 충돌해 인자 타입
-    // 오류가 나므로(Vercel 빌드), 반환값을 명시 타입으로 캐스팅한다.
-    safe(async () =>
-      (await prisma.vocaPlaylist.groupBy({
-        by: ["is_slider"],
-        _count: { _all: true },
-      })) as Array<{ is_slider: boolean; _count: { _all: number } }>,
-    ),
+    // 총합+부분합 카운트. groupBy는 Prisma 확장 클라이언트에서 제네릭
+    // 추론이 깨져 타입 오류가 나므로(Vercel 빌드) count 조합으로 센다.
+    safe(async () => {
+      const [total, slider] = await Promise.all([
+        prisma.vocaPlaylist.count(),
+        prisma.vocaPlaylist.count({ where: { is_slider: true } }),
+      ]);
+      return { total, slider };
+    }),
     safe<number>(() => prisma.vocaEvent.count({ where: { end_date: { gte: today } } })),
     safe<number>(() => prisma.vocaNews.count()),
     safe<number>(() => prisma.vocaPick.count()),
     safe<number>(() => prisma.vocaCommunity.count()),
-    safe(async () =>
-      (await prisma.vocaSite.groupBy({
-        by: ["show"],
-        _count: { _all: true },
-      })) as Array<{ show: boolean; _count: { _all: number } }>,
-    ),
-    safe(async () =>
-      (await prisma.user.groupBy({
-        by: ["role"],
-        _count: { _all: true },
-      })) as Array<{ role: string; _count: { _all: number } }>,
-    ),
+    safe(async () => {
+      const [total, shown] = await Promise.all([
+        prisma.vocaSite.count(),
+        prisma.vocaSite.count({ where: { show: true } }),
+      ]);
+      return { total, shown };
+    }),
+    safe(async () => {
+      const [total, admin, pending] = await Promise.all([
+        prisma.user.count(),
+        prisma.user.count({ where: { role: "ADMIN" } }),
+        prisma.user.count({ where: { role: "USER" } }),
+      ]);
+      return { total, admin, pending };
+    }),
     safe<number>(() => prisma.vocaPromoPopup.count()),
     safe<EventRow[]>(() =>
       prisma.vocaEvent.findMany({
@@ -180,31 +183,13 @@ export default async function AdminDashboard() {
     ),
   ]);
 
-  const sumGroups = (
-    groups: Array<{ _count: { _all: number } }> | null,
-  ): number | null =>
-    groups === null
-      ? null
-      : groups.reduce((sum, group) => sum + group._count._all, 0);
-  const playlistCount = sumGroups(playlistGroups);
-  const playlistSliderCount =
-    playlistGroups === null
-      ? null
-      : (playlistGroups.find((group) => group.is_slider)?._count._all ?? 0);
-  const siteCount = sumGroups(siteGroups);
-  const siteShownCount =
-    siteGroups === null
-      ? null
-      : (siteGroups.find((group) => group.show)?._count._all ?? 0);
-  const userCount = sumGroups(userGroups);
-  const adminCount =
-    userGroups === null
-      ? null
-      : (userGroups.find((group) => group.role === "ADMIN")?._count._all ?? 0);
-  const pendingUserCount =
-    userGroups === null
-      ? null
-      : (userGroups.find((group) => group.role === "USER")?._count._all ?? 0);
+  const playlistCount = playlistCounts?.total ?? null;
+  const playlistSliderCount = playlistCounts?.slider ?? null;
+  const siteCount = siteCounts?.total ?? null;
+  const siteShownCount = siteCounts?.shown ?? null;
+  const userCount = userCounts?.total ?? null;
+  const adminCount = userCounts?.admin ?? null;
+  const pendingUserCount = userCounts?.pending ?? null;
 
   // 가까운 생일: 올해 생일이 지났으면 내년 기준으로 D-day 계산
   const upcomingBirthdays = (birthdays ?? [])

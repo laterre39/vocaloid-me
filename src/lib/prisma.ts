@@ -87,9 +87,19 @@ export function isDeletedAtColumnMissing(error: unknown): boolean {
   const column = typeof meta?.column === "string" ? meta.column : "";
 
   if (code === "P2022") {
-    // 다른 컬럼이 없어서 난 에러면 주입 재시도로 해결되지 않으므로 제외한다.
-    if (column) return column.includes("deleted_at");
-    return text === "" || text.includes("deleted_at");
+    if (column.includes("deleted_at") || text.includes("deleted_at")) {
+      return true;
+    }
+    // Prisma 7 + pg 어댑터는 없는 컬럼명을 알려주지 않는다.
+    // meta.column이 "(not available)"이고 메시지도
+    // "The column `(not available)` does not exist..."로 온다 (실제 프리뷰
+    // 빌드 로그로 확인). 이 함수는 deleted_at을 참조한 쿼리의 실패에만
+    // 호출되므로, 컬럼명을 모르는 P2022는 deleted_at 부재로 보고 폴백한다.
+    // 다른 컬럼이 원인이라면 폴백 재시도에서도 같은 에러가 그대로 올라온다.
+    const columnUnknown =
+      column === "" || /not available|unknown/i.test(column);
+    const textUnknown = text === "" || text.includes("(not available)");
+    return columnUnknown && textUnknown;
   }
   if (code === "42703") {
     return text.includes("deleted_at") || column.includes("deleted_at");
@@ -172,6 +182,13 @@ async function runWithInjection(
   } catch (error) {
     if (injected && isDeletedAtColumnMissing(error)) {
       markColumnMissing(delegateName);
+      // select에 deleted_at이 명시돼 있으면 재시도에서도 컬럼을 참조하므로
+      // 그 항목만 빼고 다시 조회한다 (컬럼이 생긴 뒤에는 원래 select대로 온다).
+      if (isRecord(baseArgs.select) && "deleted_at" in baseArgs.select) {
+        const select = { ...baseArgs.select };
+        delete select.deleted_at;
+        return query({ ...baseArgs, select });
+      }
       return query(baseArgs);
     }
     throw error;

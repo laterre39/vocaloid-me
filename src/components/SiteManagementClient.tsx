@@ -23,6 +23,7 @@ import {
   adminErrorMessage,
   useAdminList,
 } from "@/components/admin/AdminUI";
+import { adminToast } from "@/components/admin/AdminToast";
 
 interface VocaSite {
   id: number;
@@ -107,7 +108,6 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
   const [formData, setFormData] = useState({ name: "", url: "", show: true });
   const [loading, setLoading] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const [bannerError, setBannerError] = useState<string | null>(null);
   const [togglingId, setTogglingId] = useState<number | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{ ids: number[]; name: string } | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -194,6 +194,7 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
         currentSite ? prev.map((s) => (s.id === saved.id ? saved : s)) : [...prev, saved],
       );
       closeModal();
+      adminToast.success(currentSite ? "사이트를 수정했습니다." : "사이트를 등록했습니다.");
       router.refresh();
     } catch (error) {
       console.error(error);
@@ -207,7 +208,6 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
   const handleToggleShow = async (site: VocaSite, next: boolean) => {
     if (togglingId !== null) return;
     setTogglingId(site.id);
-    setBannerError(null);
     setSites((prev) => prev.map((s) => (s.id === site.id ? { ...s, show: next } : s)));
     try {
       const response = await fetch(`/api/sites/${site.id}`, {
@@ -217,21 +217,21 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
       });
       if (!response.ok) {
         setSites((prev) => prev.map((s) => (s.id === site.id ? { ...s, show: site.show } : s)));
-        setBannerError(await adminErrorMessage(response, "표시 방식 저장에 실패했습니다."));
+        adminToast.error(await adminErrorMessage(response, "표시 방식 저장에 실패했습니다."));
         return;
       }
+      adminToast.success(next ? "푸터에 표시합니다." : "전체 보기만으로 바꿨습니다.");
       router.refresh();
     } catch (error) {
       console.error(error);
       setSites((prev) => prev.map((s) => (s.id === site.id ? { ...s, show: site.show } : s)));
-      setBannerError("표시 방식 저장에 실패했습니다.");
+      adminToast.error("표시 방식 저장에 실패했습니다.");
     } finally {
       setTogglingId(null);
     }
   };
 
   const requestDelete = (ids: number[], name: string) => {
-    setBannerError(null);
     setDeleteError(null);
     setDeleteTarget({ ids, name });
   };
@@ -254,6 +254,7 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
       setSites((prev) => prev.filter((s) => !removed.has(s.id)));
       setSelectedIds((prev) => new Set([...prev].filter((id) => !removed.has(id))));
       setDeleteTarget(null);
+      adminToast.success("삭제했습니다. 휴지통에서 복구할 수 있습니다.");
       router.refresh();
     } catch (error) {
       console.error(error);
@@ -289,6 +290,7 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
           .filter((site): site is VocaSite => site !== null),
       );
       setOrderMode(false);
+      adminToast.success("순서를 저장했습니다.");
       router.refresh();
     } catch (error) {
       console.error(error);
@@ -359,11 +361,6 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
           requestDelete([...selectedIds], `선택한 ${selectedIds.size}개 항목`)
         }
       />
-      {bannerError && (
-        <div className="mb-3.5">
-          <AdminError error={bannerError} />
-        </div>
-      )}
 
       <AdminPanel>
         {list.pageRows.length === 0 ? (
@@ -516,7 +513,7 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
         open={deleteTarget !== null}
         title="사이트 삭제"
         targetName={deleteTarget?.name}
-        description="삭제하시겠습니까? 푸터와 전체 보기 모달에서 사라지며 되돌릴 수 없습니다."
+        description="삭제하시겠습니까? 푸터와 전체 보기 모달에서 사라지며, 휴지통으로 이동해 관리자가 복구할 수 있습니다."
         loading={deleting}
         error={deleteError}
         onCancel={() => setDeleteTarget(null)}

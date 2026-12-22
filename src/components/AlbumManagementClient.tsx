@@ -23,6 +23,7 @@ import {
   adminErrorMessage,
   useAdminList,
 } from "@/components/admin/AdminUI";
+import { adminToast } from "@/components/admin/AdminToast";
 
 export interface AlbumRow {
   id: number;
@@ -69,7 +70,6 @@ export default function AlbumManagementClient({
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [pageError, setPageError] = useState<string | null>(null);
   const [togglingId, setTogglingId] = useState<number | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{
     ids: number[];
@@ -206,6 +206,7 @@ export default function AlbumManagementClient({
         ).sort((a, b) => a.order - b.order || b.id - a.id),
       );
       setIsModalOpen(false);
+      adminToast.success(editing ? "앨범을 수정했습니다." : "앨범을 등록했습니다.");
       await refresh();
     } catch {
       setError("저장에 실패했습니다. 네트워크 상태를 확인해 주세요.");
@@ -259,6 +260,7 @@ export default function AlbumManagementClient({
       );
     } else {
       setDeleteTarget(null);
+      adminToast.success("삭제했습니다. 휴지통에서 복구할 수 있습니다.");
     }
     setDeleteLoading(false);
   };
@@ -266,7 +268,6 @@ export default function AlbumManagementClient({
   const toggleFeatured = async (album: AlbumRow) => {
     if (togglingId !== null) return;
     setTogglingId(album.id);
-    setPageError(null);
     // 낙관적 반영 후 실패하면 되돌린다.
     setAlbums((prev) =>
       prev.map((a) =>
@@ -288,15 +289,18 @@ export default function AlbumManagementClient({
         setAlbums((prev) =>
           prev.map((a) => (a.id === album.id ? album : a)),
         );
-        setPageError(
+        adminToast.error(
           await adminErrorMessage(res, "추천 노출 변경에 실패했습니다."),
         );
         return;
       }
+      adminToast.success(
+        album.is_featured ? "추천 노출을 껐습니다." : "추천 노출을 켰습니다.",
+      );
       router.refresh();
     } catch {
       setAlbums((prev) => prev.map((a) => (a.id === album.id ? album : a)));
-      setPageError(
+      adminToast.error(
         "추천 노출 변경에 실패했습니다. 네트워크 상태를 확인해 주세요.",
       );
     } finally {
@@ -335,6 +339,7 @@ export default function AlbumManagementClient({
           .sort((a, b) => a.order - b.order || b.id - a.id),
       );
       setOrderMode(false);
+      adminToast.success("순서를 저장했습니다.");
       router.refresh();
     } catch {
       setOrderError("순서 저장에 실패했습니다. 네트워크 상태를 확인해 주세요.");
@@ -407,8 +412,7 @@ export default function AlbumManagementClient({
           });
         }}
       />
-      <AdminError error={pageError} />
-      <div className={pageError ? "mt-3.5" : undefined}>
+      <div>
         <AdminPanel>
           {list.pageRows.length === 0 ? (
             <AdminEmpty message="등록된 앨범이 없습니다" searching={list.isFiltered} />
@@ -706,7 +710,7 @@ export default function AlbumManagementClient({
         open={deleteTarget !== null}
         title="앨범 삭제"
         targetName={deleteTarget?.name}
-        description="삭제하시겠습니까? 앨범 목록에서 삭제되며 되돌릴 수 없습니다."
+        description="삭제하시겠습니까? 앨범 목록에서 사라지며, 휴지통으로 이동해 관리자가 복구할 수 있습니다."
         loading={deleteLoading}
         error={deleteError}
         onCancel={() => setDeleteTarget(null)}

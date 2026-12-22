@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import prisma from "@/lib/prisma";
+import prisma, { runWithSoftDeleteFallback } from "@/lib/prisma";
 import { revalidateTag, revalidatePath } from "next/cache";
 import { isValidIds, normalizeYouTubePlaylistId } from "@/lib/validation";
 import { requirePermission } from "@/lib/adminAuth";
+import { softDeleteResources } from "@/lib/softDelete";
 
 // 목록 조회
 export async function GET() {
@@ -94,13 +95,15 @@ export async function PATCH(request: NextRequest) {
     }
 
     // 트랜잭션으로 일괄 업데이트
-    await prisma.$transaction(
-      items.map((item: { id: number; order: number }) =>
-        prisma.vocaPlaylist.update({
-          where: { id: item.id },
-          data: { order: item.order },
-        })
-      )
+    await runWithSoftDeleteFallback(() =>
+      prisma.$transaction(
+        items.map((item: { id: number; order: number }) =>
+          prisma.vocaPlaylist.update({
+            where: { id: item.id },
+            data: { order: item.order },
+          }),
+        ),
+      ),
     );
 
     revalidateTag("voca-playlists");
@@ -129,11 +132,7 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ message: "삭제할 항목을 선택해 주세요." }, { status: 400 });
     }
 
-    await prisma.vocaPlaylist.deleteMany({
-      where: {
-        id: { in: ids },
-      },
-    });
+    await softDeleteResources("playlists", ids, session.user);
 
     revalidateTag("voca-playlists");
     revalidateTag("playlist-tracks");

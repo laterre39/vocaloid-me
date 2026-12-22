@@ -22,6 +22,7 @@ import {
   adminErrorMessage,
   useAdminList,
 } from "@/components/admin/AdminUI";
+import { adminToast } from "@/components/admin/AdminToast";
 
 interface VocaPick {
   id: number;
@@ -147,6 +148,7 @@ export default function PickManagementClient({
           : [merged, ...prev.filter((pick) => pick.id !== merged.id)],
       );
       closeModal();
+      adminToast.success(currentPick ? "추천곡을 수정했습니다." : "추천곡을 등록했습니다.");
       router.refresh();
     } catch {
       setFormError("저장에 실패했습니다. 네트워크 상태를 확인해 주세요.");
@@ -179,6 +181,7 @@ export default function PickManagementClient({
         return next;
       });
       setDeleteTarget(null);
+      adminToast.success("삭제했습니다. 휴지통에서 복구할 수 있습니다.");
       router.refresh();
     } catch {
       setDeleteError("삭제에 실패했습니다. 네트워크 상태를 확인해 주세요.");
@@ -436,7 +439,7 @@ export default function PickManagementClient({
         open={deleteTarget !== null}
         title="추천곡 삭제"
         targetName={deleteTarget?.name}
-        description="삭제하시겠습니까? 메인 추천곡 후보에서 제외되며 되돌릴 수 없습니다."
+        description="삭제하시겠습니까? 메인 추천곡 후보에서 제외되며, 휴지통으로 이동해 관리자가 복구할 수 있습니다."
         loading={deleteLoading}
         error={deleteError}
         onCancel={() => setDeleteTarget(null)}

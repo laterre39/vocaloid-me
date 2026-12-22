@@ -21,6 +21,7 @@ model VocaNews {
   url         String // 뉴스 링크
   title_jp    String // 뉴스 원문 제목
   title_kr    String // 뉴스 번역 제목
+  deleted_at DateTime? // 소프트 삭제 시각 (null이면 활성)
 
   @@map("voca_news") // 실제 테이블명 매핑
 }
@@ -32,6 +33,7 @@ model VocaEvent {
   end_date   DateTime // 이벤트 종료 날짜
   url        String // 이벤트 사이트 링크
   comment    String? // 비고 (주석)
+  deleted_at DateTime? // 소프트 삭제 시각 (null이면 활성)
 
   @@map("voca_event") // 실제 테이블명 매핑
 }
@@ -40,6 +42,7 @@ model VocaPick {
   id       Int     @id @default(autoincrement()) // 픽 식별자 (PK)
   video_id String  @unique // 유튜브 비디오 ID
   comment  String? // 비고 (주석)
+  deleted_at DateTime? // 소프트 삭제 시각 (null이면 활성)
 
   @@map("voca_pick") // 실제 테이블명 매핑
 }
@@ -50,6 +53,7 @@ model VocaCommunity {
   description String // 커뮤니티 설명
   url         String // 커뮤니티 링크
   order       Int    @default(0) // 표시 순서
+  deleted_at DateTime? // 소프트 삭제 시각 (null이면 활성)
 
   @@map("voca_community") // 실제 테이블명 매핑
 }
@@ -59,6 +63,7 @@ model VocaBirthday {
   name  String // 캐릭터 이름
   date  DateTime // 생일 (출시일)
   color String // 대표 색상
+  deleted_at DateTime? // 소프트 삭제 시각 (null이면 활성)
 
   @@map("voca_birthday") // 실제 테이블명 매핑
 }
@@ -69,6 +74,7 @@ model VocaSite {
   url   String // 사이트 링크
   show  Boolean // 푸터 표시 여부
   order Int     @default(0) // 표시 순서
+  deleted_at DateTime? // 소프트 삭제 시각 (null이면 활성)
 
   @@map("voca_site") // 실제 테이블명 매핑
 }
@@ -82,6 +88,7 @@ model VocaPlaylist {
   creator     String? // 제작자
   is_slider   Boolean @default(false) // 슬라이더 표시 여부
   order       Int     @default(0) // 표시 순서 (낮을수록 먼저 표시)
+  deleted_at DateTime? // 소프트 삭제 시각 (null이면 활성)
 
   @@map("voca_playlist") // 실제 테이블명 매핑
 }
@@ -174,6 +181,7 @@ model VocaAlbum {
   comment     String? // 큐레이터 추천 코멘트 (한국어)
   is_featured Boolean @default(false) // 메인 위젯 노출 여부
   order       Int     @default(0) // 표시 순서
+  deleted_at DateTime? // 소프트 삭제 시각 (null이면 활성)
 
   @@map("voca_album") // 실제 테이블명 매핑
 }
@@ -195,6 +203,25 @@ model VocaPromoPopup {
   ends_at       DateTime? // 노출 종료 (없으면 무기한)
   created_at    DateTime  @default(now())
   updated_at    DateTime  @updatedAt
+  deleted_at DateTime? // 소프트 삭제 시각 (null이면 활성)
 
   @@map("voca_promo_popup") // 실제 테이블명 매핑
+}
+
+// ==================== Audit Log Model ====================
+// 콘텐츠 삭제/복구/영구 삭제 감사 로그. 행위자 정보는 스냅샷으로 남긴다.
+
+model VocaAuditLog {
+  id          Int      @id @default(autoincrement()) // 로그 식별자 (PK)
+  actor_id    String? // 행위자 유저 ID (auth_user.id)
+  actor_name  String? // 행위자 이름 스냅샷
+  actor_email String? // 행위자 이메일 스냅샷
+  action      String // delete | restore | purge
+  resource    String // picks | playlists | albums | events | news | birthdays | promoPopups | communities | sites
+  resource_id Int? // 대상 행 ID
+  label       String? // 대상 행 라벨 스냅샷
+  created_at  DateTime @default(now()) // 기록 시각
+
+  @@index([created_at])
+  @@map("voca_audit_log") // 실제 테이블명 매핑
 }

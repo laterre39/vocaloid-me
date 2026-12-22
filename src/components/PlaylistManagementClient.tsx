@@ -25,6 +25,7 @@ import {
   adminErrorMessage,
   useAdminList,
 } from "@/components/admin/AdminUI";
+import { adminToast } from "@/components/admin/AdminToast";
 
 interface VocaPlaylist {
   id: number;
@@ -143,7 +144,6 @@ export default function PlaylistManagementClient({
   });
   const [loading, setLoading] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const [pageError, setPageError] = useState<string | null>(null);
   const [togglingId, setTogglingId] = useState<number | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{
     ids: number[];
@@ -299,6 +299,7 @@ export default function PlaylistManagementClient({
           : [...prev, saved],
       );
       closeModal();
+      adminToast.success(currentPlaylist ? "플레이리스트를 수정했습니다." : "플레이리스트를 등록했습니다.");
       router.refresh();
     } catch {
       setFormError("저장에 실패했습니다. 네트워크 상태를 확인해 주세요.");
@@ -314,13 +315,12 @@ export default function PlaylistManagementClient({
       playlist.platform === "youtube" &&
       sliderCount >= MAX_SLIDERS
     ) {
-      setPageError(
+      adminToast.error(
         `추천 플레이리스트는 최대 ${MAX_SLIDERS}개까지만 지정할 수 있습니다. 다른 항목의 추천 노출을 끈 후 다시 시도해 주세요.`,
       );
       return;
     }
     setTogglingId(playlist.id);
-    setPageError(null);
     setPlaylists((prev) =>
       prev.map((p) =>
         p.id === playlist.id ? { ...p, is_slider: !p.is_slider } : p,
@@ -343,17 +343,20 @@ export default function PlaylistManagementClient({
         setPlaylists((prev) =>
           prev.map((p) => (p.id === playlist.id ? playlist : p)),
         );
-        setPageError(
+        adminToast.error(
           await adminErrorMessage(response, "추천 노출 변경에 실패했습니다."),
         );
         return;
       }
+      adminToast.success(
+        playlist.is_slider ? "추천 노출을 껐습니다." : "추천 노출을 켰습니다.",
+      );
       router.refresh();
     } catch {
       setPlaylists((prev) =>
         prev.map((p) => (p.id === playlist.id ? playlist : p)),
       );
-      setPageError(
+      adminToast.error(
         "추천 노출 변경에 실패했습니다. 네트워크 상태를 확인해 주세요.",
       );
     } finally {
@@ -390,6 +393,7 @@ export default function PlaylistManagementClient({
         return next;
       });
       setDeleteTarget(null);
+      adminToast.success("삭제했습니다. 휴지통에서 복구할 수 있습니다.");
       router.refresh();
     } catch {
       setDeleteError("삭제에 실패했습니다. 네트워크 상태를 확인해 주세요.");
@@ -426,6 +430,7 @@ export default function PlaylistManagementClient({
           .filter((p): p is VocaPlaylist => p !== null),
       );
       setOrderMode(false);
+      adminToast.success("순서를 저장했습니다.");
       router.refresh();
     } catch {
       setOrderError("순서 저장에 실패했습니다. 네트워크 상태를 확인해 주세요.");
@@ -503,8 +508,7 @@ export default function PlaylistManagementClient({
           })
         }
       />
-      <AdminError error={pageError} />
-      <div className={pageError ? "mt-3.5" : undefined}>
+      <div>
         <AdminPanel>
           {list.pageRows.length === 0 ? (
             <AdminEmpty message="등록된 플레이리스트가 없습니다" searching={list.isFiltered} />
@@ -766,7 +770,7 @@ export default function PlaylistManagementClient({
         open={deleteTarget !== null}
         title="플레이리스트 삭제"
         targetName={deleteTarget?.name}
-        description="삭제하시겠습니까? 플레이리스트 목록에서 삭제되며 되돌릴 수 없습니다."
+        description="삭제하시겠습니까? 플레이리스트 목록에서 사라지며, 휴지통으로 이동해 관리자가 복구할 수 있습니다."
         loading={deleteLoading}
         error={deleteError}
         onCancel={() => setDeleteTarget(null)}

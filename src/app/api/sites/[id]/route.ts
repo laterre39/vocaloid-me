@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { revalidateTag, revalidatePath } from "next/cache";
 import { requirePermission } from "@/lib/adminAuth";
+import { softDeleteResources } from "@/lib/softDelete";
 
 // 사이트 수정
 export async function PATCH(
@@ -50,9 +51,7 @@ export async function DELETE(
   try {
     const { id } = await params;
 
-    await prisma.vocaSite.delete({
-      where: { id: Number(id) },
-    });
+    await softDeleteResources("sites", [Number(id)], session.user);
 
     revalidateTag("voca-sites");
     revalidatePath("/", "layout"); // 모든 페이지의 푸터 갱신

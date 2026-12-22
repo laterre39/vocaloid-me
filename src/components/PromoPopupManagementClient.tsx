@@ -21,6 +21,7 @@ import {
   adminErrorMessage,
   useAdminList,
 } from "@/components/admin/AdminUI";
+import { adminToast } from "@/components/admin/AdminToast";
 
 export interface VocaPromoPopup {
   id: number;
@@ -216,6 +217,7 @@ export default function PromoPopupManagementClient({
         return next.sort((a, b) => b.priority - a.priority || b.id - a.id);
       });
       closeModal();
+      adminToast.success(currentPopup ? "홍보 팝업을 수정했습니다." : "홍보 팝업을 등록했습니다.");
       router.refresh();
     } catch (error) {
       console.error(error);
@@ -250,6 +252,7 @@ export default function PromoPopupManagementClient({
         }),
       });
       if (!response.ok) throw new Error("toggle failed");
+      adminToast.success(next ? "홍보 팝업을 켰습니다." : "홍보 팝업을 껐습니다.");
       router.refresh();
     } catch (error) {
       console.error(error);
@@ -258,6 +261,7 @@ export default function PromoPopupManagementClient({
           p.id === popup.id ? { ...p, is_active: popup.is_active } : p,
         ),
       );
+      adminToast.error("노출 변경에 실패했습니다. 네트워크 상태를 확인해 주세요.");
     }
   };
 
@@ -279,6 +283,7 @@ export default function PromoPopupManagementClient({
       setPopups((prev) => prev.filter((p) => !removed.has(p.id)));
       setSelectedIds((prev) => new Set([...prev].filter((id) => !removed.has(id))));
       setDeleteTarget(null);
+      adminToast.success("삭제했습니다. 휴지통에서 복구할 수 있습니다.");
       router.refresh();
     } catch (error) {
       console.error(error);
@@ -634,7 +639,7 @@ export default function PromoPopupManagementClient({
         open={deleteTarget !== null}
         title="홍보 팝업 삭제"
         targetName={deleteTarget?.name}
-        description="삭제하시겠습니까? 홍보 팝업 목록에서 삭제되며 되돌릴 수 없습니다."
+        description="삭제하시겠습니까? 홍보 팝업 목록에서 사라지며, 휴지통으로 이동해 관리자가 복구할 수 있습니다."
         loading={deleting}
         error={deleteError}
         onCancel={() => setDeleteTarget(null)}

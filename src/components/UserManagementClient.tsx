@@ -28,6 +28,7 @@ import {
   adminErrorMessage,
   useAdminList,
 } from "@/components/admin/AdminUI";
+import { adminToast } from "@/components/admin/AdminToast";
 
 interface WhiteListEntry {
   id: number;
@@ -172,6 +173,7 @@ export default function UserManagementClient({
         ),
       );
       closeRoleModal();
+      adminToast.success("역할과 권한을 저장했습니다.");
       router.refresh();
     } catch (error) {
       console.error(error);
@@ -199,6 +201,7 @@ export default function UserManagementClient({
       setUsers((prev) => prev.filter((u) => !removed.has(u.id)));
       setSelectedIds((prev) => new Set([...prev].filter((id) => !removed.has(id))));
       setDeleteTarget(null);
+      adminToast.success("사용자를 삭제했습니다.");
       router.refresh();
     } catch (error) {
       console.error(error);

@@ -3,6 +3,7 @@ import prisma from "@/lib/prisma";
 import { revalidateTag, revalidatePath } from "next/cache";
 import { normalizeYouTubePlaylistId } from "@/lib/validation";
 import { requirePermission } from "@/lib/adminAuth";
+import { softDeleteResources } from "@/lib/softDelete";
 
 // 플레이리스트 수정
 export async function PATCH(
@@ -77,9 +78,7 @@ export async function DELETE(
   try {
     const { id } = await params;
 
-    await prisma.vocaPlaylist.delete({
-      where: { id: Number(id) },
-    });
+    await softDeleteResources("playlists", [Number(id)], session.user);
 
     revalidateTag("voca-playlists");
     revalidateTag("playlist-tracks");

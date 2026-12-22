@@ -563,7 +563,7 @@ function objectParticle(name: string): string {
   return "를";
 }
 
-/** 삭제 확인 모달 (브라우저 confirm 대체) */
+/** 확인 모달 (브라우저 confirm 대체). 기본값은 삭제 확인이며, 복구 등 다른 동작은 라벨·톤을 바꿔 쓴다. */
 export function AdminConfirmModal({
   open,
   title,
@@ -571,6 +571,9 @@ export function AdminConfirmModal({
   description,
   loading,
   error,
+  confirmLabel = "삭제",
+  loadingLabel = "삭제 중...",
+  confirmTone = "danger",
   onCancel,
   onConfirm,
 }: {
@@ -580,6 +583,9 @@ export function AdminConfirmModal({
   description?: string;
   loading?: boolean;
   error?: string | null;
+  confirmLabel?: string;
+  loadingLabel?: string;
+  confirmTone?: "danger" | "primary";
   onCancel: () => void;
   onConfirm: () => void;
 }) {
@@ -593,6 +599,9 @@ export function AdminConfirmModal({
           description={description}
           loading={loading}
           error={error}
+          confirmLabel={confirmLabel}
+          loadingLabel={loadingLabel}
+          confirmTone={confirmTone}
           onCancel={onCancel}
           onConfirm={onConfirm}
         />
@@ -607,6 +616,9 @@ function AdminConfirmModalPanel({
   description,
   loading,
   error,
+  confirmLabel = "삭제",
+  loadingLabel = "삭제 중...",
+  confirmTone = "danger",
   onCancel,
   onConfirm,
 }: {
@@ -615,6 +627,9 @@ function AdminConfirmModalPanel({
   description?: string;
   loading?: boolean;
   error?: string | null;
+  confirmLabel?: string;
+  loadingLabel?: string;
+  confirmTone?: "danger" | "primary";
   onCancel: () => void;
   onConfirm: () => void;
 }) {
@@ -645,7 +660,7 @@ function AdminConfirmModalPanel({
             </>
           )}
           {description ??
-            "삭제하시겠습니까? 삭제한 항목은 되돌릴 수 없습니다."}
+            "삭제하시겠습니까? 휴지통으로 이동하며 관리자가 복구할 수 있습니다."}
         </p>
         {error && (
           <p className="mt-3 rounded-[10px] bg-[var(--danger)]/10 px-3.5 py-2.5 text-sm font-medium text-[var(--danger-ink)]">
@@ -660,9 +675,9 @@ function AdminConfirmModalPanel({
             type="button"
             onClick={onConfirm}
             disabled={loading}
-            className="admin-btn admin-btn-danger"
+            className={`admin-btn ${confirmTone === "primary" ? "admin-btn-primary" : "admin-btn-danger"}`}
           >
-            {loading ? "삭제 중..." : "삭제"}
+            {loading ? loadingLabel : confirmLabel}
           </button>
         </div>
     </AnimatedOverlay>

@@ -50,7 +50,9 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   const segment = pathname.replace(/^\/admin\/?/, "").split("/")[0];
   const isDashboard = segment === "";
   const requiredPermission = ROUTE_PERMISSIONS[segment];
-  const isKnownRoute = isDashboard || requiredPermission !== undefined;
+  // 휴지통은 기능 권한이 아니라 관리자(ADMIN) 역할 전용이다.
+  const isTrash = segment === "trash";
+  const isKnownRoute = isDashboard || requiredPermission !== undefined || isTrash;
 
   if (!session) {
     redirect(`/auth/signin?callbackUrl=${encodeURIComponent(pathname)}`);
@@ -103,6 +105,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
         roleLabel: session.user.role === "ADMIN" ? "관리자" : "에디터",
       }}
       permissions={effectivePermissions(session.user)}
+      isAdmin={session.user.role === "ADMIN"}
       counts={{
         albums,
         playlists,
@@ -116,7 +119,8 @@ export default async function AdminLayout({ children }: { children: ReactNode })
         users,
       }}
     >
-      {requiredPermission && !hasPermission(session.user, requiredPermission) ? (
+      {(requiredPermission && !hasPermission(session.user, requiredPermission)) ||
+      (isTrash && session.user.role !== "ADMIN") ? (
         <AccessDenied inAdminShell loggedIn />
       ) : (
         children

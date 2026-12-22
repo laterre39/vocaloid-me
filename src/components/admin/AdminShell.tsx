@@ -21,6 +21,7 @@ import {
   Newspaper,
   PlayCircle,
   ShieldCheck,
+  Trash2,
   Users,
 } from "lucide-react";
 import { motion } from "motion/react";
@@ -49,6 +50,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
   { id: "communities", label: "커뮤니티", href: "/admin/communities", icon: Users, group: "링크" },
   { id: "sites", label: "사이트", href: "/admin/sites", icon: Globe, group: "링크" },
   { id: "users", label: "유저", href: "/admin/users", icon: ShieldCheck, group: "관리" },
+  { id: "trash", label: "휴지통", href: "/admin/trash", icon: Trash2, group: "관리" },
 ];
 
 export interface AdminShellUser {
@@ -90,6 +92,7 @@ export function AdminShell({
   user,
   counts,
   permissions,
+  isAdmin,
   children,
   showLogout = true,
 }: {
@@ -97,14 +100,16 @@ export function AdminShell({
   counts?: Partial<Record<string, number>>;
   /** 행사 가능한 권한 목록. 없으면 전체 메뉴를 보여준다. */
   permissions?: string[];
+  /** 휴지통 메뉴는 기능 권한이 아니라 관리자(ADMIN) 역할에게만 보여준다. */
+  isAdmin?: boolean;
   children: ReactNode;
   showLogout?: boolean;
 }) {
-  const navItems = permissions
-    ? ADMIN_NAV.filter(
-        (item) => item.id === "dashboard" || permissions.includes(item.id),
-      )
-    : ADMIN_NAV;
+  const navItems = ADMIN_NAV.filter((item) => {
+    if (item.id === "trash") return !!isAdmin;
+    if (!permissions) return true;
+    return item.id === "dashboard" || permissions.includes(item.id);
+  });
   const pathname = usePathname();
   const navRef = useRef<HTMLElement>(null);
 

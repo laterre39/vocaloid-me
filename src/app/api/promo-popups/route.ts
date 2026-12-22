@@ -4,6 +4,7 @@ import { revalidateTag, revalidatePath } from "next/cache";
 import { isValidIds } from "@/lib/validation";
 import { parsePromoPopupInput } from "@/lib/promoPopup";
 import { requirePermission } from "@/lib/adminAuth";
+import { softDeleteResources } from "@/lib/softDelete";
 
 async function requireAdmin() {
   return (await requirePermission("promoPopups")) !== null;
@@ -61,7 +62,8 @@ export async function POST(request: NextRequest) {
 
 // 다중 삭제
 export async function DELETE(request: NextRequest) {
-  if (!(await requireAdmin())) {
+  const session = await requirePermission("promoPopups");
+  if (!session) {
     return NextResponse.json({ message: "권한이 없습니다." }, { status: 403 });
   }
 
@@ -73,9 +75,7 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ message: "삭제할 항목을 선택해 주세요." }, { status: 400 });
     }
 
-    await prisma.vocaPromoPopup.deleteMany({
-      where: { id: { in: ids } },
-    });
+    await softDeleteResources("promoPopups", ids, session.user);
 
     revalidatePromoPopups();
     return NextResponse.json({ message: "홍보 팝업 삭제가 완료됐습니다." });

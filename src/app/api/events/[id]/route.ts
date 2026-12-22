@@ -3,6 +3,7 @@ import prisma from "@/lib/prisma";
 import { revalidateTag, revalidatePath } from "next/cache";
 import { isHttpsUrl, isValidDateValue } from "@/lib/validation";
 import { requirePermission } from "@/lib/adminAuth";
+import { softDeleteResources } from "@/lib/softDelete";
 
 // 이벤트 수정
 export async function PATCH(
@@ -65,9 +66,7 @@ export async function DELETE(
   try {
     const { id } = await params;
 
-    await prisma.vocaEvent.delete({
-      where: { id: Number(id) },
-    });
+    await softDeleteResources("events", [Number(id)], session.user);
 
     revalidateTag("voca-events");
     revalidatePath("/");

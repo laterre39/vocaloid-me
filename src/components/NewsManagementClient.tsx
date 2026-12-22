@@ -501,7 +501,7 @@ export default function NewsManagementClient({
         open={deleteTarget !== null}
         title="뉴스 삭제"
         targetName={deleteTarget?.name}
-        description="삭제하시겠습니까? 삭제한 뉴스는 되돌릴 수 없습니다."
+        description="삭제하시겠습니까? 휴지통으로 이동하며 관리자가 복구할 수 있습니다."
         loading={deleteLoading}
         error={deleteError}
         onCancel={() => setDeleteTarget(null)}

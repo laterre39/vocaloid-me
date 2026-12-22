@@ -3,6 +3,7 @@ import prisma from "@/lib/prisma";
 import { revalidateTag, revalidatePath } from "next/cache";
 import { isValidIds } from "@/lib/validation";
 import { requirePermission } from "@/lib/adminAuth";
+import { softDeleteResources } from "@/lib/softDelete";
 
 // 목록 조회
 export async function GET() {
@@ -113,11 +114,7 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ message: "삭제할 항목을 선택해 주세요." }, { status: 400 });
     }
 
-    await prisma.vocaSite.deleteMany({
-      where: {
-        id: { in: ids },
-      },
-    });
+    await softDeleteResources("sites", ids, session.user);
 
     revalidateTag("voca-sites");
     revalidatePath("/", "layout");

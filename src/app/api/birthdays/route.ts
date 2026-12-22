@@ -3,6 +3,7 @@ import prisma from "@/lib/prisma";
 import { revalidateTag, revalidatePath } from "next/cache";
 import { isValidIds } from "@/lib/validation";
 import { requirePermission } from "@/lib/adminAuth";
+import { softDeleteResources } from "@/lib/softDelete";
 
 // 목록 조회
 export async function GET() {
@@ -70,11 +71,7 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ message: "삭제할 항목을 선택해 주세요." }, { status: 400 });
     }
 
-    await prisma.vocaBirthday.deleteMany({
-      where: {
-        id: { in: ids },
-      },
-    });
+    await softDeleteResources("birthdays", ids, session.user);
 
     revalidateTag("voca-birthdays");
     revalidatePath("/", "layout"); // 모든 페이지의 푸터 갱신

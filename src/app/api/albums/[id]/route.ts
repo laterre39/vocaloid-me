@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { revalidateTag, revalidatePath } from "next/cache";
 import { getAlbumDelegate } from "@/services/albumService";
 import { requirePermission } from "@/lib/adminAuth";
+import { softDeleteResources } from "@/lib/softDelete";
 
 async function requireAdmin() {
   return (await requirePermission("albums")) !== null;
@@ -78,7 +79,8 @@ export async function DELETE(
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  if (!(await requireAdmin())) {
+  const session = await requirePermission("albums");
+  if (!session) {
     return NextResponse.json({ message: "권한이 없습니다." }, { status: 403 });
   }
   const delegate = getAlbumDelegate();
@@ -90,7 +92,7 @@ export async function DELETE(
   }
   try {
     const { id } = await params;
-    await delegate.delete({ where: { id: Number(id) } });
+    await softDeleteResources("albums", [Number(id)], session.user);
     revalidateAlbums();
     return NextResponse.json({ message: "앨범 삭제가 완료됐습니다." });
   } catch (error) {

@@ -516,7 +516,7 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
         open={deleteTarget !== null}
         title="사이트 삭제"
         targetName={deleteTarget?.name}
-        description="삭제하시겠습니까? 푸터와 전체 보기 모달에서 사라지며 되돌릴 수 없습니다."
+        description="삭제하시겠습니까? 푸터와 전체 보기 모달에서 사라지며, 휴지통으로 이동해 관리자가 복구할 수 있습니다."
         loading={deleting}
         error={deleteError}
         onCancel={() => setDeleteTarget(null)}

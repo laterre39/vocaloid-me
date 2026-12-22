@@ -3,6 +3,7 @@ import prisma from "@/lib/prisma";
 import { revalidateTag, revalidatePath } from "next/cache";
 import { normalizeYouTubeVideoId } from "@/lib/validation";
 import { requirePermission } from "@/lib/adminAuth";
+import { softDeleteResources } from "@/lib/softDelete";
 
 // 영상 수정
 export async function PATCH(
@@ -57,9 +58,7 @@ export async function DELETE(
   try {
     const { id } = await params;
 
-    await prisma.vocaPick.delete({
-      where: { id: Number(id) },
-    });
+    await softDeleteResources("picks", [Number(id)], session.user);
 
     // 데이터 캐시와 메인 페이지 캐시를 모두 갱신
     revalidateTag("voca-picks");

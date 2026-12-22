@@ -462,7 +462,7 @@ export default function CommunityManagementClient({
         open={deleteTarget !== null}
         title="커뮤니티 삭제"
         targetName={deleteTarget?.name}
-        description="삭제하시겠습니까? 메인 커뮤니티 섹션에서 사라지며 되돌릴 수 없습니다."
+        description="삭제하시겠습니까? 메인 커뮤니티 섹션에서 사라지며, 휴지통으로 이동해 관리자가 복구할 수 있습니다."
         loading={deleting}
         error={deleteError}
         onCancel={() => setDeleteTarget(null)}

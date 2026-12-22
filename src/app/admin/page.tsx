@@ -138,18 +138,29 @@ export default async function AdminDashboard() {
       return delegate.findMany({ orderBy: [{ order: "asc" }, { id: "desc" }] });
     }),
     // 총합+부분합 카운트는 groupBy 한 쿼리로 합친다 (감사 24).
-    safe<Array<{ is_slider: boolean; _count: { _all: number } }>>(() =>
-      prisma.vocaPlaylist.groupBy({ by: ["is_slider"], _count: { _all: true } }),
+    // safe<T>의 명시 제네릭이 groupBy 제네릭 추론과 충돌해 인자 타입
+    // 오류가 나므로(Vercel 빌드), 반환값을 명시 타입으로 캐스팅한다.
+    safe(async () =>
+      (await prisma.vocaPlaylist.groupBy({
+        by: ["is_slider"],
+        _count: { _all: true },
+      })) as Array<{ is_slider: boolean; _count: { _all: number } }>,
     ),
     safe<number>(() => prisma.vocaEvent.count({ where: { end_date: { gte: today } } })),
     safe<number>(() => prisma.vocaNews.count()),
     safe<number>(() => prisma.vocaPick.count()),
     safe<number>(() => prisma.vocaCommunity.count()),
-    safe<Array<{ show: boolean; _count: { _all: number } }>>(() =>
-      prisma.vocaSite.groupBy({ by: ["show"], _count: { _all: true } }),
+    safe(async () =>
+      (await prisma.vocaSite.groupBy({
+        by: ["show"],
+        _count: { _all: true },
+      })) as Array<{ show: boolean; _count: { _all: number } }>,
     ),
-    safe<Array<{ role: string; _count: { _all: number } }>>(() =>
-      prisma.user.groupBy({ by: ["role"], _count: { _all: true } }),
+    safe(async () =>
+      (await prisma.user.groupBy({
+        by: ["role"],
+        _count: { _all: true },
+      })) as Array<{ role: string; _count: { _all: number } }>,
     ),
     safe<number>(() => prisma.vocaPromoPopup.count()),
     safe<EventRow[]>(() =>

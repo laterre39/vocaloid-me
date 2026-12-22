@@ -167,25 +167,37 @@ function MusicContent() {
     }, []);
 
     const totalPages = Math.max(1, Math.ceil(songs.length / pageSize));
+    const effectivePage = Math.min(currentPage, totalPages);
 
-    // 데이터/페이지 크기 변화로 현재 페이지가 범위를 벗어나면 보정한다.
+    // 데이터/페이지 크기 변화로 현재 페이지가 범위를 벗어나면 보정하고
+    // URL도 맞춘다. 로딩·오류 상태에서는 songs가 비어 totalPages가 1이라
+    // ?page=N 새로고침이 1페이지로 리셋되므로 클램프하지 않는다.
     useEffect(() => {
+        if (loading || error) return;
         if (currentPage > totalPages) {
             currentPageRef.current = totalPages;
             setCurrentPage(totalPages);
+            updateParams(
+                { page: totalPages <= 1 ? null : String(totalPages) },
+                'replace',
+            );
         }
-    }, [currentPage, totalPages]);
+    }, [currentPage, totalPages, loading, error, updateParams]);
 
     const paginatedSongs = songs.slice(
-        (currentPage - 1) * pageSize,
-        currentPage * pageSize,
+        (effectivePage - 1) * pageSize,
+        effectivePage * pageSize,
     );
 
     const handlePageChange = (page: number) => {
         const nextPage = Math.min(Math.max(page, 1), totalPages);
         currentPageRef.current = nextPage;
         setCurrentPage(nextPage);
-        updateParams({ page: nextPage <= 1 ? null : String(nextPage) });
+        updateParams(
+            { page: nextPage <= 1 ? null : String(nextPage) },
+            'push',
+            { clearHash: true },
+        );
         const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         mainRef.current?.scrollIntoView({
             behavior: reduceMotion ? 'auto' : 'smooth',
@@ -226,13 +238,13 @@ function MusicContent() {
                 </p>
             ) : (
                 <>
-                    <ListTransition transitionKey={currentPage} className="music-song-grid">
+                    <ListTransition transitionKey={effectivePage} className="music-song-grid">
                         {paginatedSongs.map((song) => (
                             <SongCard key={song.rank} song={song} />
                         ))}
                     </ListTransition>
                     <Pagination
-                        currentPage={currentPage}
+                        currentPage={effectivePage}
                         totalPages={totalPages}
                         onPageChange={handlePageChange}
                         ariaLabel="음악 랭킹 페이지 이동"

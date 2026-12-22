@@ -205,7 +205,7 @@ export function isSafeLinkUrl(value: unknown): value is string {
   if (!isBoundedString(value, TEXT_LIMITS.url)) return false;
   const trimmed = value.trim();
   if (trimmed.startsWith('/')) {
-    return !trimmed.startsWith('//') && !trimmed.startsWith('/\\');
+    return !/^\/[/\\]/.test(trimmed);
   }
   return isHttpsUrl(trimmed);
 }
@@ -219,8 +219,7 @@ export function sanitizeCallbackUrl(value: unknown, fallback = '/admin'): string
   const trimmed = value.trim();
   if (
     !trimmed.startsWith('/') ||
-    trimmed.startsWith('//') ||
-    trimmed.startsWith('/\\') ||
+    /^\/[/\\]/.test(trimmed) ||
     /[\u0000-\u0020\u007f]/.test(trimmed)
   ) {
     return fallback;

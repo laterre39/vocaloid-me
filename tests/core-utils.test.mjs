@@ -72,6 +72,7 @@ describe('validation', () => {
     assert.equal(isSafeLinkUrl('/admin'), true);
     assert.equal(isSafeLinkUrl('https://example.com'), true);
     assert.equal(isSafeLinkUrl('//evil.com'), false);
+    assert.equal(isSafeLinkUrl('/\\evil.com'), false);
   });
 
   it('날짜 값 유효성을 검사한다', () => {
@@ -100,6 +101,9 @@ describe('validation', () => {
   it('callbackUrl은 내부 경로만 허용한다', () => {
     assert.equal(sanitizeCallbackUrl('/admin/picks'), '/admin/picks');
     assert.equal(sanitizeCallbackUrl('//evil.com'), '/admin');
+    assert.equal(sanitizeCallbackUrl('/\\evil.com'), '/admin');
+    assert.equal(sanitizeCallbackUrl('\\\\evil.com'), '/admin');
+    assert.equal(sanitizeCallbackUrl('/\\/evil.com'), '/admin');
     assert.equal(sanitizeCallbackUrl('https://evil.com'), '/admin');
     assert.equal(sanitizeCallbackUrl(null), '/admin');
   });

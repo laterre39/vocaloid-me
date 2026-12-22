@@ -16,7 +16,7 @@ const PREVIEW_SAMPLE_NAMES = new Set(['카가미네 린', '카가미네 렌']);
  * 실패해도 모달이 색상 원으로 표시될 수 있게 빈 결과를 200으로 반환한다.
  */
 export async function POST(request: Request) {
-  const rateLimit = checkRateLimit(request, 'birthday-profile-images', 30, 60_000);
+  const rateLimit = checkRateLimit(request, 'birthday-profile-images', 120, 60_000);
   if (!rateLimit.allowed) {
     return NextResponse.json(
       { profiles: {} },

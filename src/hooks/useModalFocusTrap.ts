@@ -57,6 +57,8 @@ export function useModalFocusTrap<T extends HTMLElement>(options?: {
       if (parent) {
         for (const sibling of Array.from(parent.children)) {
           if (sibling !== node && sibling instanceof HTMLElement) {
+            // 어드민 토스트 뷰포트는 모달 위에서도 읽히고 닫을 수 있어야 한다.
+            if (sibling.hasAttribute('data-admin-toast-viewport')) continue;
             if (!sibling.hasAttribute('inert')) {
               sibling.setAttribute('inert', '');
               inerted.push(sibling);

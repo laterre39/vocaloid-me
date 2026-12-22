@@ -5,7 +5,7 @@ import { normalizeYouTubePlaylistId } from '@/lib/validation';
 import { checkRateLimit } from '@/lib/rateLimit';
 
 export async function GET(request: NextRequest) {
-  const rateLimit = checkRateLimit(request, 'playlist', 60, 60_000);
+  const rateLimit = checkRateLimit(request, 'playlist', 300, 60_000);
   if (!rateLimit.allowed) {
     return NextResponse.json(
       { error: 'Too many requests' },

@@ -203,8 +203,22 @@ export function EventPageClient({ initialEvents }: EventPageClientProps) {
     }
   }, [currentPage]);
 
-  const totalPages = Math.ceil(filteredEvents.length / ITEMS_PER_PAGE);
-  const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredEvents.length / ITEMS_PER_PAGE),
+  );
+  // 범위 밖 ?page=로 들어와도 빈 목록이 되지 않게 표시 페이지를 클램프하고,
+  // URL도 replace로 맞춘다.
+  const effectivePage = Math.min(Math.max(currentPage, 1), totalPages);
+  useEffect(() => {
+    if (currentPage !== effectivePage) {
+      updateParams(
+        { page: effectivePage <= 1 ? null : String(effectivePage) },
+        "replace",
+      );
+    }
+  }, [currentPage, effectivePage, updateParams]);
+  const startIndex = (effectivePage - 1) * ITEMS_PER_PAGE;
   const displayedEvents = filteredEvents.slice(
     startIndex,
     startIndex + ITEMS_PER_PAGE,
@@ -290,7 +304,7 @@ export function EventPageClient({ initialEvents }: EventPageClientProps) {
         })}
       </div>
 
-      <ListTransition transitionKey={`${filter}-${currentPage}`}>
+      <ListTransition transitionKey={`${filter}-${effectivePage}`}>
       {displayedEvents.length === 0 ? (
         <p className="mt-8 rounded-2xl border-[1.5px] border-dashed border-neutral-300 px-4 py-16 text-center text-sm text-neutral-500 dark:border-[var(--line)] dark:text-neutral-400">
           {filter === "all"
@@ -324,11 +338,16 @@ export function EventPageClient({ initialEvents }: EventPageClientProps) {
 
       {totalPages > 1 && (
         <Pagination
-          currentPage={currentPage}
+          currentPage={effectivePage}
           totalPages={totalPages}
           onPageChange={(page) => {
-            setCurrentPage(page);
-            updateParams({ page: page <= 1 ? null : String(page) });
+            const nextPage = Math.min(Math.max(page, 1), totalPages);
+            setCurrentPage(nextPage);
+            updateParams(
+              { page: nextPage <= 1 ? null : String(nextPage) },
+              "push",
+              { clearHash: true },
+            );
           }}
         />
       )}

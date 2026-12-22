@@ -100,8 +100,9 @@ export default async function AdminLayout({ children }: { children: ReactNode })
 
   return (
     <>
-      {/* 사이트 헤더·푸터·바로가기 링크를 감춘다 (루트 레이아웃은 세션을 모른다). */}
-      <style>{`[data-site-chrome],[data-site-chrome-skip]{display:none!important}`}</style>
+      {/* 사이트 헤더·푸터·바로가기 링크를 감춘다 (루트 레이아웃은 세션을 모른다).
+          href+precedence를 주면 React 19가 head로 호이스팅해 본문보다 먼저 적용된다. */}
+      <style href="admin-hide-site-chrome" precedence="default">{`[data-site-chrome],[data-site-chrome-skip]{display:none!important}`}</style>
       <a
         href="#admin-main-content"
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[100] focus:rounded-full focus:bg-miku-400 focus:px-5 focus:py-2.5 focus:text-sm focus:font-extrabold focus:text-miku-ink"

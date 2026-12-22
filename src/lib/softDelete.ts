@@ -366,36 +366,51 @@ export interface ListTrashResult {
  * 테이블 자체가 없는 경우(voca_news 등)는 휴지통 대상이 없어 제외한다.
  */
 export async function listTrash(): Promise<ListTrashResult> {
-  const items: TrashItem[] = [];
-  let columnMissing = false;
-
-  for (const resource of SOFT_DELETE_RESOURCES) {
-    const config = REGISTRY[resource];
-    try {
-      const rows = await getDelegate(prismaBase, resource).findMany({
-        where: { deleted_at: { not: null } },
-        select: labelSelect(resource, true),
-        orderBy: { deleted_at: "desc" },
-      });
-      for (const row of rows) {
-        if (typeof row.id !== "number") continue;
-        const deletedAt = row.deleted_at;
-        items.push({
-          resource,
-          resourceLabel: config.label,
-          id: row.id,
-          label: await enrichLabel(resource, row),
-          deletedAt:
-            deletedAt instanceof Date
-              ? deletedAt.toISOString()
-              : String(deletedAt ?? ""),
+  // 테이블 조회와 라벨 보강(유튜브/VocaDB 제목 조회)을 병렬로 돌린다.
+  // 순차로 하면 휴지통 행 수만큼 외부 조회가 직렬로 쌓인다.
+  const perResource = await Promise.all(
+    SOFT_DELETE_RESOURCES.map(async (resource) => {
+      const config = REGISTRY[resource];
+      try {
+        const rows = await getDelegate(prismaBase, resource).findMany({
+          where: { deleted_at: { not: null } },
+          select: labelSelect(resource, true),
+          orderBy: { deleted_at: "desc" },
         });
+        const items = await Promise.all(
+          rows
+            .filter(
+              (row): row is Row & { id: number } =>
+                typeof row.id === "number",
+            )
+            .map(async (row): Promise<TrashItem> => {
+              const deletedAt = row.deleted_at;
+              return {
+                resource,
+                resourceLabel: config.label,
+                id: row.id,
+                label: await enrichLabel(resource, row),
+                deletedAt:
+                  deletedAt instanceof Date
+                    ? deletedAt.toISOString()
+                    : String(deletedAt ?? ""),
+              };
+            }),
+        );
+        return { items, columnMissing: false };
+      } catch (error) {
+        return {
+          items: [] as TrashItem[],
+          columnMissing: isDeletedAtColumnMissing(error),
+        };
       }
-    } catch (error) {
-      if (isDeletedAtColumnMissing(error)) columnMissing = true;
-    }
-  }
+    }),
+  );
 
+  const items = perResource.flatMap((result) => result.items);
   items.sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
-  return { items, unavailable: columnMissing };
+  return {
+    items,
+    unavailable: perResource.some((result) => result.columnMissing),
+  };
 }

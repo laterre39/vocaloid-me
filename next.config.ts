@@ -13,14 +13,14 @@ const isVercelProduction = process.env.VERCEL_ENV === 'production';
  * - img-src는 홍보 팝업의 임의 https 이미지와 니코니코 썸네일(호스트가
  *   일정하지 않음) 때문에 https: 전체를 허용한다.
  * - frame-src는 유튜브 임베드(react-youtube)만 허용하고, script-src의
- *   youtube.com은 react-youtube가 페이지에 삽입하는 iframe_api 스크립트용이다.
+ *   youtube.com·s.ytimg.com은 react-youtube가 삽입하는 iframe_api 스크립트용이다.
  * - connect-src의 youtube.com은 추천곡 oEmbed 클라이언트 조회용,
  *   vercel 도메인은 Analytics용이다.
  */
 const contentSecurityPolicy = [
   "default-src 'self'",
   [
-    "script-src 'self' 'unsafe-inline' https://www.youtube.com https://va.vercel-scripts.com",
+    "script-src 'self' 'unsafe-inline' https://www.youtube.com https://s.ytimg.com https://va.vercel-scripts.com",
     isProduction ? '' : "'unsafe-eval'",
     isVercelProduction ? '' : 'https://vercel.live',
   ]
@@ -74,13 +74,13 @@ const nextConfig = {
             key: 'Cross-Origin-Opener-Policy',
             value: 'same-origin-allow-popups',
           },
-          // HSTS는 https 프로덕션에서만 의미가 있다. preload는 서브도메인
-          // 전체가 https로 고정되는 결정이라 넣지 않는다.
+          // HSTS는 https 프로덕션에서만 의미가 있다. includeSubDomains·preload는
+          // 서브도메인 전체가 https로 고정되는 결정이라 넣지 않는다.
           ...(isProduction
             ? [
                 {
                   key: 'Strict-Transport-Security',
-                  value: 'max-age=31536000; includeSubDomains',
+                  value: 'max-age=31536000',
                 },
               ]
             : []),

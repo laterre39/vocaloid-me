@@ -14,6 +14,8 @@ import { useSearchParams } from "next/navigation";
  * - 기본값(1페이지·빈 검색·전체 필터)은 파라미터를 지워 URL을 깨끗하게 둔다.
  * - 다른 파라미터(예: 플레이리스트 ?playlist= 딥링크)는 그대로 유지한다.
  * - 검색어 타이핑처럼 잦은 변경은 replace로 히스토리를 쌓지 않는다.
+ * - 해시 딥링크(#playlist-…·#album-…)는 기본 유지하되, 수동 페이지 변경이나
+ *   해시 점프를 소비할 때는 clearHash로 지워 ?page=와 충돌하지 않게 한다.
  */
 export function useUrlParamsSync() {
   const searchParams = useSearchParams();
@@ -23,6 +25,7 @@ export function useUrlParamsSync() {
     (
       updates: Record<string, string | null>,
       mode: "push" | "replace" = "push",
+      options?: { clearHash?: boolean },
     ) => {
       const next = new URLSearchParams(window.location.search);
       for (const [key, value] of Object.entries(updates)) {
@@ -33,7 +36,8 @@ export function useUrlParamsSync() {
       const url =
         (query
           ? `${window.location.pathname}?${query}`
-          : window.location.pathname) + window.location.hash;
+          : window.location.pathname) +
+        (options?.clearHash ? "" : window.location.hash);
       if (
         url !==
         `${window.location.pathname}${window.location.search}${window.location.hash}`

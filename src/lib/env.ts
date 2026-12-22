@@ -1,9 +1,11 @@
 /**
  * 환경변수 시작 검증 (instrumentation에서 서버 기동 시 1회 실행).
  *
- * - 프로덕션 런타임에서 핵심 변수(DATABASE_URL, NEXTAUTH_SECRET,
+ * - 프로덕션 런타임(VERCEL_ENV=production, 또는 Vercel이 아닌
+ *   NODE_ENV=production)에서 핵심 변수(DATABASE_URL, NEXTAUTH_SECRET,
  *   OAuth 클라이언트)가 없으면 기동을 실패시켜, 로그인·DB가 조용히
- *   깨진 채로 배포되는 것을 막는다.
+ *   깨진 채로 배포되는 것을 막는다. Vercel 프리뷰는 NODE_ENV가
+ *   production이어도 경고만 남긴다 (프리뷰 전용 변수 구성을 막지 않음).
  * - 선택 변수(YouTube 키, cron/revalidate 시크릿 등)는 없으면 경고만
  *   남긴다. 해당 기능만 비활성화되고 사이트 본체는 동작하기 때문이다.
  * - 빌드 단계와 개발 환경에서는 경고만 남긴다 (로컬에서 일부 변수 없이
@@ -63,8 +65,12 @@ export function validateEnv(): void {
   if (missingRequired.length === 0) return;
 
   const message = `[env] 필수 환경변수가 없습니다: ${missingRequired.join(', ')}`;
-  if (process.env.NODE_ENV === 'production') {
+  const vercelEnv = process.env.VERCEL_ENV;
+  const isProductionRuntime = vercelEnv
+    ? vercelEnv === 'production'
+    : process.env.NODE_ENV === 'production';
+  if (isProductionRuntime) {
     throw new Error(message);
   }
-  console.warn(`${message} (개발 환경이라 계속 진행합니다)`);
+  console.warn(`${message} (프로덕션이 아니라 계속 진행합니다)`);
 }

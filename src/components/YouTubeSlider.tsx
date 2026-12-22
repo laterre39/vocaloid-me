@@ -454,7 +454,7 @@ export function YouTubeSlider({ picks }: { picks: VocaPick[] }) {
           <img
             key={layer.key}
             src={`https://i.ytimg.com/vi/${layer.videoId}/hqdefault.jpg`}
-            onError={(e) => { const img = e.currentTarget; if (!img.src.includes('hqdefault')) img.src = `https://i.ytimg.com/vi/${layer.videoId}/hqdefault.jpg`; }}
+            onError={(e) => { const img = e.currentTarget; if (!(img.currentSrc || img.src).includes('hqdefault')) { img.removeAttribute('srcset'); img.src = `https://i.ytimg.com/vi/${layer.videoId}/hqdefault.jpg`; } }}
             onLoad={(e) => handleYouTubeThumbLoad(e, layer.videoId)}
             alt=""
             draggable={false}
@@ -534,7 +534,7 @@ export function YouTubeSlider({ picks }: { picks: VocaPick[] }) {
                       src={`https://i.ytimg.com/vi/${pick.videoId}/hqdefault.jpg`}
                       srcSet={`https://i.ytimg.com/vi/${pick.videoId}/mqdefault.jpg 320w, https://i.ytimg.com/vi/${pick.videoId}/hqdefault.jpg 480w, https://i.ytimg.com/vi/${pick.videoId}/sddefault.jpg 640w, https://i.ytimg.com/vi/${pick.videoId}/maxresdefault.jpg 1280w`}
                       sizes="(max-width: 767px) 80vw, (max-width: 1280px) 68vw, 880px"
-                      onError={(e) => { const img = e.currentTarget; if (!img.src.includes('hqdefault')) img.src = `https://i.ytimg.com/vi/${pick.videoId}/hqdefault.jpg`; }}
+                      onError={(e) => { const img = e.currentTarget; if (!(img.currentSrc || img.src).includes('hqdefault')) { img.removeAttribute('srcset'); img.src = `https://i.ytimg.com/vi/${pick.videoId}/hqdefault.jpg`; } }}
                       onLoad={(e) => handleYouTubeThumbLoad(e, pick.videoId)}
                       alt=""
                       loading={

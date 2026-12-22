@@ -10,6 +10,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { CheckCircle2, X, XCircle } from "lucide-react";
 import { EASE_OUT } from "@/components/motion";
@@ -58,6 +59,8 @@ export const adminToast = {
 };
 
 export function AdminToastViewport() {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const nextId = useRef(1);
   const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
@@ -92,8 +95,14 @@ export function AdminToastViewport() {
     };
   }, [dismiss]);
 
-  return (
+  if (!mounted) return null;
+
+  // body 포털로 렌더한다. AdminShell 안에 두면 모달 포커스 트랩이 배경에
+  // 거는 inert에 함께 걸려 토스트 닫기 버튼·라이브 영역이 죽는다.
+  // (트랩 쪽에서도 이 뷰포트는 inert 대상에서 제외한다.)
+  return createPortal(
     <div
+      data-admin-toast-viewport
       className="pointer-events-none fixed inset-x-0 bottom-0 z-[70] flex flex-col items-center gap-2 px-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
       aria-live="polite"
     >
@@ -130,6 +139,7 @@ export function AdminToastViewport() {
           </motion.div>
         ))}
       </AnimatePresence>
-    </div>
+    </div>,
+    document.body,
   );
 }

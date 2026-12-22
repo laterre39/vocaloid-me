@@ -690,16 +690,20 @@ function AdminConfirmModalPanel({
   const trapRef = useModalFocusTrap<HTMLDivElement>();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onCancel();
+      if (e.key !== "Escape") return;
+      // 폼 모달 안에 겹친 확인 모달(화이트리스트 삭제 등)에서 ESC가
+      // 아래 폼 모달까지 닫지 않게 캡처 단계에서 가로채 전파를 막는다.
+      e.stopPropagation();
+      if (!loading) onCancel();
     };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onCancel]);
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
+  }, [loading, onCancel]);
 
   return (
     <AnimatedOverlay
       panelRef={trapRef}
-      onBackdropClick={onCancel}
+      onBackdropClick={loading ? undefined : onCancel}
       backdropClassName="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-5"
       panelRole="dialog"
       panelAriaLabel={title}

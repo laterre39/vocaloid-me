@@ -77,6 +77,7 @@ export default function NewsManagementClient({
     (news) =>
       `${news.title_kr} ${news.title_jp} ${news.url} ${categoryLabel(news.category)}`,
     (news, filter) => filter === "전체" || news.category === filter,
+    () => setSelectedIds(new Set()),
   );
 
   const isAllSelected =

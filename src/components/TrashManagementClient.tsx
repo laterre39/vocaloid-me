@@ -208,6 +208,24 @@ export default function TrashManagementClient({
       setSelectedKeys((prev) =>
         new Set([...prev].filter((key) => !succeededKeys.has(key))),
       );
+      // 부분 성공 시 성공 항목을 모달 대상에서 빼야 재시도가 남은 항목만 보낸다.
+      const pruneTarget = (
+        prev: { items: TrashItem[]; name: string } | null,
+      ) => {
+        if (!prev) return prev;
+        const remaining = prev.items.filter(
+          (item) => !succeededKeys.has(itemKey(item)),
+        );
+        if (remaining.length === prev.items.length) return prev;
+        return {
+          items: remaining,
+          name: prev.name.startsWith("선택한 ")
+            ? `선택한 ${remaining.length}개 항목`
+            : prev.name,
+        };
+      };
+      if (action === "purge") setPurgeTarget(pruneTarget);
+      else setRestoreTarget(pruneTarget);
       router.refresh();
     }
     if (!failure) {

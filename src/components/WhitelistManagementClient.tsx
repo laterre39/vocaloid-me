@@ -17,6 +17,7 @@ import {
   adminErrorMessage,
   useAdminList,
 } from "@/components/admin/AdminUI";
+import { adminToast, adminToastTarget } from "@/components/admin/AdminToast";
 
 interface WhiteListEntry {
   id: number;
@@ -45,16 +46,28 @@ export default function WhitelistManagementClient({
     setWhitelist(initialWhitelist);
   }, [initialWhitelist]);
 
-  const list = useAdminList(whitelist, (w) => `${w.email} ${w.memo ?? ""}`);
+  const list = useAdminList(
+    whitelist,
+    (w) => `${w.email} ${w.memo ?? ""}`,
+    undefined,
+    () => setSelectedIds(new Set()),
+  );
 
   const isAllSelected =
-    list.filtered.length > 0 && list.filtered.every((w) => selectedIds.has(w.id));
+    list.pageRows.length > 0 &&
+    list.pageRows.every((entry) => selectedIds.has(entry.id));
 
   const isSomeSelected =
-    list.filtered.some((w) => selectedIds.has(w.id)) && !isAllSelected;
+    list.pageRows.some((entry) => selectedIds.has(entry.id)) && !isAllSelected;
 
   const handleSelectAll = (checked: boolean) => {
-    setSelectedIds(checked ? new Set(list.filtered.map((w) => w.id)) : new Set());
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      list.pageRows.forEach((entry) =>
+        checked ? next.add(entry.id) : next.delete(entry.id),
+      );
+      return next;
+    });
   };
 
   const handleSelectOne = (id: number) => {
@@ -82,6 +95,9 @@ export default function WhitelistManagementClient({
       const saved = (await response.json()) as WhiteListEntry;
       setWhitelist((prev) => [saved, ...prev]);
       setFormData({ email: "", memo: "" });
+      adminToast.success(
+        `${adminToastTarget(saved.email, "이메일")}을(를) 화이트리스트에 추가했습니다.`,
+      );
       router.refresh();
     } catch (error) {
       console.error(error);
@@ -109,6 +125,9 @@ export default function WhitelistManagementClient({
       setWhitelist((prev) => prev.filter((w) => !removed.has(w.id)));
       setSelectedIds((prev) => new Set([...prev].filter((id) => !removed.has(id))));
       setDeleteTarget(null);
+      adminToast.success(
+        `${adminToastTarget(deleteTarget.name, "화이트리스트 항목")}을(를) 삭제했습니다.`,
+      );
       router.refresh();
     } catch (error) {
       console.error(error);
@@ -185,8 +204,8 @@ export default function WhitelistManagementClient({
                       checked={isAllSelected}
                       indeterminate={isSomeSelected}
                       onChange={handleSelectAll}
-                      ariaLabel={list.isFiltered ? "검색·필터 결과 전체 선택" : "전체 선택"}
-                      className="h-[18px] w-[18px] cursor-pointer accent-miku-400"
+                      ariaLabel="현재 페이지 전체 선택"
+                      className="h-6 w-6 cursor-pointer accent-miku-400"
                     />
                   </th>
                   <th>이메일</th>
@@ -203,7 +222,7 @@ export default function WhitelistManagementClient({
                         checked={selectedIds.has(entry.id)}
                         onChange={() => handleSelectOne(entry.id)}
                         aria-label={`${entry.email} 선택`}
-                        className="h-[18px] w-[18px] cursor-pointer accent-miku-400"
+                        className="h-6 w-6 cursor-pointer accent-miku-400"
                       />
                     </td>
                     <td>
@@ -212,6 +231,7 @@ export default function WhitelistManagementClient({
                     <td className="text-[var(--muted)]">{entry.memo || "—"}</td>
                     <td>
                       <AdminRowActions
+                        itemName={entry.email}
                         onDelete={() => {
                           setDeleteError(null);
                           setDeleteTarget({ ids: [entry.id], name: entry.email });
@@ -227,11 +247,12 @@ export default function WhitelistManagementClient({
                 checked: isAllSelected,
                 indeterminate: isSomeSelected,
                 onChange: handleSelectAll,
-                label: list.isFiltered ? "검색·필터 결과 전체 선택" : "전체 선택",
+                label: "현재 페이지 전체 선택",
               }}
               items={list.pageRows.map((entry) => ({
                 key: entry.id,
                 title: entry.email,
+                itemName: entry.email,
                 meta: entry.memo || "메모 없음",
                 meta2: <span>신규 가입 허용 이메일</span>,
                 checked: selectedIds.has(entry.id),
@@ -241,7 +262,7 @@ export default function WhitelistManagementClient({
                   setDeleteError(null);
                   setDeleteTarget({ ids: [entry.id], name: entry.email });
                 },
-                deleteLabel: `${entry.email} 삭제`,
+                deleteLabel: "삭제",
                 details: [
                   { label: "이메일", value: entry.email },
                   { label: "메모", value: entry.memo || "-" },

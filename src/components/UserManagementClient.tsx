@@ -28,6 +28,7 @@ import {
   adminErrorMessage,
   useAdminList,
 } from "@/components/admin/AdminUI";
+import { adminToast, adminToastTarget } from "@/components/admin/AdminToast";
 
 interface WhiteListEntry {
   id: number;
@@ -113,19 +114,51 @@ export default function UserManagementClient({
     users,
     (u) => `${u.name ?? ""} ${u.email ?? ""}`,
     (u, filter) => filter === "전체" || roleLabel(u.role) === filter,
+    () => setSelectedIds(new Set()),
   );
 
+  // 본인과 관리자 계정은 일괄 삭제 대상으로 선택할 수 없다.
+  const isUnselectable = (user: AppUser) =>
+    user.id === currentUserId || user.role === "ADMIN";
+  const selectablePageRows = list.pageRows.filter(
+    (user) => !isUnselectable(user),
+  );
+
+  // 역할 변경 등으로 선택 불가해진 계정이 선택에 남아 있으면 걷어낸다.
+  useEffect(() => {
+    setSelectedIds((prev) => {
+      const next = new Set(
+        [...prev].filter((id) => {
+          const user = users.find((u) => u.id === id);
+          return user !== undefined && !isUnselectable(user);
+        }),
+      );
+      return next.size === prev.size ? prev : next;
+    });
+    // isUnselectable은 currentUserId에만 의존한다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [users, currentUserId]);
+
   const isAllSelected =
-    list.filtered.length > 0 && list.filtered.every((u) => selectedIds.has(u.id));
+    selectablePageRows.length > 0 &&
+    selectablePageRows.every((u) => selectedIds.has(u.id));
 
   const isSomeSelected =
-    list.filtered.some((u) => selectedIds.has(u.id)) && !isAllSelected;
+    selectablePageRows.some((u) => selectedIds.has(u.id)) && !isAllSelected;
 
   const handleSelectAll = (checked: boolean) => {
-    setSelectedIds(checked ? new Set(list.filtered.map((u) => u.id)) : new Set());
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      selectablePageRows.forEach((user) =>
+        checked ? next.add(user.id) : next.delete(user.id),
+      );
+      return next;
+    });
   };
 
   const handleSelectOne = (id: string) => {
+    const user = users.find((u) => u.id === id);
+    if (!user || isUnselectable(user)) return;
     const next = new Set(selectedIds);
     if (next.has(id)) next.delete(id);
     else next.add(id);
@@ -172,6 +205,9 @@ export default function UserManagementClient({
         ),
       );
       closeRoleModal();
+      adminToast.success(
+        `${adminToastTarget(currentUser.name ?? currentUser.email, "사용자")} 역할과 권한을 저장했습니다.`,
+      );
       router.refresh();
     } catch (error) {
       console.error(error);
@@ -199,6 +235,9 @@ export default function UserManagementClient({
       setUsers((prev) => prev.filter((u) => !removed.has(u.id)));
       setSelectedIds((prev) => new Set([...prev].filter((id) => !removed.has(id))));
       setDeleteTarget(null);
+      adminToast.success(
+        `${adminToastTarget(deleteTarget.name, "사용자")}을(를) 삭제했습니다.`,
+      );
       router.refresh();
     } catch (error) {
       console.error(error);
@@ -238,8 +277,13 @@ export default function UserManagementClient({
         total={list.filtered.length}
         selectedCount={selectedIds.size}
         onDeleteSelected={() => {
+          const ids = [...selectedIds].filter((id) => {
+            const user = users.find((u) => u.id === id);
+            return user !== undefined && !isUnselectable(user);
+          });
+          if (ids.length === 0) return;
           setDeleteError(null);
-          setDeleteTarget({ ids: [...selectedIds], name: `선택한 ${selectedIds.size}개 계정` });
+          setDeleteTarget({ ids, name: `선택한 ${ids.length}개 계정` });
         }}
       />
 
@@ -256,8 +300,9 @@ export default function UserManagementClient({
                     checked={isAllSelected}
                     indeterminate={isSomeSelected}
                     onChange={handleSelectAll}
-                    ariaLabel={list.isFiltered ? "검색·필터 결과 전체 선택" : "전체 선택"}
-                    className="h-[18px] w-[18px] cursor-pointer accent-miku-400"
+                    disabled={selectablePageRows.length === 0}
+                    ariaLabel="현재 페이지 전체 선택"
+                    className="h-6 w-6 cursor-pointer accent-miku-400"
                   />
                 </th>
                 <th>유저</th>
@@ -273,8 +318,13 @@ export default function UserManagementClient({
                       type="checkbox"
                       checked={selectedIds.has(user.id)}
                       onChange={() => handleSelectOne(user.id)}
-                      aria-label={`${user.name ?? user.email ?? "유저"} 선택`}
-                      className="h-[18px] w-[18px] cursor-pointer accent-miku-400"
+                      disabled={isUnselectable(user)}
+                      aria-label={
+                        isUnselectable(user)
+                          ? `${user.name ?? user.email ?? "유저"} 선택 불가 (${user.id === currentUserId ? "본인" : "관리자"})`
+                          : `${user.name ?? user.email ?? "유저"} 선택`
+                      }
+                      className="h-6 w-6 cursor-pointer accent-miku-400 disabled:cursor-not-allowed disabled:opacity-40"
                     />
                   </td>
                   <td>
@@ -304,6 +354,7 @@ export default function UserManagementClient({
                   </td>
                   <td>
                     <AdminRowActions
+                      itemName={user.name ?? user.email ?? "유저"}
                       editLabel="권한 수정"
                       onEdit={() => openRoleModal(user)}
                       onDelete={() => {
@@ -324,7 +375,8 @@ export default function UserManagementClient({
               checked: isAllSelected,
               indeterminate: isSomeSelected,
               onChange: handleSelectAll,
-              label: list.isFiltered ? "검색·필터 결과 전체 선택" : "전체 선택",
+              disabled: selectablePageRows.length === 0,
+              label: "현재 페이지 전체 선택",
             }}
             items={list.pageRows.map((user) => {
               const permissionLabels = ADMIN_PERMISSIONS.filter((permission) =>
@@ -340,6 +392,7 @@ export default function UserManagementClient({
                     : null;
               return {
                 key: user.id,
+                itemName: user.name ?? user.email ?? "유저",
                 media: <UserAvatar user={user} />,
                 title: user.name ?? user.email ?? "—",
                 meta: (
@@ -357,7 +410,10 @@ export default function UserManagementClient({
                 ),
                 checked: selectedIds.has(user.id),
                 onCheck: () => handleSelectOne(user.id),
-                checkLabel: `${user.name ?? user.email ?? "유저"} 선택`,
+                checkDisabled: isUnselectable(user),
+                checkLabel: isUnselectable(user)
+                  ? `${user.name ?? user.email ?? "유저"} 선택 불가 (${user.id === currentUserId ? "본인" : "관리자"})`
+                  : `${user.name ?? user.email ?? "유저"} 선택`,
                 onEdit: () => openRoleModal(user),
                 editLabel: "권한 수정",
                 onDelete: () => {
@@ -415,7 +471,7 @@ export default function UserManagementClient({
                   checked={selectedRole === role}
                   disabled={disabled}
                   onChange={(e) => setSelectedRole(e.target.value)}
-                  className="h-4 w-4 cursor-pointer accent-miku-400"
+                  className="h-5 w-5 cursor-pointer accent-miku-400"
                 />
                 <span
                   className={`text-sm font-semibold ${
@@ -484,7 +540,7 @@ export default function UserManagementClient({
                             : prev.filter((item) => item !== permission),
                         )
                       }
-                      className="h-4 w-4 cursor-pointer accent-miku-400"
+                      className="h-5 w-5 cursor-pointer accent-miku-400"
                     />
                     {PERMISSION_LABELS[permission]}
                   </label>

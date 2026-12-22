@@ -1,8 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { revalidateTag, revalidatePath } from "next/cache";
-import { isHttpsUrl, isValidDateValue } from "@/lib/validation";
+import {
+  isHttpsUrl,
+  isOptionalBoundedString,
+  isRequiredBoundedString,
+  isValidDateValue,
+  parseIntId,
+  prismaErrorMessage,
+  prismaErrorStatus,
+  TEXT_LIMITS,
+} from "@/lib/validation";
 import { requirePermission } from "@/lib/adminAuth";
+import { softDeleteResources } from "@/lib/softDelete";
 
 // 이벤트 수정
 export async function PATCH(
@@ -16,11 +26,16 @@ export async function PATCH(
 
   try {
     const { id } = await params;
+    const eventId = parseIntId(id);
+    if (eventId === null) {
+      return NextResponse.json({ message: "잘못된 항목입니다." }, { status: 400 });
+    }
     const body = await request.json();
     const { name, startDate, endDate, url, comment } = body;
 
     if (
-      (name !== undefined && (typeof name !== "string" || !name.trim())) ||
+      (name !== undefined && !isRequiredBoundedString(name, TEXT_LIMITS.name)) ||
+      !isOptionalBoundedString(comment, TEXT_LIMITS.comment) ||
       (startDate !== undefined && !isValidDateValue(startDate)) ||
       (endDate !== undefined && !isValidDateValue(endDate)) ||
       (startDate !== undefined &&
@@ -31,14 +46,18 @@ export async function PATCH(
       return NextResponse.json({ message: "이벤트 입력값이 올바르지 않습니다. 종료일이 시작일보다 빠르지 않은지와 https URL인지 확인해 주세요." }, { status: 400 });
     }
 
+    // 보내지 않은 필드는 기존 값을 유지한다 (undefined 날짜로 Invalid Date가
+    // 만들어져 500이 나던 문제 방지).
     const updatedEvent = await prisma.vocaEvent.update({
-      where: { id: Number(id) },
+      where: { id: eventId },
       data: {
-        name,
-        start_date: new Date(startDate),
-        end_date: new Date(endDate),
-        url,
-        comment,
+        ...(name !== undefined ? { name } : {}),
+        ...(startDate !== undefined
+          ? { start_date: new Date(startDate) }
+          : {}),
+        ...(endDate !== undefined ? { end_date: new Date(endDate) } : {}),
+        ...(url !== undefined ? { url } : {}),
+        ...(comment !== undefined ? { comment } : {}),
       },
     });
 
@@ -48,6 +67,13 @@ export async function PATCH(
     return NextResponse.json(updatedEvent);
   } catch (error) {
     console.error("Error updating event:", error);
+    const status = prismaErrorStatus(error);
+    if (status) {
+      return NextResponse.json(
+        { message: prismaErrorMessage(status) },
+        { status },
+      );
+    }
     return NextResponse.json({ message: "이벤트 수정에 실패했습니다." }, { status: 500 });
   }
 }
@@ -64,10 +90,15 @@ export async function DELETE(
 
   try {
     const { id } = await params;
+    const eventId = parseIntId(id);
+    if (eventId === null) {
+      return NextResponse.json({ message: "잘못된 항목입니다." }, { status: 400 });
+    }
 
-    await prisma.vocaEvent.delete({
-      where: { id: Number(id) },
-    });
+    const deletedCount = await softDeleteResources("events", [eventId], session.user);
+    if (deletedCount === 0) {
+      return NextResponse.json({ message: "항목을 찾을 수 없습니다." }, { status: 404 });
+    }
 
     revalidateTag("voca-events");
     revalidatePath("/");

@@ -1,6 +1,5 @@
-import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
-import { authOptions } from "@/lib/auth";
+import { getCachedSession } from "@/lib/session";
 import prisma from "@/lib/prisma";
 import UserManagementClient from "@/components/UserManagementClient";
 import AccessDenied from "@/components/AccessDenied";
@@ -18,7 +17,7 @@ const USER_SELECT = {
 } as const;
 
 export default async function UserManagementPage() {
-  const session = await getServerSession(authOptions);
+  const session = await getCachedSession();
 
   if (!session) {
     redirect("/auth/signin?callbackUrl=/admin/users");

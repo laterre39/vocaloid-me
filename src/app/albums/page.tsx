@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { createPageMetadata } from '@/lib/seo';
 import Image from 'next/image';
@@ -26,7 +27,7 @@ export default async function AlbumsPage() {
   const listAlbums = [...albums].sort((a, b) => a.id - b.id);
 
   return (
-    <main>
+    <div>
       <PageHeader
         word="ALBUMS"
         title="앨범 소개"
@@ -111,8 +112,10 @@ export default async function AlbumsPage() {
           아직 소개할 앨범이 없습니다.
         </p>
       ) : (
-        <AlbumListClient albums={listAlbums} />
+        <Suspense>
+          <AlbumListClient albums={listAlbums} />
+        </Suspense>
       )}
-    </main>
+    </div>
   );
 }

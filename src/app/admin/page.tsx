@@ -1,20 +1,21 @@
 import type { ReactNode } from "react";
-import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import {
+  Cake,
   Calendar,
   Disc3,
   Globe,
   Info,
   ListMusic,
+  Megaphone,
   Newspaper,
   PlayCircle,
   Plus,
   ShieldCheck,
   Users,
 } from "lucide-react";
-import { authOptions } from "@/lib/auth";
+import { getCachedSession } from "@/lib/session";
 import prisma from "@/lib/prisma";
 import { getTodayInKST } from "@/lib/dateUtils";
 import { getAlbumDelegate } from "@/services/albumService";
@@ -102,7 +103,7 @@ const NEWS_CATEGORY_LABEL: Record<string, string> = {
 };
 
 export default async function AdminDashboard() {
-  const session = await getServerSession(authOptions);
+  const session = await getCachedSession();
 
   if (!session) {
     redirect("/auth/signin?callbackUrl=/admin");
@@ -119,17 +120,14 @@ export default async function AdminDashboard() {
 
   const [
     albums,
-    playlistCount,
-    playlistSliderCount,
+    playlistGroups,
     upcomingEventCount,
     newsCount,
     pickCount,
     communityCount,
-    siteCount,
-    siteShownCount,
-    userCount,
-    adminCount,
-    pendingUserCount,
+    siteGroups,
+    userGroups,
+    promoPopupCount,
     upcomingEvents,
     birthdays,
     recentNews,
@@ -139,17 +137,21 @@ export default async function AdminDashboard() {
       if (!delegate) return null;
       return delegate.findMany({ orderBy: [{ order: "asc" }, { id: "desc" }] });
     }),
-    safe<number>(() => prisma.vocaPlaylist.count()),
-    safe<number>(() => prisma.vocaPlaylist.count({ where: { is_slider: true } })),
+    // 총합+부분합 카운트는 groupBy 한 쿼리로 합친다 (감사 24).
+    safe<Array<{ is_slider: boolean; _count: { _all: number } }>>(() =>
+      prisma.vocaPlaylist.groupBy({ by: ["is_slider"], _count: { _all: true } }),
+    ),
     safe<number>(() => prisma.vocaEvent.count({ where: { end_date: { gte: today } } })),
     safe<number>(() => prisma.vocaNews.count()),
     safe<number>(() => prisma.vocaPick.count()),
     safe<number>(() => prisma.vocaCommunity.count()),
-    safe<number>(() => prisma.vocaSite.count()),
-    safe<number>(() => prisma.vocaSite.count({ where: { show: true } })),
-    safe<number>(() => prisma.user.count()),
-    safe<number>(() => prisma.user.count({ where: { role: "ADMIN" } })),
-    safe<number>(() => prisma.user.count({ where: { role: "USER" } })),
+    safe<Array<{ show: boolean; _count: { _all: number } }>>(() =>
+      prisma.vocaSite.groupBy({ by: ["show"], _count: { _all: true } }),
+    ),
+    safe<Array<{ role: string; _count: { _all: number } }>>(() =>
+      prisma.user.groupBy({ by: ["role"], _count: { _all: true } }),
+    ),
+    safe<number>(() => prisma.vocaPromoPopup.count()),
     safe<EventRow[]>(() =>
       prisma.vocaEvent.findMany({
         where: { end_date: { gte: today } },
@@ -166,6 +168,32 @@ export default async function AdminDashboard() {
       }),
     ),
   ]);
+
+  const sumGroups = (
+    groups: Array<{ _count: { _all: number } }> | null,
+  ): number | null =>
+    groups === null
+      ? null
+      : groups.reduce((sum, group) => sum + group._count._all, 0);
+  const playlistCount = sumGroups(playlistGroups);
+  const playlistSliderCount =
+    playlistGroups === null
+      ? null
+      : (playlistGroups.find((group) => group.is_slider)?._count._all ?? 0);
+  const siteCount = sumGroups(siteGroups);
+  const siteShownCount =
+    siteGroups === null
+      ? null
+      : (siteGroups.find((group) => group.show)?._count._all ?? 0);
+  const userCount = sumGroups(userGroups);
+  const adminCount =
+    userGroups === null
+      ? null
+      : (userGroups.find((group) => group.role === "ADMIN")?._count._all ?? 0);
+  const pendingUserCount =
+    userGroups === null
+      ? null
+      : (userGroups.find((group) => group.role === "USER")?._count._all ?? 0);
 
   // 가까운 생일: 올해 생일이 지났으면 내년 기준으로 D-day 계산
   const upcomingBirthdays = (birthdays ?? [])
@@ -278,6 +306,26 @@ export default async function AdminDashboard() {
           : "푸터 위젯",
     },
     {
+      permission: "birthdays",
+      href: "/admin/birthdays",
+      icon: Cake,
+      label: "생일",
+      value: birthdays ? birthdays.length : null,
+      unit: "명",
+      description: nearestBirthday
+        ? `가장 가까운 생일 ${nearestBirthday.name} D-${nearestBirthday.dDay}`
+        : "푸터 생일 카드·생일 팝업에 표시",
+    },
+    {
+      permission: "promoPopups",
+      href: "/admin/promo-popups",
+      icon: Megaphone,
+      label: "홍보 팝업",
+      value: promoPopupCount,
+      unit: "개",
+      description: "노출 기간·우선순위로 하나만 표시",
+    },
+    {
       permission: "users",
       href: "/admin/users",
       icon: ShieldCheck,
@@ -291,13 +339,13 @@ export default async function AdminDashboard() {
 
   const quickLinks = (
     [
-      { permission: "albums", href: "/admin/albums", label: "앨범 관리" },
-      { permission: "events", href: "/admin/events", label: "이벤트 관리" },
-      { permission: "picks", href: "/admin/picks", label: "추천곡 관리" },
+      { permission: "albums", href: "/admin/albums?new=1", label: "앨범 등록" },
+      { permission: "events", href: "/admin/events?new=1", label: "이벤트 등록" },
+      { permission: "picks", href: "/admin/picks?new=1", label: "추천곡 등록" },
       {
         permission: "playlists",
-        href: "/admin/playlists",
-        label: "플레이리스트 관리",
+        href: "/admin/playlists?new=1",
+        label: "플레이리스트 등록",
       },
     ] as Array<{ permission: AdminPermission; href: string; label: string }>
   ).filter((link) => can(link.permission));
@@ -386,7 +434,7 @@ export default async function AdminDashboard() {
       <div className="grid items-start gap-3 min-[1021px]:grid-cols-[1.55fr_1fr]">
         <div className="grid gap-3">
           {quickLinks.length > 0 && (
-            <DashCard title="빠른 이동" description="자주 쓰는 관리 화면으로 바로 이동합니다. 등록은 각 화면에서 합니다.">
+            <DashCard title="빠른 등록" description="누르면 해당 관리 화면의 등록 창이 바로 열립니다.">
               <div className="grid grid-cols-1 gap-2 min-[480px]:grid-cols-2">
                 {quickLinks.map((link) => (
                   <Link

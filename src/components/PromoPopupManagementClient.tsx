@@ -21,6 +21,7 @@ import {
   adminErrorMessage,
   useAdminList,
 } from "@/components/admin/AdminUI";
+import { adminToast, adminToastTarget } from "@/components/admin/AdminToast";
 
 export interface VocaPromoPopup {
   id: number;
@@ -126,15 +127,23 @@ export default function PromoPopupManagementClient({
       if (filter === "꺼짐") return !p.is_active;
       return true;
     },
+    () => setSelectedIds(new Set()),
   );
 
   const isAllSelected =
-    list.filtered.length > 0 && list.filtered.every((p) => selectedIds.has(p.id));
+    list.pageRows.length > 0 &&
+    list.pageRows.every((popup) => selectedIds.has(popup.id));
   const isSomeSelected =
-    list.filtered.some((p) => selectedIds.has(p.id)) && !isAllSelected;
+    list.pageRows.some((popup) => selectedIds.has(popup.id)) && !isAllSelected;
 
   const handleSelectAll = (checked: boolean) => {
-    setSelectedIds(checked ? new Set(list.filtered.map((p) => p.id)) : new Set());
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      list.pageRows.forEach((popup) =>
+        checked ? next.add(popup.id) : next.delete(popup.id),
+      );
+      return next;
+    });
   };
 
   const handleSelectOne = (id: number) => {
@@ -216,6 +225,9 @@ export default function PromoPopupManagementClient({
         return next.sort((a, b) => b.priority - a.priority || b.id - a.id);
       });
       closeModal();
+      adminToast.success(
+        `${adminToastTarget(saved.title, "홍보 팝업")}을(를) ${currentPopup ? "수정" : "등록"}했습니다.`,
+      );
       router.refresh();
     } catch (error) {
       console.error(error);
@@ -250,6 +262,9 @@ export default function PromoPopupManagementClient({
         }),
       });
       if (!response.ok) throw new Error("toggle failed");
+      adminToast.success(
+        `${adminToastTarget(popup.title, "홍보 팝업")}을(를) ${next ? "켰" : "껐"}습니다.`,
+      );
       router.refresh();
     } catch (error) {
       console.error(error);
@@ -257,6 +272,9 @@ export default function PromoPopupManagementClient({
         prev.map((p) =>
           p.id === popup.id ? { ...p, is_active: popup.is_active } : p,
         ),
+      );
+      adminToast.error(
+        `${adminToastTarget(popup.title, "홍보 팝업")} 노출 변경에 실패했습니다. 네트워크 상태를 확인해 주세요.`,
       );
     }
   };
@@ -279,6 +297,9 @@ export default function PromoPopupManagementClient({
       setPopups((prev) => prev.filter((p) => !removed.has(p.id)));
       setSelectedIds((prev) => new Set([...prev].filter((id) => !removed.has(id))));
       setDeleteTarget(null);
+      adminToast.success(
+        `${adminToastTarget(deleteTarget.name, "홍보 팝업")}을(를) 삭제했습니다. 휴지통에서 복구할 수 있습니다.`,
+      );
       router.refresh();
     } catch (error) {
       console.error(error);
@@ -331,8 +352,8 @@ export default function PromoPopupManagementClient({
                     checked={isAllSelected}
                     indeterminate={isSomeSelected}
                     onChange={handleSelectAll}
-                    ariaLabel={list.isFiltered ? "검색·필터 결과 전체 선택" : "전체 선택"}
-                    className="h-[18px] w-[18px] cursor-pointer accent-miku-400"
+                    ariaLabel="현재 페이지 전체 선택"
+                    className="h-6 w-6 cursor-pointer accent-miku-400"
                   />
                 </th>
                 <th>제목</th>
@@ -355,7 +376,7 @@ export default function PromoPopupManagementClient({
                         checked={selectedIds.has(popup.id)}
                         onChange={() => handleSelectOne(popup.id)}
                         aria-label={`${popup.title} 선택`}
-                        className="h-[18px] w-[18px] cursor-pointer accent-miku-400"
+                        className="h-6 w-6 cursor-pointer accent-miku-400"
                       />
                     </td>
                     <td>
@@ -394,6 +415,7 @@ export default function PromoPopupManagementClient({
                     </td>
                     <td>
                       <AdminRowActions
+                        itemName={popup.title}
                         onEdit={() => openModal(popup)}
                         onDelete={() => {
                           setDeleteError(null);
@@ -411,7 +433,7 @@ export default function PromoPopupManagementClient({
               checked: isAllSelected,
               indeterminate: isSomeSelected,
               onChange: handleSelectAll,
-              label: list.isFiltered ? "검색·필터 결과 전체 선택" : "전체 선택",
+              label: "현재 페이지 전체 선택",
             }}
             items={list.pageRows.map((popup) => {
               const status = statusOf(popup);
@@ -428,6 +450,7 @@ export default function PromoPopupManagementClient({
                   />
                 ) : undefined,
                 title: popup.title,
+                itemName: popup.title,
                 meta: (
                   <>
                     <AdminBadge tone={status.tone}>{status.label}</AdminBadge>
@@ -634,7 +657,7 @@ export default function PromoPopupManagementClient({
         open={deleteTarget !== null}
         title="홍보 팝업 삭제"
         targetName={deleteTarget?.name}
-        description="삭제하시겠습니까? 홍보 팝업 목록에서 삭제되며 되돌릴 수 없습니다."
+        description="삭제하시겠습니까? 홍보 팝업 목록에서 사라지며, 휴지통으로 이동해 관리자가 복구할 수 있습니다."
         loading={deleting}
         error={deleteError}
         onCancel={() => setDeleteTarget(null)}

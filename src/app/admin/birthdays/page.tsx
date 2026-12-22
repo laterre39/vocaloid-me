@@ -1,13 +1,12 @@
-import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
-import { authOptions } from "@/lib/auth";
+import { getCachedSession } from "@/lib/session";
 import prisma from "@/lib/prisma";
 import BirthdayManagementClient from "@/components/BirthdayManagementClient";
 import AccessDenied from "@/components/AccessDenied";
 import { hasPermission } from "@/lib/permissions";
 
 export default async function BirthdayManagementPage() {
-  const session = await getServerSession(authOptions);
+  const session = await getCachedSession();
 
   if (!hasPermission(session?.user, "birthdays")) {
     if (!session) {

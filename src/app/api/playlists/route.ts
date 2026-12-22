@@ -1,8 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
-import prisma from "@/lib/prisma";
+import prisma, { runWithSoftDeleteFallback } from "@/lib/prisma";
 import { revalidateTag, revalidatePath } from "next/cache";
-import { isValidIds, normalizeYouTubePlaylistId } from "@/lib/validation";
+import {
+  isOptionalBoundedString,
+  isRequiredBoundedString,
+  isValidIds,
+  isValidOrderItems,
+  normalizeYouTubePlaylistId,
+  prismaErrorMessage,
+  prismaErrorStatus,
+  TEXT_LIMITS,
+} from "@/lib/validation";
 import { requirePermission } from "@/lib/adminAuth";
+import { softDeleteResources } from "@/lib/softDelete";
 
 // 목록 조회
 export async function GET() {
@@ -40,6 +50,15 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ message: "필수 항목을 입력해 주세요." }, { status: 400 });
     }
 
+    if (
+      !isRequiredBoundedString(name, TEXT_LIMITS.name) ||
+      !isOptionalBoundedString(description, TEXT_LIMITS.description) ||
+      !isOptionalBoundedString(creator, TEXT_LIMITS.creator) ||
+      (isSlider !== undefined && typeof isSlider !== "boolean")
+    ) {
+      return NextResponse.json({ message: "입력값이 올바르지 않습니다." }, { status: 400 });
+    }
+
     // 스포티파이는 정책상 곡 조회가 막혀 신규 등록을 받지 않는다.
     if (platform !== "youtube") {
       return NextResponse.json({ message: "유튜브 플레이리스트만 등록할 수 있습니다." }, { status: 400 });
@@ -74,6 +93,13 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(newPlaylist);
   } catch (error) {
     console.error("Error creating playlist:", error);
+    const status = prismaErrorStatus(error);
+    if (status) {
+      return NextResponse.json(
+        { message: prismaErrorMessage(status) },
+        { status },
+      );
+    }
     return NextResponse.json({ message: "플레이리스트 등록에 실패했습니다." }, { status: 500 });
   }
 }
@@ -89,18 +115,20 @@ export async function PATCH(request: NextRequest) {
     const body = await request.json();
     const { items } = body; // [{ id: 1, order: 0 }, { id: 2, order: 1 }, ...]
 
-    if (!items || !Array.isArray(items)) {
+    if (!isValidOrderItems(items)) {
       return NextResponse.json({ message: "입력값이 올바르지 않습니다." }, { status: 400 });
     }
 
     // 트랜잭션으로 일괄 업데이트
-    await prisma.$transaction(
-      items.map((item: { id: number; order: number }) =>
-        prisma.vocaPlaylist.update({
-          where: { id: item.id },
-          data: { order: item.order },
-        })
-      )
+    await runWithSoftDeleteFallback(() =>
+      prisma.$transaction(
+        items.map((item: { id: number; order: number }) =>
+          prisma.vocaPlaylist.update({
+            where: { id: item.id },
+            data: { order: item.order },
+          }),
+        ),
+      ),
     );
 
     revalidateTag("voca-playlists");
@@ -110,6 +138,13 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ message: "순서 저장이 완료됐습니다." });
   } catch (error) {
     console.error("Error updating order:", error);
+    const status = prismaErrorStatus(error);
+    if (status) {
+      return NextResponse.json(
+        { message: prismaErrorMessage(status) },
+        { status },
+      );
+    }
     return NextResponse.json({ message: "순서 수정에 실패했습니다." }, { status: 500 });
   }
 }
@@ -129,11 +164,10 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ message: "삭제할 항목을 선택해 주세요." }, { status: 400 });
     }
 
-    await prisma.vocaPlaylist.deleteMany({
-      where: {
-        id: { in: ids },
-      },
-    });
+    const deletedCount = await softDeleteResources("playlists", ids, session.user);
+    if (deletedCount === 0) {
+      return NextResponse.json({ message: "항목을 찾을 수 없습니다." }, { status: 404 });
+    }
 
     revalidateTag("voca-playlists");
     revalidateTag("playlist-tracks");

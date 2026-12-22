@@ -1,6 +1,5 @@
-import { getServerSession } from "next-auth";
 import { ShieldAlert } from "lucide-react";
-import { authOptions } from "@/lib/auth";
+import { getCachedSession } from "@/lib/session";
 import { hasAnyPermission } from "@/lib/permissions";
 import { AuthShell, AuthStatusHeading } from "@/components/AuthShell";
 import { AccessDeniedActions } from "@/components/AccessDeniedActions";
@@ -20,7 +19,7 @@ export default async function AccessDenied({
   loggedIn?: boolean;
 } = {}) {
   const needsSession = inAdminShellProp === undefined || loggedInProp === undefined;
-  const session = needsSession ? await getServerSession(authOptions) : null;
+  const session = needsSession ? await getCachedSession() : null;
   const inAdminShell = inAdminShellProp ?? hasAnyPermission(session?.user);
   const loggedIn = loggedInProp ?? !!session;
 

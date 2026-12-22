@@ -21,15 +21,23 @@ import {
   AdminToolbar,
   adminErrorMessage,
   useAdminList,
+  useAutoOpenCreate,
 } from "@/components/admin/AdminUI";
+import { adminToast, adminToastTarget } from "@/components/admin/AdminToast";
 
 interface VocaPick {
   id: number;
   video_id: string;
   comment: string | null;
+  // 유튜브 제목·채널명 (조회 실패 시 null, 그때는 ID로 표시)
+  title?: string | null;
+  author?: string | null;
 }
 
-const checkboxClass = "h-[18px] w-[18px] cursor-pointer";
+const pickLabel = (pick: Pick<VocaPick, "title" | "video_id">) =>
+  pick.title?.trim() || pick.video_id;
+
+const checkboxClass = "h-6 w-6 cursor-pointer";
 
 export default function PickManagementClient({
   initialPicks,
@@ -57,12 +65,13 @@ export default function PickManagementClient({
 
   const list = useAdminList(
     picks,
-    (pick) => `${pick.video_id} ${pick.comment ?? ""}`,
+    (pick) => `${pick.title ?? ""} ${pick.author ?? ""} ${pick.video_id} ${pick.comment ?? ""}`,
     (pick, filter) => {
       if (filter === "설명 있음") return Boolean(pick.comment?.trim());
       if (filter === "설명 없음") return !pick.comment?.trim();
       return true;
     },
+    () => setSelectedIds(new Set()),
   );
 
   const isAllSelected =
@@ -102,6 +111,8 @@ export default function PickManagementClient({
     setIsModalOpen(true);
   };
 
+  useAutoOpenCreate(() => openModal());
+
   const closeModal = () => {
     setIsModalOpen(false);
     setCurrentPick(null);
@@ -117,6 +128,17 @@ export default function PickManagementClient({
       ...formData,
       videoId: normalizeYouTubeVideoId(formData.videoId) ?? formData.videoId,
     };
+    // 이미 등록된 영상이면 서버 409까지 가지 않고 바로 안내한다.
+    const duplicate = picks.find(
+      (pick) =>
+        pick.video_id === payload.videoId && pick.id !== currentPick?.id,
+    );
+    if (duplicate) {
+      setFormError(
+        `이미 등록된 영상입니다${duplicate.title ? `: ${duplicate.title}` : ""}`,
+      );
+      return;
+    }
     setLoading(true);
     setFormError(null);
     try {
@@ -140,6 +162,8 @@ export default function PickManagementClient({
         id: saved.id ?? currentPick?.id ?? 0,
         video_id: saved.video_id ?? payload.videoId,
         comment: saved.comment ?? (formData.comment || null),
+        title: saved.title ?? currentPick?.title ?? null,
+        author: saved.author ?? currentPick?.author ?? null,
       };
       setPicks((prev) =>
         currentPick
@@ -147,6 +171,9 @@ export default function PickManagementClient({
           : [merged, ...prev.filter((pick) => pick.id !== merged.id)],
       );
       closeModal();
+      adminToast.success(
+        `${adminToastTarget(merged.title, "추천곡")}을(를) ${currentPick ? "수정" : "등록"}했습니다.`,
+      );
       router.refresh();
     } catch {
       setFormError("저장에 실패했습니다. 네트워크 상태를 확인해 주세요.");
@@ -179,6 +206,9 @@ export default function PickManagementClient({
         return next;
       });
       setDeleteTarget(null);
+      adminToast.success(
+        `${adminToastTarget(deleteTarget.name, "추천곡")}을(를) 삭제했습니다. 휴지통에서 복구할 수 있습니다.`,
+      );
       router.refresh();
     } catch {
       setDeleteError("삭제에 실패했습니다. 네트워크 상태를 확인해 주세요.");
@@ -198,7 +228,7 @@ export default function PickManagementClient({
       <AdminToolbar
         query={list.query}
         onQueryChange={list.setQuery}
-        placeholder="유튜브 ID·설명 검색"
+        placeholder="곡 제목·채널·유튜브 ID·설명 검색"
         filters={[
           { value: "전체", label: "전체" },
           { value: "설명 있음", label: "설명 있음" },
@@ -234,8 +264,7 @@ export default function PickManagementClient({
                   />
                 </th>
                 <th className="w-36">썸네일</th>
-                <th className="w-48">유튜브 ID</th>
-                <th>설명</th>
+                <th>곡 제목</th>
                 <th className="w-32 text-right">관리</th>
               </tr>
             </thead>
@@ -250,7 +279,7 @@ export default function PickManagementClient({
                       type="checkbox"
                       checked={selectedIds.has(pick.id)}
                       onChange={() => handleSelectOne(pick.id)}
-                      aria-label={`${pick.video_id} 선택`}
+                      aria-label={`${pickLabel(pick)} 선택`}
                       className={checkboxClass}
                       style={{ accentColor: "var(--accent)" }}
                     />
@@ -261,33 +290,38 @@ export default function PickManagementClient({
                         src={`https://img.youtube.com/vi/${pick.video_id}/mqdefault.jpg`}
                         alt=""
                         fill
+                        sizes="72px"
                         onLoad={(e) => handleYouTubeThumbLoad(e, pick.video_id)}
                         className="object-cover"
                       />
                     </div>
                   </td>
-                  <td className="font-mono">
+                  <td>
                     <a
                       href={`https://www.youtube.com/watch?v=${pick.video_id}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 transition-colors hover:text-[var(--accent)] hover:underline"
+                      className="group block min-w-0"
                     >
-                      {pick.video_id}
-                      <ExternalLink className="h-3.5 w-3.5 opacity-70" aria-hidden />
+                      <span className="line-clamp-2 font-medium leading-snug transition-colors group-hover:text-[var(--accent)] group-hover:underline">
+                        {pickLabel(pick)}
+                        <ExternalLink
+                          className="ml-1 inline h-3.5 w-3.5 opacity-70"
+                          aria-hidden
+                        />
+                      </span>
+                      <span className="mt-1 block truncate text-xs text-[var(--muted)]">
+                        {[pick.author, pick.video_id].filter(Boolean).join(" · ")}
+                      </span>
                     </a>
                   </td>
                   <td>
-                    <p className="line-clamp-2 leading-relaxed">
-                      {pick.comment || "-"}
-                    </p>
-                  </td>
-                  <td>
                     <AdminRowActions
+                      itemName={pickLabel(pick)}
                       onEdit={() => openModal(pick)}
                       onDelete={() => {
                         setDeleteError(null);
-                        setDeleteTarget({ ids: [pick.id], name: pick.video_id });
+                        setDeleteTarget({ ids: [pick.id], name: pickLabel(pick) });
                       }}
                     />
                   </td>
@@ -316,24 +350,28 @@ export default function PickManagementClient({
                   />
                 </div>
               ),
-              title: pick.comment?.trim() || pick.video_id,
-              meta: <span className="font-mono">{pick.video_id}</span>,
-              meta2: (
+              title: pickLabel(pick),
+              itemName: pickLabel(pick),
+              meta: (
                 <span className="min-w-0 truncate">
-                  {pick.comment?.trim() || "설명 없음"}
+                  {[pick.author, pick.video_id].filter(Boolean).join(" · ")}
                 </span>
               ),
               checked: selectedIds.has(pick.id),
               onCheck: () => handleSelectOne(pick.id),
-              checkLabel: `${pick.video_id} 선택`,
+              checkLabel: `${pickLabel(pick)} 선택`,
               onEdit: () => openModal(pick),
               editLabel: "수정",
               onDelete: () => {
                 setDeleteError(null);
-                setDeleteTarget({ ids: [pick.id], name: pick.video_id });
+                setDeleteTarget({ ids: [pick.id], name: pickLabel(pick) });
               },
               deleteLabel: "삭제",
               details: [
+                { label: "곡 제목", value: pickLabel(pick) },
+                ...(pick.author
+                  ? [{ label: "채널", value: pick.author }]
+                  : []),
                 {
                   label: "유튜브 ID",
                   value: (
@@ -347,7 +385,6 @@ export default function PickManagementClient({
                     </a>
                   ),
                 },
-                { label: "설명", value: pick.comment || "-" },
               ],
             }))}
           />
@@ -436,7 +473,7 @@ export default function PickManagementClient({
         open={deleteTarget !== null}
         title="추천곡 삭제"
         targetName={deleteTarget?.name}
-        description="삭제하시겠습니까? 메인 추천곡 후보에서 제외되며 되돌릴 수 없습니다."
+        description="삭제하시겠습니까? 메인 추천곡 후보에서 제외되며, 휴지통으로 이동해 관리자가 복구할 수 있습니다."
         loading={deleteLoading}
         error={deleteError}
         onCancel={() => setDeleteTarget(null)}

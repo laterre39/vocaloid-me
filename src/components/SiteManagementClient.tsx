@@ -23,6 +23,7 @@ import {
   adminErrorMessage,
   useAdminList,
 } from "@/components/admin/AdminUI";
+import { adminToast, adminToastTarget } from "@/components/admin/AdminToast";
 
 interface VocaSite {
   id: number;
@@ -63,7 +64,7 @@ function SiteRow({
           checked={selected}
           onChange={() => onSelect(site.id)}
           aria-label={`${site.name} 선택`}
-          className="h-[18px] w-[18px] cursor-pointer accent-miku-400"
+          className="h-6 w-6 cursor-pointer accent-miku-400"
         />
       </td>
       <td>
@@ -89,7 +90,7 @@ function SiteRow({
         />
       </td>
       <td>
-        <AdminRowActions onEdit={() => onEdit(site)} onDelete={() => onDelete(site)} />
+        <AdminRowActions itemName={site.name} onEdit={() => onEdit(site)} onDelete={() => onDelete(site)} />
       </td>
     </tr>
   );
@@ -107,7 +108,6 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
   const [formData, setFormData] = useState({ name: "", url: "", show: true });
   const [loading, setLoading] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const [bannerError, setBannerError] = useState<string | null>(null);
   const [togglingId, setTogglingId] = useState<number | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{ ids: number[]; name: string } | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -134,16 +134,24 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
       if (filter === "전체 보기만") return !s.show;
       return true;
     },
+    () => setSelectedIds(new Set()),
   );
 
   const isAllSelected =
-    list.filtered.length > 0 && list.filtered.every((s) => selectedIds.has(s.id));
+    list.pageRows.length > 0 &&
+    list.pageRows.every((site) => selectedIds.has(site.id));
 
   const isSomeSelected =
-    list.filtered.some((s) => selectedIds.has(s.id)) && !isAllSelected;
+    list.pageRows.some((site) => selectedIds.has(site.id)) && !isAllSelected;
 
   const handleSelectAll = (checked: boolean) => {
-    setSelectedIds(checked ? new Set(list.filtered.map((s) => s.id)) : new Set());
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      list.pageRows.forEach((site) =>
+        checked ? next.add(site.id) : next.delete(site.id),
+      );
+      return next;
+    });
   };
 
   const handleSelectOne = (id: number) => {
@@ -194,6 +202,9 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
         currentSite ? prev.map((s) => (s.id === saved.id ? saved : s)) : [...prev, saved],
       );
       closeModal();
+      adminToast.success(
+        `${adminToastTarget(saved.name, "사이트")}을(를) ${currentSite ? "수정" : "등록"}했습니다.`,
+      );
       router.refresh();
     } catch (error) {
       console.error(error);
@@ -207,7 +218,6 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
   const handleToggleShow = async (site: VocaSite, next: boolean) => {
     if (togglingId !== null) return;
     setTogglingId(site.id);
-    setBannerError(null);
     setSites((prev) => prev.map((s) => (s.id === site.id ? { ...s, show: next } : s)));
     try {
       const response = await fetch(`/api/sites/${site.id}`, {
@@ -217,21 +227,29 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
       });
       if (!response.ok) {
         setSites((prev) => prev.map((s) => (s.id === site.id ? { ...s, show: site.show } : s)));
-        setBannerError(await adminErrorMessage(response, "표시 방식 저장에 실패했습니다."));
+        adminToast.error(
+          `${adminToastTarget(site.name, "사이트")} 표시 방식 저장에 실패했습니다.`,
+        );
         return;
       }
+      adminToast.success(
+        next
+          ? `${adminToastTarget(site.name, "사이트")}을(를) 푸터에 표시합니다.`
+          : `${adminToastTarget(site.name, "사이트")}을(를) 전체 보기만으로 바꿨습니다.`,
+      );
       router.refresh();
     } catch (error) {
       console.error(error);
       setSites((prev) => prev.map((s) => (s.id === site.id ? { ...s, show: site.show } : s)));
-      setBannerError("표시 방식 저장에 실패했습니다.");
+      adminToast.error(
+        `${adminToastTarget(site.name, "사이트")} 표시 방식 저장에 실패했습니다.`,
+      );
     } finally {
       setTogglingId(null);
     }
   };
 
   const requestDelete = (ids: number[], name: string) => {
-    setBannerError(null);
     setDeleteError(null);
     setDeleteTarget({ ids, name });
   };
@@ -254,6 +272,9 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
       setSites((prev) => prev.filter((s) => !removed.has(s.id)));
       setSelectedIds((prev) => new Set([...prev].filter((id) => !removed.has(id))));
       setDeleteTarget(null);
+      adminToast.success(
+        `${adminToastTarget(deleteTarget.name, "사이트")}을(를) 삭제했습니다. 휴지통에서 복구할 수 있습니다.`,
+      );
       router.refresh();
     } catch (error) {
       console.error(error);
@@ -289,6 +310,7 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
           .filter((site): site is VocaSite => site !== null),
       );
       setOrderMode(false);
+      adminToast.success("사이트 순서를 저장했습니다.");
       router.refresh();
     } catch (error) {
       console.error(error);
@@ -334,6 +356,7 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
       >
         <button
           type="button"
+          data-admin-order-trigger
           onClick={() => setOrderMode(true)}
           disabled={sites.length < 2}
           className="admin-btn"
@@ -359,11 +382,6 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
           requestDelete([...selectedIds], `선택한 ${selectedIds.size}개 항목`)
         }
       />
-      {bannerError && (
-        <div className="mb-3.5">
-          <AdminError error={bannerError} />
-        </div>
-      )}
 
       <AdminPanel>
         {list.pageRows.length === 0 ? (
@@ -378,8 +396,8 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
                       checked={isAllSelected}
                       indeterminate={isSomeSelected}
                       onChange={handleSelectAll}
-                      ariaLabel={list.isFiltered ? "검색·필터 결과 전체 선택" : "전체 선택"}
-                      className="h-[18px] w-[18px] cursor-pointer accent-miku-400"
+                      ariaLabel="현재 페이지 전체 선택"
+                      className="h-6 w-6 cursor-pointer accent-miku-400"
                     />
                   </th>
                   <th>이름</th>
@@ -410,11 +428,12 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
               checked: isAllSelected,
               indeterminate: isSomeSelected,
               onChange: handleSelectAll,
-              label: list.isFiltered ? "검색·필터 결과 전체 선택" : "전체 선택",
+              label: "현재 페이지 전체 선택",
             }}
             items={list.pageRows.map((site) => ({
               key: site.id,
               title: site.name,
+              itemName: site.name,
               meta: (
                 <>
                   <AdminBadge tone={site.show ? "mint" : "neutral"}>
@@ -516,7 +535,7 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
         open={deleteTarget !== null}
         title="사이트 삭제"
         targetName={deleteTarget?.name}
-        description="삭제하시겠습니까? 푸터와 전체 보기 모달에서 사라지며 되돌릴 수 없습니다."
+        description="삭제하시겠습니까? 푸터와 전체 보기 모달에서 사라지며, 휴지통으로 이동해 관리자가 복구할 수 있습니다."
         loading={deleting}
         error={deleteError}
         onCancel={() => setDeleteTarget(null)}

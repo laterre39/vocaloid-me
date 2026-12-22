@@ -2,6 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { revalidateTag, revalidatePath } from "next/cache";
 import { getAlbumDelegate } from "@/services/albumService";
 import { requirePermission } from "@/lib/adminAuth";
+import {
+  isOptionalBoundedString,
+  parseIntId,
+  prismaErrorMessage,
+  prismaErrorStatus,
+  TEXT_LIMITS,
+} from "@/lib/validation";
+import { softDeleteResources } from "@/lib/softDelete";
 
 async function requireAdmin() {
   return (await requirePermission("albums")) !== null;
@@ -30,9 +38,18 @@ export async function PUT(
   }
   try {
     const { id } = await params;
+    const albumId = parseIntId(id);
+    if (albumId === null) {
+      return NextResponse.json({ message: "잘못된 항목입니다." }, { status: 400 });
+    }
     const body = await request.json();
     const vocadbId = Number(body.vocadbId);
-    if (!Number.isInteger(vocadbId) || vocadbId <= 0) {
+    if (
+      !Number.isInteger(vocadbId) ||
+      vocadbId <= 0 ||
+      vocadbId > 2_147_483_647 ||
+      !isOptionalBoundedString(body.comment, TEXT_LIMITS.comment)
+    ) {
       return NextResponse.json(
         { message: "VocaDB 앨범 ID는 양의 정수여야 합니다." },
         { status: 400 },
@@ -44,14 +61,17 @@ export async function PUT(
       body.order === undefined || body.order === null
         ? undefined
         : Number(body.order);
-    if (order !== undefined && !Number.isInteger(order)) {
+    if (
+      order !== undefined &&
+      (!Number.isInteger(order) || Math.abs(order) > 100_000)
+    ) {
       return NextResponse.json(
         { message: "순서는 정수여야 합니다." },
         { status: 400 },
       );
     }
     const album = await delegate.update({
-      where: { id: Number(id) },
+      where: { id: albumId },
       data: {
         vocadb_id: vocadbId,
         comment:
@@ -66,6 +86,14 @@ export async function PUT(
     return NextResponse.json(album);
   } catch (error) {
     console.error("앨범 수정 실패:", error);
+    const status = prismaErrorStatus(error);
+    if (status) {
+      return NextResponse.json(
+        { message: prismaErrorMessage(status) },
+        { status },
+      );
+    }
+
     return NextResponse.json(
       { message: "앨범 수정에 실패했습니다." },
       { status: 500 },
@@ -78,7 +106,8 @@ export async function DELETE(
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  if (!(await requireAdmin())) {
+  const session = await requirePermission("albums");
+  if (!session) {
     return NextResponse.json({ message: "권한이 없습니다." }, { status: 403 });
   }
   const delegate = getAlbumDelegate();
@@ -90,7 +119,14 @@ export async function DELETE(
   }
   try {
     const { id } = await params;
-    await delegate.delete({ where: { id: Number(id) } });
+    const albumId = parseIntId(id);
+    if (albumId === null) {
+      return NextResponse.json({ message: "잘못된 항목입니다." }, { status: 400 });
+    }
+    const deletedCount = await softDeleteResources("albums", [albumId], session.user);
+    if (deletedCount === 0) {
+      return NextResponse.json({ message: "항목을 찾을 수 없습니다." }, { status: 404 });
+    }
     revalidateAlbums();
     return NextResponse.json({ message: "앨범 삭제가 완료됐습니다." });
   } catch (error) {

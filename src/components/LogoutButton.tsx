@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { signOut } from "next-auth/react";
 import { LogOut, X } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import { AnimatedOverlay } from "./motion";
+import { useModalFocusTrap } from "@/hooks/useModalFocusTrap";
 
 interface LogoutButtonProps {
   className?: string;
@@ -14,6 +15,16 @@ interface LogoutButtonProps {
 
 export default function LogoutButton({ className, iconSize = 16, children }: LogoutButtonProps) {
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const trapRef = useModalFocusTrap<HTMLDivElement>();
+
+  useEffect(() => {
+    if (!isModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setIsModalOpen(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [isModalOpen]);
   const [isSigningOut, setIsSigningOut] = useState(false);
 
   const handleLogout = async () => {
@@ -33,6 +44,7 @@ export default function LogoutButton({ className, iconSize = 16, children }: Log
       {isModalOpen && (
         <AnimatedOverlay
           key="logout-modal"
+          panelRef={trapRef}
           variant="center"
           onBackdropClick={() => setIsModalOpen(false)}
           backdropClassName="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
@@ -42,9 +54,11 @@ export default function LogoutButton({ className, iconSize = 16, children }: Log
         >
             <div className="mb-6 flex items-center justify-between">
               <h2 className="text-xl font-bold text-[var(--ink)]">로그아웃</h2>
-              <button 
-                onClick={() => setIsModalOpen(false)} 
-                className="text-[var(--muted)] hover:text-[var(--ink)] transition-colors"
+              <button
+                type="button"
+                onClick={() => setIsModalOpen(false)}
+                aria-label="닫기"
+                className="grid h-10 w-10 place-items-center text-[var(--muted)] hover:text-[var(--ink)] transition-colors"
               >
                 <X size={24} />
               </button>

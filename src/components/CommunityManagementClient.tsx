@@ -20,6 +20,7 @@ import {
   adminErrorMessage,
   useAdminList,
 } from "@/components/admin/AdminUI";
+import { adminToast, adminToastTarget } from "@/components/admin/AdminToast";
 
 interface VocaCommunity {
   id: number;
@@ -56,7 +57,7 @@ function CommunityRow({
           checked={selected}
           onChange={() => onSelect(community.id)}
           aria-label={`${community.name} 선택`}
-          className="h-[18px] w-[18px] cursor-pointer accent-miku-400"
+          className="h-6 w-6 cursor-pointer accent-miku-400"
         />
       </td>
       <td>
@@ -77,7 +78,7 @@ function CommunityRow({
       </td>
       <td className="font-mono">{position}</td>
       <td>
-        <AdminRowActions onEdit={() => onEdit(community)} onDelete={() => onDelete(community)} />
+        <AdminRowActions itemName={community.name} onEdit={() => onEdit(community)} onDelete={() => onDelete(community)} />
       </td>
     </tr>
   );
@@ -97,7 +98,6 @@ export default function CommunityManagementClient({
   const [formData, setFormData] = useState({ name: "", description: "", url: "" });
   const [loading, setLoading] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const [bannerError, setBannerError] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{ ids: number[]; name: string } | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -115,16 +115,28 @@ export default function CommunityManagementClient({
     }
   }, [initialCommunities]);
 
-  const list = useAdminList(communities, (c) => `${c.name} ${c.description} ${c.url}`);
+  const list = useAdminList(
+    communities,
+    (c) => `${c.name} ${c.description} ${c.url}`,
+    undefined,
+    () => setSelectedIds(new Set()),
+  );
 
   const isAllSelected =
-    list.filtered.length > 0 && list.filtered.every((c) => selectedIds.has(c.id));
+    list.pageRows.length > 0 &&
+    list.pageRows.every((community) => selectedIds.has(community.id));
 
   const isSomeSelected =
-    list.filtered.some((c) => selectedIds.has(c.id)) && !isAllSelected;
+    list.pageRows.some((community) => selectedIds.has(community.id)) && !isAllSelected;
 
   const handleSelectAll = (checked: boolean) => {
-    setSelectedIds(checked ? new Set(list.filtered.map((c) => c.id)) : new Set());
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      list.pageRows.forEach((community) =>
+        checked ? next.add(community.id) : next.delete(community.id),
+      );
+      return next;
+    });
   };
 
   const handleSelectOne = (id: number) => {
@@ -179,6 +191,9 @@ export default function CommunityManagementClient({
         currentCommunity ? prev.map((c) => (c.id === saved.id ? saved : c)) : [...prev, saved],
       );
       closeModal();
+      adminToast.success(
+        `${adminToastTarget(saved.name, "커뮤니티")}을(를) ${currentCommunity ? "수정" : "등록"}했습니다.`,
+      );
       router.refresh();
     } catch (error) {
       console.error(error);
@@ -189,7 +204,6 @@ export default function CommunityManagementClient({
   };
 
   const requestDelete = (ids: number[], name: string) => {
-    setBannerError(null);
     setDeleteError(null);
     setDeleteTarget({ ids, name });
   };
@@ -212,6 +226,9 @@ export default function CommunityManagementClient({
       setCommunities((prev) => prev.filter((c) => !removed.has(c.id)));
       setSelectedIds((prev) => new Set([...prev].filter((id) => !removed.has(id))));
       setDeleteTarget(null);
+      adminToast.success(
+        `${adminToastTarget(deleteTarget.name, "커뮤니티")}을(를) 삭제했습니다. 휴지통에서 복구할 수 있습니다.`,
+      );
       router.refresh();
     } catch (error) {
       console.error(error);
@@ -247,6 +264,7 @@ export default function CommunityManagementClient({
           .filter((c): c is VocaCommunity => c !== null),
       );
       setOrderMode(false);
+      adminToast.success("커뮤니티 순서를 저장했습니다.");
       router.refresh();
     } catch (error) {
       console.error(error);
@@ -291,6 +309,7 @@ export default function CommunityManagementClient({
       >
         <button
           type="button"
+          data-admin-order-trigger
           onClick={() => setOrderMode(true)}
           disabled={communities.length < 2}
           className="admin-btn"
@@ -309,11 +328,6 @@ export default function CommunityManagementClient({
           requestDelete([...selectedIds], `선택한 ${selectedIds.size}개 항목`)
         }
       />
-      {bannerError && (
-        <div className="mb-3.5">
-          <AdminError error={bannerError} />
-        </div>
-      )}
 
       <AdminPanel>
         {list.pageRows.length === 0 ? (
@@ -328,8 +342,8 @@ export default function CommunityManagementClient({
                       checked={isAllSelected}
                       indeterminate={isSomeSelected}
                       onChange={handleSelectAll}
-                      ariaLabel={list.isFiltered ? "검색·필터 결과 전체 선택" : "전체 선택"}
-                      className="h-[18px] w-[18px] cursor-pointer accent-miku-400"
+                      ariaLabel="현재 페이지 전체 선택"
+                      className="h-6 w-6 cursor-pointer accent-miku-400"
                     />
                   </th>
                   <th>이름</th>
@@ -357,11 +371,12 @@ export default function CommunityManagementClient({
               checked: isAllSelected,
               indeterminate: isSomeSelected,
               onChange: handleSelectAll,
-              label: list.isFiltered ? "검색·필터 결과 전체 선택" : "전체 선택",
+              label: "현재 페이지 전체 선택",
             }}
             items={list.pageRows.map((community) => ({
               key: community.id,
               title: community.name,
+              itemName: community.name,
               meta: (
                 <span className="min-w-0 truncate">
                   {community.description ||
@@ -462,7 +477,7 @@ export default function CommunityManagementClient({
         open={deleteTarget !== null}
         title="커뮤니티 삭제"
         targetName={deleteTarget?.name}
-        description="삭제하시겠습니까? 메인 커뮤니티 섹션에서 사라지며 되돌릴 수 없습니다."
+        description="삭제하시겠습니까? 메인 커뮤니티 섹션에서 사라지며, 휴지통으로 이동해 관리자가 복구할 수 있습니다."
         loading={deleting}
         error={deleteError}
         onCancel={() => setDeleteTarget(null)}

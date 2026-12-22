@@ -209,7 +209,7 @@ export default function PlaylistCardFeatured({
             <button
               type="button"
               onClick={() => moveSlide(-1)}
-              aria-label="이전 대표 트랙"
+              aria-label={`${playlistTitle} 이전 대표 트랙`}
               className={`${arrowClassName} left-1`}
             >
               <ChevronLeft className="h-9 w-9" strokeWidth={2.5} aria-hidden />
@@ -217,7 +217,7 @@ export default function PlaylistCardFeatured({
             <button
               type="button"
               onClick={() => moveSlide(1)}
-              aria-label="다음 대표 트랙"
+              aria-label={`${playlistTitle} 다음 대표 트랙`}
               className={`${arrowClassName} right-1`}
             >
               <ChevronRight className="h-9 w-9" strokeWidth={2.5} aria-hidden />

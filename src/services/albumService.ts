@@ -1,4 +1,5 @@
 import prisma from '@/lib/prisma';
+import { isTransientStatus, withRetry } from '@/lib/fetchWithRetry';
 import { unstable_cache } from 'next/cache';
 
 /**
@@ -126,33 +127,46 @@ async function fetchVocaDbAlbum(
     `https://vocadb.net/api/albums/${vocadbId}` +
     '?fields=MainPicture,Artists,WebLinks,Tracks&lang=Default';
 
-  const retryDelaysMs = [800, 2000];
-  let lastError: unknown = null;
-  for (let attempt = 0; attempt <= retryDelaysMs.length; attempt++) {
-    if (attempt > 0) {
-      await new Promise((resolve) =>
-        setTimeout(resolve, retryDelaysMs[attempt - 1]),
+  // 일시 오류(403/429/5xx·네트워크·깨진 응답)만 공통 재시도로 다시 시도하고,
+  // 404는 null, 그 외 4xx는 바로 throw한다.
+  return withRetry(
+    async () => {
+      const res = await fetch(url, {
+        headers: VOCADB_HEADERS,
+        cache: 'no-store',
+        signal: AbortSignal.timeout(8000),
+      });
+      if (res.status === 404) return null;
+      if (res.ok) {
+        const data: unknown = await res.json();
+        if (
+          !data ||
+          typeof data !== 'object' ||
+          typeof (data as { name?: unknown }).name !== 'string'
+        ) {
+          // 형태가 깨진 응답은 실패로 취급해 캐시에 남기지 않는다.
+          throw new Error(
+            `VocaDB album response has unexpected shape: ${vocadbId}`,
+          );
+        }
+        return data as VocaDbAlbumResponse;
+      }
+      const body = await res.text().catch(() => '');
+      console.error(
+        `VocaDB 앨범 조회 실패 (${vocadbId}): ${res.status} ${res.statusText}`,
+        body.slice(0, 500),
       );
-    }
-    let res: Response;
-    try {
-      res = await fetch(url, { headers: VOCADB_HEADERS, cache: 'no-store' });
-    } catch (error) {
-      lastError = error;
-      continue;
-    }
-    if (res.status === 404) return null;
-    if (res.ok) return (await res.json()) as VocaDbAlbumResponse;
-    const body = await res.text().catch(() => '');
-    console.error(
-      `VocaDB 앨범 조회 실패 (${vocadbId}, 시도 ${attempt + 1}): ${res.status} ${res.statusText}`,
-      body.slice(0, 500),
-    );
-    lastError = new Error(`VocaDB album fetch failed: ${res.status}`);
-    // 일시 오류만 재시도한다. 그 외 4xx는 바로 실패로 처리한다.
-    if (res.status !== 403 && res.status !== 429 && res.status < 500) break;
-  }
-  throw lastError ?? new Error(`VocaDB album fetch failed: ${vocadbId}`);
+      const error = new Error(`VocaDB album fetch failed: ${res.status}`);
+      if (!isTransientStatus(res.status)) {
+        // 영구 오류는 재시도 없이 바로 실패로 처리한다.
+        (error as Error & { permanent?: boolean }).permanent = true;
+      }
+      throw error;
+    },
+    [800, 2000],
+    (error) =>
+      !(error as Error & { permanent?: boolean })?.permanent,
+  );
 }
 
 // 앨범 메타데이터는 ID별로 캐시한다. 한 앨범의 일시 실패가
@@ -167,6 +181,23 @@ const getVocaDbAlbumData = unstable_cache(
   { revalidate: 21600, tags: ['voca-album-data'] },
 );
 
+/**
+ * VocaDB 앨범명·아티스트만 조회한다 (휴지통·감사 로그 라벨용).
+ * 실패하면 null을 돌려 호출부가 ID 표기로 폴백하게 한다.
+ */
+export async function getVocaDbAlbumName(
+  vocadbId: number,
+): Promise<{ name: string; artistString: string } | null> {
+  try {
+    const data = await getVocaDbAlbumData(vocadbId);
+    return data
+      ? { name: data.name, artistString: data.artistString ?? "" }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 function mapAlbum(
   row: VocaAlbumRow,
   data: VocaDbAlbumResponse,
@@ -180,7 +211,7 @@ function mapAlbum(
     if (/itunes|mora|amazon|recochoku|ototoy/.test(text)) return 3;
     return 4;
   };
-  const sortedLinks = [...(data.webLinks ?? [])].sort(
+  const sortedLinks = [...(Array.isArray(data.webLinks) ? data.webLinks : [])].sort(
     (a, b) => linkRank(a) - linkRank(b),
   );
   const links: AlbumLink[] = [];
@@ -208,7 +239,7 @@ function mapAlbum(
     comment: row.comment,
     isFeatured: row.is_featured,
     order: row.order,
-    tracks: (data.tracks ?? []).map((track) => ({
+    tracks: (Array.isArray(data.tracks) ? data.tracks : []).map((track) => ({
       name: track.name,
       artistString: track.song?.artistString ?? '',
       lengthSeconds: track.song?.lengthSeconds ?? null,

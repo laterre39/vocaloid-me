@@ -1,8 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { revalidateTag, revalidatePath } from "next/cache";
-import { normalizeYouTubePlaylistId } from "@/lib/validation";
+import {
+  isOptionalBoundedString,
+  isRequiredBoundedString,
+  normalizeYouTubePlaylistId,
+  parseIntId,
+  prismaErrorMessage,
+  prismaErrorStatus,
+  TEXT_LIMITS,
+} from "@/lib/validation";
 import { requirePermission } from "@/lib/adminAuth";
+import { softDeleteResources } from "@/lib/softDelete";
 
 // 플레이리스트 수정
 export async function PATCH(
@@ -16,16 +25,35 @@ export async function PATCH(
 
   try {
     const { id } = await params;
+    const playlistDbId = parseIntId(id);
+    if (playlistDbId === null) {
+      return NextResponse.json({ message: "잘못된 항목입니다." }, { status: 400 });
+    }
     const body = await request.json();
     const { playlistId, platform, name, description, creator, isSlider } = body;
+
+    if (
+      (name !== undefined && !isRequiredBoundedString(name, TEXT_LIMITS.name)) ||
+      !isOptionalBoundedString(description, TEXT_LIMITS.description) ||
+      !isOptionalBoundedString(creator, TEXT_LIMITS.creator) ||
+      (isSlider !== undefined && typeof isSlider !== "boolean") ||
+      (playlistId !== undefined &&
+        (typeof playlistId !== "string" ||
+          playlistId.length > TEXT_LIMITS.url))
+    ) {
+      return NextResponse.json({ message: "입력값이 올바르지 않습니다." }, { status: 400 });
+    }
 
     // 기존 스포티파이 항목의 값 유지는 허용하되, 새로 스포티파이로 바꾸지는 못한다.
     if (platform !== "youtube") {
       const existing = await prisma.vocaPlaylist.findUnique({
-        where: { id: Number(id) },
+        where: { id: playlistDbId },
         select: { platform: true },
       });
-      if (!existing || existing.platform !== platform) {
+      if (!existing) {
+        return NextResponse.json({ message: "항목을 찾을 수 없습니다." }, { status: 404 });
+      }
+      if (existing.platform !== platform) {
         return NextResponse.json({ message: "유튜브 플레이리스트만 등록할 수 있습니다." }, { status: 400 });
       }
     }
@@ -42,7 +70,7 @@ export async function PATCH(
     }
 
     const updatedPlaylist = await prisma.vocaPlaylist.update({
-      where: { id: Number(id) },
+      where: { id: playlistDbId },
       data: {
         playlist_id: normalizedId,
         platform,
@@ -60,6 +88,13 @@ export async function PATCH(
     return NextResponse.json(updatedPlaylist);
   } catch (error) {
     console.error("Error updating playlist:", error);
+    const status = prismaErrorStatus(error);
+    if (status) {
+      return NextResponse.json(
+        { message: prismaErrorMessage(status) },
+        { status },
+      );
+    }
     return NextResponse.json({ message: "플레이리스트 수정에 실패했습니다." }, { status: 500 });
   }
 }
@@ -76,10 +111,15 @@ export async function DELETE(
 
   try {
     const { id } = await params;
+    const playlistDbId = parseIntId(id);
+    if (playlistDbId === null) {
+      return NextResponse.json({ message: "잘못된 항목입니다." }, { status: 400 });
+    }
 
-    await prisma.vocaPlaylist.delete({
-      where: { id: Number(id) },
-    });
+    const deletedCount = await softDeleteResources("playlists", [playlistDbId], session.user);
+    if (deletedCount === 0) {
+      return NextResponse.json({ message: "항목을 찾을 수 없습니다." }, { status: 404 });
+    }
 
     revalidateTag("voca-playlists");
     revalidateTag("playlist-tracks");

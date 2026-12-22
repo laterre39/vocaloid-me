@@ -20,6 +20,7 @@ import {
   adminErrorMessage,
   useAdminList,
 } from "@/components/admin/AdminUI";
+import { adminToast, adminToastTarget } from "@/components/admin/AdminToast";
 
 interface VocaNews {
   id: number;
@@ -169,6 +170,9 @@ export default function NewsManagementClient({
           : [saved, ...prev],
       );
       closeModal();
+      adminToast.success(
+        `${adminToastTarget(saved.title_kr || saved.title_jp, "뉴스")}을(를) ${currentNews ? "수정" : "등록"}했습니다.`,
+      );
       router.refresh();
     } catch {
       setFormError("저장에 실패했습니다. 네트워크 상태를 확인해 주세요.");
@@ -201,6 +205,9 @@ export default function NewsManagementClient({
         return next;
       });
       setDeleteTarget(null);
+      adminToast.success(
+        `${adminToastTarget(deleteTarget.name, "뉴스")}을(를) 삭제했습니다. 휴지통에서 복구할 수 있습니다.`,
+      );
       router.refresh();
     } catch {
       setDeleteError("삭제에 실패했습니다. 네트워크 상태를 확인해 주세요.");
@@ -501,7 +508,7 @@ export default function NewsManagementClient({
         open={deleteTarget !== null}
         title="뉴스 삭제"
         targetName={deleteTarget?.name}
-        description="삭제하시겠습니까? 삭제한 뉴스는 되돌릴 수 없습니다."
+        description="삭제하시겠습니까? 휴지통으로 이동하며 관리자가 복구할 수 있습니다."
         loading={deleteLoading}
         error={deleteError}
         onCancel={() => setDeleteTarget(null)}

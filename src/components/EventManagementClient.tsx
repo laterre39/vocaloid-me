@@ -19,7 +19,9 @@ import {
   AdminToolbar,
   adminErrorMessage,
   useAdminList,
+  useAutoOpenCreate,
 } from "@/components/admin/AdminUI";
+import { adminToast, adminToastTarget } from "@/components/admin/AdminToast";
 
 interface VocaEvent {
   id: number;
@@ -30,7 +32,7 @@ interface VocaEvent {
   comment: string | null;
 }
 
-const checkboxClass = "h-[18px] w-[18px] cursor-pointer";
+const checkboxClass = "h-6 w-6 cursor-pointer";
 
 type EventStatus = "예정" | "진행 중" | "종료";
 
@@ -104,6 +106,7 @@ export default function EventManagementClient({
     (event) => `${event.name} ${event.comment ?? ""} ${event.url}`,
     (event, filter) =>
       filter === "전체" || eventStatus(event, today) === filter,
+    () => setSelectedIds(new Set()),
   );
 
   const isAllSelected =
@@ -149,6 +152,7 @@ export default function EventManagementClient({
     setFormError(null);
     setIsModalOpen(true);
   };
+  useAutoOpenCreate(() => openModal());
 
   const closeModal = () => {
     endDateTouchedRef.current = false;
@@ -161,6 +165,15 @@ export default function EventManagementClient({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (loading) return;
+    // 종료일이 시작일보다 빠르면 서버까지 보내지 않고 바로 안내한다.
+    if (
+      formData.startDate &&
+      formData.endDate &&
+      formData.endDate < formData.startDate
+    ) {
+      setFormError("종료일은 시작일보다 빠를 수 없습니다.");
+      return;
+    }
     setLoading(true);
     setFormError(null);
     try {
@@ -185,6 +198,9 @@ export default function EventManagementClient({
           : [saved, ...prev],
       );
       closeModal();
+      adminToast.success(
+        `${adminToastTarget(saved.name, "이벤트")}을(를) ${currentEvent ? "수정" : "등록"}했습니다.`,
+      );
       router.refresh();
     } catch {
       setFormError("저장에 실패했습니다. 네트워크 상태를 확인해 주세요.");
@@ -217,6 +233,9 @@ export default function EventManagementClient({
         return next;
       });
       setDeleteTarget(null);
+      adminToast.success(
+        `${adminToastTarget(deleteTarget.name, "이벤트")}을(를) 삭제했습니다. 휴지통에서 복구할 수 있습니다.`,
+      );
       router.refresh();
     } catch {
       setDeleteError("삭제에 실패했습니다. 네트워크 상태를 확인해 주세요.");
@@ -339,6 +358,7 @@ export default function EventManagementClient({
                   </td>
                   <td>
                     <AdminRowActions
+                      itemName={event.name}
                       onEdit={() => openModal(event)}
                       onDelete={() => {
                         setDeleteError(null);
@@ -360,6 +380,7 @@ export default function EventManagementClient({
             items={list.pageRows.map((event) => ({
               key: event.id,
               title: event.name,
+              itemName: event.name,
               meta: (
                 <>
                   {ddayBadge(event)}
@@ -512,7 +533,7 @@ export default function EventManagementClient({
         open={deleteTarget !== null}
         title="이벤트 삭제"
         targetName={deleteTarget?.name}
-        description="삭제하시겠습니까? 이벤트 일정에서 삭제되며 되돌릴 수 없습니다."
+        description="삭제하시겠습니까? 이벤트 일정에서 사라지며, 휴지통으로 이동해 관리자가 복구할 수 있습니다."
         loading={deleteLoading}
         error={deleteError}
         onCancel={() => setDeleteTarget(null)}

@@ -7,7 +7,7 @@
  * 커뮤니티·사이트·플레이리스트(전체)와 앨범(추천 노출만)이 공통으로 쓴다.
  */
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, GripVertical, Save } from "lucide-react";
 import {
   DndContext,
@@ -26,7 +26,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { AdminBadge, AdminError } from "@/components/admin/AdminUI";
+import { AdminBadge, AdminConfirmModal, AdminError } from "@/components/admin/AdminUI";
 
 export interface AdminOrderItem {
   id: number;
@@ -60,7 +60,7 @@ function OrderRow({
   };
 
   const moveBtn =
-    "grid h-9 w-9 flex-none place-items-center rounded-[9px] text-[var(--muted)] transition-colors hover:bg-[var(--mint-chip)] hover:text-[var(--ink)] disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-[var(--muted)]";
+    "grid h-10 w-10 flex-none place-items-center rounded-[9px] text-[var(--muted)] transition-colors hover:bg-[var(--mint-chip)] hover:text-[var(--ink)] disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-[var(--muted)]";
 
   return (
     <li
@@ -76,7 +76,7 @@ function OrderRow({
         {...listeners}
         aria-label={`${item.title} 순서 이동`}
         title="드래그해 순서 변경"
-        className="grid h-10 w-8 flex-none cursor-grab touch-none place-items-center rounded-[9px] text-[var(--muted)] transition-colors hover:bg-[var(--mint-chip)] hover:text-[var(--ink)] active:cursor-grabbing"
+        className="grid h-10 w-10 flex-none cursor-grab touch-none place-items-center rounded-[9px] text-[var(--muted)] transition-colors hover:bg-[var(--mint-chip)] hover:text-[var(--ink)] active:cursor-grabbing"
       >
         <GripVertical className="h-5 w-5" aria-hidden />
       </button>
@@ -150,19 +150,31 @@ export function AdminOrderMode({
   const [orderedIds, setOrderedIds] = useState<number[]>(() =>
     items.map((item) => item.id),
   );
+  const [confirmingCancel, setConfirmingCancel] = useState(false);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  // 취소·저장으로 나가는 경우에만 포커스를 되돌린다.
+  // (사이드바로 다른 화면으로 이동한 경우까지 버튼으로 끌어오지 않게)
+  const exitIntentRef = useRef(false);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
+  // 진입 시 제목으로 포커스를 옮기고, 나갈 때(취소·저장) 목록 화면의
+  // 순서 조정 버튼으로 되돌린다. 버튼은 모드 전환으로 다시 마운트되므로
+  // data 속성으로 찾아 다음 프레임에 포커스한다.
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !saving) onCancel();
+    headingRef.current?.focus();
+    return () => {
+      if (!exitIntentRef.current) return;
+      requestAnimationFrame(() => {
+        document
+          .querySelector<HTMLElement>("[data-admin-order-trigger]")
+          ?.focus();
+      });
     };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onCancel, saving]);
+  }, []);
 
   const itemById = useMemo(
     () => new Map(items.map((item) => [item.id, item])),
@@ -172,6 +184,37 @@ export function AdminOrderMode({
     .map((id) => itemById.get(id))
     .filter((item): item is AdminOrderItem => item !== undefined);
   const isChanged = orderedIds.some((id, index) => id !== items[index]?.id);
+
+  // 변경이 있으면 취소(버튼·ESC) 전에 확인을 거친다.
+  const requestCancel = () => {
+    if (saving) return;
+    if (isChanged) {
+      setConfirmingCancel(true);
+    } else {
+      exitIntentRef.current = true;
+      onCancel();
+    }
+  };
+
+  // 저장이 실패해 모드에 남아 있으면 나가기 의도를 되돌린다.
+  useEffect(() => {
+    if (!saving) exitIntentRef.current = false;
+  }, [saving]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || saving || confirmingCancel) return;
+      // 키보드 드래그 중 ESC는 드래그 취소가 먼저다.
+      if (document.activeElement?.getAttribute("aria-pressed") === "true") {
+        return;
+      }
+      requestCancel();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+    // requestCancel은 isChanged·saving·onCancel에만 의존한다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isChanged, saving, confirmingCancel, onCancel]);
 
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
@@ -197,7 +240,7 @@ export function AdminOrderMode({
     <>
       <button
         type="button"
-        onClick={onCancel}
+        onClick={requestCancel}
         disabled={saving}
         className="admin-btn"
       >
@@ -205,7 +248,10 @@ export function AdminOrderMode({
       </button>
       <button
         type="button"
-        onClick={() => onSave(orderedIds)}
+        onClick={() => {
+          exitIntentRef.current = true;
+          onSave(orderedIds);
+        }}
         disabled={saving || !isChanged}
         className="admin-btn admin-btn-primary"
       >
@@ -219,7 +265,11 @@ export function AdminOrderMode({
     <div>
       <div className="mb-[18px] flex flex-wrap items-end gap-4">
         <div>
-          <h1 className="flex items-center gap-2.5 text-[23px] font-extrabold tracking-[-0.03em] text-[var(--ink)] sm:text-[27px]">
+          <h1
+            ref={headingRef}
+            tabIndex={-1}
+            className="flex items-center gap-2.5 text-[23px] font-extrabold tracking-[-0.03em] text-[var(--ink)] outline-none sm:text-[27px]"
+          >
             <span
               className="h-[9px] w-[9px] flex-none rounded-full bg-miku-400"
               aria-hidden
@@ -269,6 +319,20 @@ export function AdminOrderMode({
       {orderedItems.length > 8 && (
         <div className="mt-4 flex justify-end gap-2">{actions}</div>
       )}
+
+      <AdminConfirmModal
+        open={confirmingCancel}
+        title="변경한 순서를 버리시겠습니까?"
+        description="저장하지 않은 순서 변경이 사라지고 원래 순서로 돌아갑니다."
+        confirmLabel="버리고 나가기"
+        loadingLabel="나가는 중..."
+        onCancel={() => setConfirmingCancel(false)}
+        onConfirm={() => {
+          setConfirmingCancel(false);
+          exitIntentRef.current = true;
+          onCancel();
+        }}
+      />
     </div>
   );
 }

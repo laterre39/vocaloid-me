@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import PlaylistsClient from '@/components/PlaylistsClient';
 import { Metadata } from "next";
 import { createPageMetadata } from '@/lib/seo';
@@ -16,8 +17,10 @@ export default async function PlaylistsPage() {
   const playlists = await getVocaPlaylists();
 
   return (
-    <main>
-      <PlaylistsClient playlists={playlists} />
-    </main>
+    <div>
+      <Suspense>
+        <PlaylistsClient playlists={playlists} />
+      </Suspense>
+    </div>
   );
 }

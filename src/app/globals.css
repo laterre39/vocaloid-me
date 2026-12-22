@@ -274,57 +274,6 @@
     }
   }
 
-  /* 티켓 절취선 */
-  .ticket-perforation {
-    background-image: linear-gradient(
-      to bottom,
-      var(--line) 55%,
-      transparent 45%
-    );
-    background-size: 1px 10px;
-    background-repeat: repeat-y;
-    width: 1px;
-  }
-
-  @media (max-width: 639px) {
-    .ticket-perforation {
-      background-image: linear-gradient(
-        to right,
-        var(--line) 55%,
-        transparent 45%
-      );
-      background-size: 10px 1px;
-      background-repeat: repeat-x;
-      width: auto;
-      height: 1px;
-    }
-  }
-
-  /* Swiper 기본 내비게이션/페이지네이션은 커스텀 컨트롤로 대체 */
-  .custom-swiper {
-    --swiper-theme-color: var(--color-miku-400);
-  }
-
-  /* 섹션 간격 스케일: 모바일 3rem / 데스크톱 4rem */
-  .section-spacing {
-    padding-block: 3rem;
-  }
-
-  .section-stack {
-    display: flex;
-    flex-direction: column;
-    gap: 3rem;
-  }
-
-  @media (min-width: 768px) {
-    .section-spacing {
-      padding-block: 4rem;
-    }
-
-    .section-stack {
-      gap: 4rem;
-    }
-  }
 }
 
 @layer components {
@@ -339,13 +288,13 @@
     @apply border-[var(--danger-solid)] bg-[var(--danger-solid)] text-[var(--danger-solid-ink)] hover:border-[var(--danger-solid-hover)] hover:bg-[var(--danger-solid-hover)];
   }
   .admin-small-btn {
-    @apply min-h-9 shrink-0 whitespace-nowrap rounded-lg border-[1.5px] border-[var(--line)] bg-[var(--card)] px-[11px] text-[13px] font-semibold text-[var(--ink)] transition-colors hover:border-miku-400 hover:text-[var(--accent)];
+    @apply min-h-10 shrink-0 whitespace-nowrap rounded-lg border-[1.5px] border-[var(--line)] bg-[var(--card)] px-[11px] text-[13px] font-semibold text-[var(--ink)] transition-colors hover:border-miku-400 hover:text-[var(--accent)] min-[821px]:min-h-9;
   }
   .admin-small-btn-danger:hover {
     @apply border-[var(--danger)] text-[var(--danger-ink)];
   }
   .admin-input {
-    @apply h-10 w-full rounded-[10px] border-[1.5px] border-[var(--line)] bg-[var(--card)] px-3.5 text-sm text-[var(--ink)] placeholder:text-[var(--muted)] focus:border-miku-400 focus:outline-none;
+    @apply h-10 w-full rounded-[10px] border-[1.5px] border-[var(--line)] bg-[var(--card)] px-3.5 text-base text-[var(--ink)] placeholder:text-[var(--muted)] focus:border-miku-400 focus:outline-none min-[821px]:text-sm;
   }
   textarea.admin-input {
     @apply h-auto px-[13px] py-[11px] leading-[1.55];

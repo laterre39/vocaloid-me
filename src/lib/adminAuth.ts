@@ -1,10 +1,6 @@
-import { getServerSession, type Session } from "next-auth";
-import { authOptions } from "@/lib/auth";
-import {
-  hasAnyPermission,
-  hasPermission,
-  type AdminPermission,
-} from "@/lib/permissions";
+import type { Session } from "next-auth";
+import { getCachedSession } from "@/lib/session";
+import { hasPermission, type AdminPermission } from "@/lib/permissions";
 
 /**
  * 해당 기능 권한이 있는 세션만 반환한다. 없으면 null.
@@ -13,12 +9,6 @@ import {
 export async function requirePermission(
   permission: AdminPermission,
 ): Promise<Session | null> {
-  const session = await getServerSession(authOptions);
+  const session = await getCachedSession();
   return hasPermission(session?.user, permission) ? session : null;
-}
-
-/** 대시보드처럼 권한이 하나라도 있으면 되는 화면용. */
-export async function requireAnyPermission(): Promise<Session | null> {
-  const session = await getServerSession(authOptions);
-  return hasAnyPermission(session?.user) ? session : null;
 }

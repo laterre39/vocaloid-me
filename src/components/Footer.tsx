@@ -78,7 +78,7 @@ function FooterModal({
                 ))}
               </p>
             </div>
-            <button type="button" onClick={onClose} aria-label="닫기"
+            <button type="button" onClick={onClose} aria-label={`${title} 닫기`}
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-[1.5px] border-[var(--ink-strong)] bg-white/70 transition hover:bg-miku-400 hover:text-miku-ink dark:bg-black/20">
               <X className="h-5 w-5" aria-hidden />
             </button>

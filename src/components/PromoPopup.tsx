@@ -56,93 +56,92 @@ function PromoPopupPanel({
     'flex min-h-11 flex-1 items-center justify-center rounded-full bg-miku-400 px-4 py-2.5 text-sm font-extrabold text-miku-ink transition-colors hover:bg-miku-300';
 
   return (
-    <div ref={trapRef} className="contents">
-      <AnimatedOverlay
-        variant="sheet"
-        onBackdropClick={() => onCloseForVisit(popup.id)}
-        // 생일 팝업(z-50)보다 위에 쌓아 겹침 순서를 명확히 한다. 폭죽 캔버스(z-60)는 그 위를 지난다.
-        backdropClassName="fixed inset-0 z-[55] flex items-end justify-center bg-black/50 sm:items-center sm:p-4"
-        panelRole="dialog"
-        panelAriaLabel={popup.title}
-        panelClassName="relative max-h-[92dvh] w-full overflow-y-auto rounded-t-[1.75rem] border-[1.5px] border-neutral-300 bg-[var(--card)] shadow-2xl dark:border-[var(--line)] sm:max-w-md sm:rounded-[1.75rem]"
-      >
-        {/* 모바일 바텀시트 손잡이 */}
-        <span
-          aria-hidden
-          className="mx-auto mt-2.5 block h-1 w-10 rounded-full bg-[var(--line)] sm:hidden"
-        />
-        {popup.imageUrl && !imageFailed && (
-          // 좌우 본문 여백(px-6)과 같은 여백을 위쪽에도 둬 이미지가 상단에 붙지 않게 한다.
-          // 모바일은 바텀시트 손잡이가 위에 있어 pt-3만 더하면 전체 상단 여백이 좌우와 비슷해진다.
-          <div className="px-6 pt-3 sm:pt-6">
-            {/* 어드민이 넣는 임의 https 이미지라 next/image 도메인 제한을 피한다 */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={popup.imageUrl}
-              alt=""
-              className="mx-auto block h-auto max-h-[50dvh] min-h-40 w-full rounded-2xl object-contain"
-              onError={() => setImageFailed(true)}
-            />
-          </div>
+    <AnimatedOverlay
+      panelRef={trapRef}
+      variant="sheet"
+      onBackdropClick={() => onCloseForVisit(popup.id)}
+      // 생일 팝업(z-50)보다 위에 쌓아 겹침 순서를 명확히 한다. 폭죽 캔버스(z-60)는 그 위를 지난다.
+      backdropClassName="fixed inset-0 z-[55] flex items-end justify-center bg-black/50 sm:items-center sm:p-4"
+      panelRole="dialog"
+      panelAriaLabel={popup.title}
+      panelClassName="relative max-h-[92dvh] w-full overflow-y-auto rounded-t-[1.75rem] border-[1.5px] border-neutral-300 bg-[var(--card)] shadow-2xl dark:border-[var(--line)] sm:max-w-md sm:rounded-[1.75rem]"
+    >
+      {/* 모바일 바텀시트 손잡이 */}
+      <span
+        aria-hidden
+        className="mx-auto mt-2.5 block h-1 w-10 rounded-full bg-[var(--line)] sm:hidden"
+      />
+      {popup.imageUrl && !imageFailed && (
+        // 좌우 본문 여백(px-6)과 같은 여백을 위쪽에도 둬 이미지가 상단에 붙지 않게 한다.
+        // 모바일은 바텀시트 손잡이가 위에 있어 pt-3만 더하면 전체 상단 여백이 좌우와 비슷해진다.
+        <div className="px-6 pt-3 sm:pt-6">
+          {/* 어드민이 넣는 임의 https 이미지라 next/image 도메인 제한을 피한다 */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={popup.imageUrl}
+            alt=""
+            className="mx-auto block h-auto max-h-[50dvh] min-h-40 w-full rounded-2xl object-contain"
+            onError={() => setImageFailed(true)}
+          />
+        </div>
+      )}
+      <div className="px-6 pb-6 pt-5">
+        <h2 className="text-xl font-black tracking-tight text-neutral-900 dark:text-neutral-50">
+          {popup.title}
+        </h2>
+        {popup.description && (
+          <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-neutral-600 dark:text-neutral-300">
+            {popup.description}
+          </p>
         )}
-        <div className="px-6 pb-6 pt-5">
-          <h2 className="text-xl font-black tracking-tight text-neutral-900 dark:text-neutral-50">
-            {popup.title}
-          </h2>
-          {popup.description && (
-            <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-neutral-600 dark:text-neutral-300">
-              {popup.description}
-            </p>
-          )}
-          <div className="mt-6 flex gap-2">
-            <button
-              type="button"
-              onClick={() => onHideForToday(popup.id)}
-              className="min-h-11 flex-1 rounded-full border-[1.5px] border-neutral-300 px-4 py-2.5 text-sm font-semibold text-neutral-600 transition-colors hover:border-miku-400 hover:text-miku-600 dark:border-[var(--line)] dark:text-neutral-300 dark:hover:text-miku-400"
-            >
-              오늘 하루 그만보기
-            </button>
-            {popup.linkUrl ? (
-              isExternalLink ? (
-                <a
-                  href={popup.linkUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => onCloseForVisit(popup.id)}
-                  className={primaryButtonClass}
-                >
-                  {popup.buttonLabel}
-                </a>
-              ) : (
-                <Link
-                  href={popup.linkUrl}
-                  onClick={() => onCloseForVisit(popup.id)}
-                  className={primaryButtonClass}
-                >
-                  {popup.buttonLabel}
-                </Link>
-              )
-            ) : (
-              <button
-                type="button"
+        <div className="mt-6 flex gap-2">
+          <button
+            type="button"
+            onClick={() => onHideForToday(popup.id)}
+            className="min-h-11 flex-1 rounded-full border-[1.5px] border-neutral-300 px-4 py-2.5 text-sm font-semibold text-neutral-600 transition-colors hover:border-miku-400 hover:text-miku-600 dark:border-[var(--line)] dark:text-neutral-300 dark:hover:text-miku-400"
+          >
+            오늘 하루 그만보기
+          </button>
+          {popup.linkUrl ? (
+            isExternalLink ? (
+              <a
+                href={popup.linkUrl}
+                target="_blank"
+                rel="noopener noreferrer"
                 onClick={() => onCloseForVisit(popup.id)}
                 className={primaryButtonClass}
               >
                 {popup.buttonLabel}
-              </button>
-            )}
-          </div>
+              </a>
+            ) : (
+              <Link
+                href={popup.linkUrl}
+                onClick={() => onCloseForVisit(popup.id)}
+                className={primaryButtonClass}
+              >
+                {popup.buttonLabel}
+              </Link>
+            )
+          ) : (
+            <button
+              type="button"
+              onClick={() => onCloseForVisit(popup.id)}
+              className={primaryButtonClass}
+            >
+              {popup.buttonLabel}
+            </button>
+          )}
         </div>
-        <button
-          type="button"
-          onClick={() => onCloseForVisit(popup.id)}
-          aria-label="팝업 닫기"
-          className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-full text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-neutral-700 dark:hover:bg-white/10 dark:hover:text-neutral-200"
-        >
-          <X className="h-5 w-5" aria-hidden />
-        </button>
-      </AnimatedOverlay>
-    </div>
+      </div>
+      <button
+        type="button"
+        onClick={() => onCloseForVisit(popup.id)}
+        aria-label="팝업 닫기"
+        className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-full text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-neutral-700 dark:hover:bg-white/10 dark:hover:text-neutral-200"
+      >
+        <X className="h-5 w-5" aria-hidden />
+      </button>
+    </AnimatedOverlay>
   );
 }
 

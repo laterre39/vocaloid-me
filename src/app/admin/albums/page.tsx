@@ -1,6 +1,5 @@
-import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
-import { authOptions } from "@/lib/auth";
+import { getCachedSession } from "@/lib/session";
 import { getAlbumDelegate, getVocaAlbums } from "@/services/albumService";
 import AlbumManagementClient, {
   type AlbumRow,
@@ -12,7 +11,7 @@ import { hasPermission } from "@/lib/permissions";
 export const preferredRegion = "icn1";
 
 export default async function AlbumManagementPage() {
-  const session = await getServerSession(authOptions);
+  const session = await getCachedSession();
 
   if (!hasPermission(session?.user, "albums")) {
     if (!session) {

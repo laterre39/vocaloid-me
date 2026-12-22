@@ -1,9 +1,8 @@
 'use client';
 
-import { Fragment, useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import Image from 'next/image';
 import { X } from 'lucide-react';
-import confetti from 'canvas-confetti';
 import type { VocaBirthday } from '@/services/birthdayService';
 import type { BirthdayProfile } from '@/services/birthdayImageService';
 import { useModalFocusTrap } from '@/hooks/useModalFocusTrap';
@@ -24,22 +23,6 @@ interface BirthdayVocaloid {
  * "오늘 하루 그만보기" 쿠키가 있으면 표시하지 않는다.
  * 비프로덕션에서는 ?birthday-preview=1 로 쿠키를 무시하고 미리 볼 수 있다.
  */
-
-/** 팝업이 실제로 표시될 때만 마운트되어 포커스 트랩을 건다. */
-function BirthdayPopupShell({
-  onClose,
-  children,
-}: {
-  onClose: () => void;
-  children: ReactNode;
-}) {
-  const trapRef = useModalFocusTrap<HTMLDivElement>();
-  return (
-    <div ref={trapRef} onClick={onClose} className="contents">
-      {children}
-    </div>
-  );
-}
 
 /** VocaDB 프로필 이미지가 없거나 로드에 실패하면 DB 색상 원으로 대체한다. */
 function BirthdayAvatar({
@@ -95,6 +78,8 @@ export function MikuBirthdayConfetti({
   birthdays: VocaBirthday[];
   previewEnabled?: boolean;
 }) {
+  // 패널이 포털로 마운트될 때만 콜백 ref가 연결되어 트랩이 켜진다.
+  const trapRef = useModalFocusTrap<HTMLDivElement>();
   const [birthdayVocaloids, setBirthdayVocaloids] = useState<BirthdayVocaloid[]>([]);
   const [showBirthdayPopup, setShowBirthdayPopup] = useState(false);
   const [isPreview, setIsPreview] = useState(false);
@@ -208,58 +193,64 @@ export function MikuBirthdayConfetti({
       '#f2c94c',
     ];
     let rafId = 0;
+    let cancelled = false;
+    // canvas-confetti는 생일 팝업이 실제로 뜰 때만 받는다 (감사 19).
+    void import('canvas-confetti').then(({ default: confetti }) => {
+      if (cancelled) return;
 
-    // 시작 버스트: 모달 등장 순간 중앙과 양쪽에서 크게 한 번 터진다.
-    confetti({
-      particleCount: 90,
-      spread: 100,
-      startVelocity: 42,
-      origin: { x: 0.5, y: 0.45 },
-      colors,
-      zIndex: 60,
-    });
-    confetti({
-      particleCount: 55,
-      angle: 60,
-      spread: 70,
-      startVelocity: 55,
-      origin: { x: 0, y: 0.7 },
-      colors,
-      zIndex: 60,
-    });
-    confetti({
-      particleCount: 55,
-      angle: 120,
-      spread: 70,
-      startVelocity: 55,
-      origin: { x: 1, y: 0.7 },
-      colors,
-      zIndex: 60,
-    });
-
-    const frame = () => {
-      if (Date.now() > animationEnd) return;
+      // 시작 버스트: 모달 등장 순간 중앙과 양쪽에서 크게 한 번 터진다.
       confetti({
-        particleCount: 3,
+        particleCount: 90,
+        spread: 100,
+        startVelocity: 42,
+        origin: { x: 0.5, y: 0.45 },
+        colors,
+        zIndex: 60,
+      });
+      confetti({
+        particleCount: 55,
         angle: 60,
-        spread: 55,
-        origin: { x: 0 },
+        spread: 70,
+        startVelocity: 55,
+        origin: { x: 0, y: 0.7 },
         colors,
         zIndex: 60,
       });
       confetti({
-        particleCount: 3,
+        particleCount: 55,
         angle: 120,
-        spread: 55,
-        origin: { x: 1 },
+        spread: 70,
+        startVelocity: 55,
+        origin: { x: 1, y: 0.7 },
         colors,
         zIndex: 60,
       });
-      rafId = requestAnimationFrame(frame);
-    };
 
-    frame();
+      const frame = () => {
+        if (Date.now() > animationEnd) return;
+        confetti({
+          particleCount: 3,
+          angle: 60,
+          spread: 55,
+          origin: { x: 0 },
+          colors,
+          zIndex: 60,
+        });
+        confetti({
+          particleCount: 3,
+          angle: 120,
+          spread: 55,
+          origin: { x: 1 },
+          colors,
+          zIndex: 60,
+        });
+        rafId = requestAnimationFrame(frame);
+      };
+
+      frame();
+    });
     return () => {
+      cancelled = true;
       profileController.abort();
       cancelAnimationFrame(rafId);
     };
@@ -318,8 +309,9 @@ export function MikuBirthdayConfetti({
   return (
     <AnimatePresence>
       {isOpen && (
-    <BirthdayPopupShell key="birthday-popup" onClose={() => setShowBirthdayPopup(false)}>
     <AnimatedOverlay
+      key="birthday-popup"
+      panelRef={trapRef}
       variant="center"
       onBackdropClick={() => setShowBirthdayPopup(false)}
       backdropClassName="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
@@ -408,7 +400,6 @@ export function MikuBirthdayConfetti({
           <X className="h-5 w-5" aria-hidden />
         </button>
     </AnimatedOverlay>
-    </BirthdayPopupShell>
       )}
     </AnimatePresence>
   );

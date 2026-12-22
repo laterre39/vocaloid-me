@@ -1,6 +1,52 @@
 import prisma from "@/lib/prisma";
 import { unstable_cache } from "next/cache";
 
+export interface YouTubeVideoMeta {
+  title: string;
+  author: string;
+}
+
+/**
+ * YouTube oEmbed로 영상 제목·채널명을 조회한다 (어드민 목록 표시용).
+ * 삭제·비공개·잘못된 영상은 null, 네트워크 등 일시적 실패는 throw해
+ * 실패 결과가 캐시에 남지 않게 한다. 영상별 6시간 캐시.
+ */
+const getYouTubeVideoMetaCached = unstable_cache(
+  async (videoId: string): Promise<YouTubeVideoMeta | null> => {
+    const res = await fetch(
+      `https://www.youtube.com/oembed?url=${encodeURIComponent(
+        `https://www.youtube.com/watch?v=${videoId}`,
+      )}&format=json`,
+      { signal: AbortSignal.timeout(5000) },
+    );
+    if ([400, 401, 403, 404].includes(res.status)) return null;
+    if (!res.ok) throw new Error(`YouTube oEmbed ${res.status}`);
+    const data: unknown = await res.json();
+    if (!data || typeof data !== "object") return null;
+    const { title, author_name: authorName } = data as {
+      title?: unknown;
+      author_name?: unknown;
+    };
+    if (typeof title !== "string" || !title) return null;
+    return {
+      title,
+      author: typeof authorName === "string" ? authorName : "",
+    };
+  },
+  ["youtube-video-meta"],
+  { revalidate: 21600 },
+);
+
+export async function getYouTubeVideoMeta(
+  videoId: string,
+): Promise<YouTubeVideoMeta | null> {
+  try {
+    return await getYouTubeVideoMetaCached(videoId);
+  } catch {
+    return null;
+  }
+}
+
 export interface VocaPick {
   id: number;
   videoId: string;

@@ -31,11 +31,19 @@ export async function DELETE(request: NextRequest) {
       filteredIds = filteredIds.filter((id) => !adminIds.has(id));
     }
 
-    await prisma.user.deleteMany({
+    const { count } = await prisma.user.deleteMany({
       where: {
         id: { in: filteredIds },
       },
     });
+    // 본인·관리자 제외로 대상이 비어 있던 경우가 아니라면,
+    // 실제로 지워진 유저가 없을 때 404로 알린다.
+    if (count === 0 && filteredIds.length > 0) {
+      return NextResponse.json(
+        { message: "항목을 찾을 수 없습니다." },
+        { status: 404 },
+      );
+    }
 
     revalidateTag("users");
 

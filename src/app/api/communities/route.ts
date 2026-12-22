@@ -1,8 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
-import prisma from "@/lib/prisma";
+import prisma, { runWithSoftDeleteFallback } from "@/lib/prisma";
 import { revalidateTag, revalidatePath } from "next/cache";
-import { isValidIds } from "@/lib/validation";
+import {
+  isHttpsUrl,
+  isOptionalBoundedString,
+  isRequiredBoundedString,
+  isValidIds,
+  isValidOrderItems,
+  prismaErrorMessage,
+  prismaErrorStatus,
+  TEXT_LIMITS,
+} from "@/lib/validation";
 import { requirePermission } from "@/lib/adminAuth";
+import { softDeleteResources } from "@/lib/softDelete";
 
 // 목록 조회
 export async function GET() {
@@ -38,6 +48,16 @@ export async function POST(request: NextRequest) {
 
     if (!name || !url) {
       return NextResponse.json({ message: "이름과 URL을 입력해 주세요." }, { status: 400 });
+    }
+    if (
+      !isRequiredBoundedString(name, TEXT_LIMITS.name) ||
+      !isOptionalBoundedString(description, TEXT_LIMITS.description) ||
+      !isHttpsUrl(url)
+    ) {
+      return NextResponse.json(
+        { message: "커뮤니티 입력값이 올바르지 않습니다. https URL인지 확인해 주세요." },
+        { status: 400 },
+      );
     }
 
     const lastCommunity = await prisma.vocaCommunity.findFirst({
@@ -75,17 +95,19 @@ export async function PATCH(request: NextRequest) {
     const body = await request.json();
     const { items } = body;
 
-    if (!items || !Array.isArray(items)) {
+    if (!isValidOrderItems(items)) {
       return NextResponse.json({ message: "입력값이 올바르지 않습니다." }, { status: 400 });
     }
 
-    await prisma.$transaction(
-      items.map((item: { id: number; order: number }) =>
-        prisma.vocaCommunity.update({
-          where: { id: item.id },
-          data: { order: item.order },
-        })
-      )
+    await runWithSoftDeleteFallback(() =>
+      prisma.$transaction(
+        items.map((item: { id: number; order: number }) =>
+          prisma.vocaCommunity.update({
+            where: { id: item.id },
+            data: { order: item.order },
+          }),
+        ),
+      ),
     );
 
     revalidateTag("voca-communities");
@@ -94,6 +116,13 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ message: "순서 저장이 완료됐습니다." });
   } catch (error) {
     console.error("Error updating order:", error);
+    const status = prismaErrorStatus(error);
+    if (status) {
+      return NextResponse.json(
+        { message: prismaErrorMessage(status) },
+        { status },
+      );
+    }
     return NextResponse.json({ message: "순서 수정에 실패했습니다." }, { status: 500 });
   }
 }
@@ -113,11 +142,10 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ message: "삭제할 항목을 선택해 주세요." }, { status: 400 });
     }
 
-    await prisma.vocaCommunity.deleteMany({
-      where: {
-        id: { in: ids },
-      },
-    });
+    const deletedCount = await softDeleteResources("communities", ids, session.user);
+    if (deletedCount === 0) {
+      return NextResponse.json({ message: "항목을 찾을 수 없습니다." }, { status: 404 });
+    }
 
     revalidateTag("voca-communities");
     revalidatePath("/");

@@ -24,7 +24,9 @@ import {
   AdminToolbar,
   adminErrorMessage,
   useAdminList,
+  useAutoOpenCreate,
 } from "@/components/admin/AdminUI";
+import { adminToast, adminToastTarget } from "@/components/admin/AdminToast";
 
 interface VocaPlaylist {
   id: number;
@@ -37,7 +39,7 @@ interface VocaPlaylist {
   order: number;
 }
 
-const checkboxClass = "h-[18px] w-[18px] cursor-pointer";
+const checkboxClass = "h-6 w-6 cursor-pointer";
 const MAX_SLIDERS = 3;
 
 function PlaylistRow({
@@ -109,6 +111,7 @@ function PlaylistRow({
       </td>
       <td>
         <AdminRowActions
+          itemName={playlist.name}
           onEdit={() => onEdit(playlist)}
           onDelete={() => onDelete(playlist)}
         />
@@ -143,7 +146,6 @@ export default function PlaylistManagementClient({
   });
   const [loading, setLoading] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const [pageError, setPageError] = useState<string | null>(null);
   const [togglingId, setTogglingId] = useState<number | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{
     ids: number[];
@@ -174,6 +176,7 @@ export default function PlaylistManagementClient({
       if (filter === "공개 미표시") return playlist.platform !== "youtube";
       return true;
     },
+    () => setSelectedIds(new Set()),
   );
 
   const isAllSelected =
@@ -232,6 +235,7 @@ export default function PlaylistManagementClient({
     setFormError(null);
     setIsModalOpen(true);
   };
+  useAutoOpenCreate(() => openModal());
 
   const closeModal = () => {
     setIsModalOpen(false);
@@ -299,6 +303,9 @@ export default function PlaylistManagementClient({
           : [...prev, saved],
       );
       closeModal();
+      adminToast.success(
+        `${adminToastTarget(saved.name, "플레이리스트")}을(를) ${currentPlaylist ? "수정" : "등록"}했습니다.`,
+      );
       router.refresh();
     } catch {
       setFormError("저장에 실패했습니다. 네트워크 상태를 확인해 주세요.");
@@ -314,13 +321,12 @@ export default function PlaylistManagementClient({
       playlist.platform === "youtube" &&
       sliderCount >= MAX_SLIDERS
     ) {
-      setPageError(
+      adminToast.error(
         `추천 플레이리스트는 최대 ${MAX_SLIDERS}개까지만 지정할 수 있습니다. 다른 항목의 추천 노출을 끈 후 다시 시도해 주세요.`,
       );
       return;
     }
     setTogglingId(playlist.id);
-    setPageError(null);
     setPlaylists((prev) =>
       prev.map((p) =>
         p.id === playlist.id ? { ...p, is_slider: !p.is_slider } : p,
@@ -343,18 +349,21 @@ export default function PlaylistManagementClient({
         setPlaylists((prev) =>
           prev.map((p) => (p.id === playlist.id ? playlist : p)),
         );
-        setPageError(
-          await adminErrorMessage(response, "추천 노출 변경에 실패했습니다."),
+        adminToast.error(
+          `${adminToastTarget(playlist.name, "플레이리스트")} 추천 노출 변경에 실패했습니다.`,
         );
         return;
       }
+      adminToast.success(
+        `${adminToastTarget(playlist.name, "플레이리스트")} 추천 노출을 ${playlist.is_slider ? "껐" : "켰"}습니다.`,
+      );
       router.refresh();
     } catch {
       setPlaylists((prev) =>
         prev.map((p) => (p.id === playlist.id ? playlist : p)),
       );
-      setPageError(
-        "추천 노출 변경에 실패했습니다. 네트워크 상태를 확인해 주세요.",
+      adminToast.error(
+        `${adminToastTarget(playlist.name, "플레이리스트")} 추천 노출 변경에 실패했습니다. 네트워크 상태를 확인해 주세요.`,
       );
     } finally {
       setTogglingId(null);
@@ -390,6 +399,9 @@ export default function PlaylistManagementClient({
         return next;
       });
       setDeleteTarget(null);
+      adminToast.success(
+        `${adminToastTarget(deleteTarget.name, "플레이리스트")}을(를) 삭제했습니다. 휴지통에서 복구할 수 있습니다.`,
+      );
       router.refresh();
     } catch {
       setDeleteError("삭제에 실패했습니다. 네트워크 상태를 확인해 주세요.");
@@ -426,6 +438,7 @@ export default function PlaylistManagementClient({
           .filter((p): p is VocaPlaylist => p !== null),
       );
       setOrderMode(false);
+      adminToast.success("플레이리스트 순서를 저장했습니다.");
       router.refresh();
     } catch {
       setOrderError("순서 저장에 실패했습니다. 네트워크 상태를 확인해 주세요.");
@@ -474,6 +487,7 @@ export default function PlaylistManagementClient({
       >
         <button
           type="button"
+          data-admin-order-trigger
           onClick={() => setOrderMode(true)}
           disabled={playlists.length < 2}
           className="admin-btn"
@@ -503,8 +517,7 @@ export default function PlaylistManagementClient({
           })
         }
       />
-      <AdminError error={pageError} />
-      <div className={pageError ? "mt-3.5" : undefined}>
+      <div>
         <AdminPanel>
           {list.pageRows.length === 0 ? (
             <AdminEmpty message="등록된 플레이리스트가 없습니다" searching={list.isFiltered} />
@@ -559,6 +572,7 @@ export default function PlaylistManagementClient({
               items={list.pageRows.map((playlist) => ({
                 key: playlist.id,
                 title: playlist.name,
+                itemName: playlist.name,
                 meta: (
                   <>
                     <AdminBadge
@@ -642,7 +656,7 @@ export default function PlaylistManagementClient({
         <form onSubmit={handleSubmit}>
           <AdminField label="플랫폼">
             <label
-              className={`flex cursor-pointer items-center justify-center gap-2 rounded-[11px] border-[1.5px] p-3 transition-colors ${
+              className={`flex cursor-pointer items-center justify-center gap-2 rounded-[11px] border-[1.5px] p-3 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-miku-400 has-[:focus-visible]:ring-offset-2 ${
                 formData.platform === "youtube"
                   ? "border-[var(--danger)] bg-[var(--danger)]/10 text-[var(--ink)]"
                   : "border-[var(--line)] bg-[var(--card)] text-[var(--muted)] hover:text-[var(--ink)]"
@@ -656,7 +670,7 @@ export default function PlaylistManagementClient({
                 onChange={(e) =>
                   setFormData({ ...formData, platform: e.target.value })
                 }
-                className="hidden"
+                className="sr-only"
               />
               <FaYoutube className="text-xl" aria-hidden />
               <span className="text-sm font-semibold">YouTube</span>
@@ -766,7 +780,7 @@ export default function PlaylistManagementClient({
         open={deleteTarget !== null}
         title="플레이리스트 삭제"
         targetName={deleteTarget?.name}
-        description="삭제하시겠습니까? 플레이리스트 목록에서 삭제되며 되돌릴 수 없습니다."
+        description="삭제하시겠습니까? 플레이리스트 목록에서 사라지며, 휴지통으로 이동해 관리자가 복구할 수 있습니다."
         loading={deleteLoading}
         error={deleteError}
         onCancel={() => setDeleteTarget(null)}

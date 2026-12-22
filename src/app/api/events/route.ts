@@ -1,8 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { revalidateTag, revalidatePath } from "next/cache";
-import { isHttpsUrl, isValidDateValue, isValidIds } from "@/lib/validation";
+import {
+  isHttpsUrl,
+  isOptionalBoundedString,
+  isRequiredBoundedString,
+  isValidDateValue,
+  isValidIds,
+  prismaErrorMessage,
+  prismaErrorStatus,
+  TEXT_LIMITS,
+} from "@/lib/validation";
 import { requirePermission } from "@/lib/adminAuth";
+import { softDeleteResources } from "@/lib/softDelete";
 
 // 목록 조회
 export async function GET() {
@@ -37,7 +47,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ message: "필수 항목을 입력해 주세요." }, { status: 400 });
     }
     if (
-      typeof name !== "string" ||
+      !isRequiredBoundedString(name, TEXT_LIMITS.name) ||
+      !isOptionalBoundedString(comment, TEXT_LIMITS.comment) ||
       !isValidDateValue(startDate) ||
       !isValidDateValue(endDate) ||
       new Date(endDate).getTime() < new Date(startDate).getTime() ||
@@ -62,6 +73,13 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(newEvent);
   } catch (error) {
     console.error("Error creating event:", error);
+    const status = prismaErrorStatus(error);
+    if (status) {
+      return NextResponse.json(
+        { message: prismaErrorMessage(status) },
+        { status },
+      );
+    }
     return NextResponse.json({ message: "이벤트 등록에 실패했습니다." }, { status: 500 });
   }
 }
@@ -81,11 +99,10 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ message: "삭제할 항목을 선택해 주세요." }, { status: 400 });
     }
 
-    await prisma.vocaEvent.deleteMany({
-      where: {
-        id: { in: ids },
-      },
-    });
+    const deletedCount = await softDeleteResources("events", ids, session.user);
+    if (deletedCount === 0) {
+      return NextResponse.json({ message: "항목을 찾을 수 없습니다." }, { status: 404 });
+    }
 
     revalidateTag("voca-events");
     revalidatePath("/");

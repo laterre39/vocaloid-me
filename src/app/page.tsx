@@ -14,11 +14,21 @@ export const metadata: Metadata = createPageMetadata({
   keywords: ['보컬로이드 추천곡', '보컬로이드 랭킹', '신곡 랭킹', '명곡 랭킹', '하츠네 미쿠', '보컬로이드'],
 });
 
-import { YouTubeSlider } from '@/components/YouTubeSlider';
+import dynamic from 'next/dynamic';
+
+// Swiper·confetti는 초기 번들에서 분리해 필요한 화면에서만 받는다 (감사 19).
+const YouTubeSlider = dynamic(
+  () => import('@/components/YouTubeSlider').then((m) => m.YouTubeSlider),
+);
 import { MikuIntroduction } from '@/components/MikuIntroduction';
 import { EventSchedule } from '@/components/EventSchedule';
 import { RankingComponent } from '@/components/RankingComponent';
-import { MikuBirthdayConfetti } from '@/components/MikuBirthdayConfetti';
+const MikuBirthdayConfetti = dynamic(
+  () =>
+    import('@/components/MikuBirthdayConfetti').then(
+      (m) => m.MikuBirthdayConfetti,
+    ),
+);
 import { VocaloidCommunity } from '@/components/VocaloidCommunity';
 import { SectionHeader } from '@/components/SectionHeader';
 import { Marquee } from '@/components/Marquee';
@@ -30,19 +40,21 @@ import { getVocaBirthdays } from '@/services/birthdayService';
 import { getVocaAlbums } from '@/services/albumService';
 import { getVocaPlaylists } from '@/services/playlistService';
 import { HomePlaylistWidget } from '@/components/HomePlaylistWidget';
+import { withFallback } from '@/lib/safeData';
 import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 
 export default async function Home() {
+  // 서비스 하나가 실패해도 홈 전체가 에러로 떨어지지 않게 조회별로 격리한다.
   const [events, picks, communities, birthdays, albums, playlists] =
     await Promise.all([
-      getVocaEvents(),
-      getVocaPicks(),
-      getVocaCommunities(),
-      getVocaBirthdays(),
-      getVocaAlbums(),
-      getVocaPlaylists(),
+      withFallback('이벤트 목록', getVocaEvents(), []),
+      withFallback('추천곡 목록', getVocaPicks(), []),
+      withFallback('커뮤니티 목록', getVocaCommunities(), []),
+      withFallback('생일 목록', getVocaBirthdays(), []),
+      withFallback('앨범 목록', getVocaAlbums(), []),
+      withFallback('플레이리스트 목록', getVocaPlaylists(), []),
     ]);
   const featuredAlbums = albums
     .filter((album) => album.isFeatured)
@@ -53,6 +65,9 @@ export default async function Home() {
 
   return (
     <>
+      <h1 className="sr-only">
+        VOCALOID.ME — 하츠네 미쿠와 보컬로이드 팬 사이트
+      </h1>
       {/* 오늘의 추천곡: 현재 곡 썸네일을 블러해 까는 앰비언트 배경 (YouTubeSlider 내부) */}
       <section className="relative overflow-hidden bg-[var(--bg)]">
         <YouTubeSlider picks={picks} />

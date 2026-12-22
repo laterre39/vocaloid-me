@@ -2,6 +2,15 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { revalidateTag, revalidatePath } from "next/cache";
 import { requirePermission } from "@/lib/adminAuth";
+import {
+  isHttpsUrl,
+  isRequiredBoundedString,
+  parseIntId,
+  prismaErrorMessage,
+  prismaErrorStatus,
+  TEXT_LIMITS,
+} from "@/lib/validation";
+import { softDeleteResources } from "@/lib/softDelete";
 
 // 사이트 수정
 export async function PATCH(
@@ -15,11 +24,26 @@ export async function PATCH(
 
   try {
     const { id } = await params;
+    const siteId = parseIntId(id);
+    if (siteId === null) {
+      return NextResponse.json({ message: "잘못된 항목입니다." }, { status: 400 });
+    }
     const body = await request.json();
     const { name, url, show } = body;
 
+    if (
+      (name !== undefined && !isRequiredBoundedString(name, TEXT_LIMITS.name)) ||
+      (url !== undefined && !isHttpsUrl(url)) ||
+      (show !== undefined && typeof show !== "boolean")
+    ) {
+      return NextResponse.json(
+        { message: "사이트 입력값이 올바르지 않습니다. https URL인지 확인해 주세요." },
+        { status: 400 },
+      );
+    }
+
     const updatedSite = await prisma.vocaSite.update({
-      where: { id: Number(id) },
+      where: { id: siteId },
       data: {
         name,
         url,
@@ -33,6 +57,13 @@ export async function PATCH(
     return NextResponse.json(updatedSite);
   } catch (error) {
     console.error("Error updating site:", error);
+    const status = prismaErrorStatus(error);
+    if (status) {
+      return NextResponse.json(
+        { message: prismaErrorMessage(status) },
+        { status },
+      );
+    }
     return NextResponse.json({ message: "사이트 수정에 실패했습니다." }, { status: 500 });
   }
 }
@@ -49,10 +80,15 @@ export async function DELETE(
 
   try {
     const { id } = await params;
+    const siteId = parseIntId(id);
+    if (siteId === null) {
+      return NextResponse.json({ message: "잘못된 항목입니다." }, { status: 400 });
+    }
 
-    await prisma.vocaSite.delete({
-      where: { id: Number(id) },
-    });
+    const deletedCount = await softDeleteResources("sites", [siteId], session.user);
+    if (deletedCount === 0) {
+      return NextResponse.json({ message: "항목을 찾을 수 없습니다." }, { status: 404 });
+    }
 
     revalidateTag("voca-sites");
     revalidatePath("/", "layout"); // 모든 페이지의 푸터 갱신

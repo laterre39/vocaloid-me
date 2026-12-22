@@ -7,6 +7,12 @@ import Pagination from '@/components/Pagination';
 import { PageHeader } from '@/components/PageHeader';
 import { ListTransition } from '@/components/motion';
 import { VocaPlaylist } from '@/services/playlistService';
+import {
+  parsePageParam,
+  useUrlChangeEffect,
+  useUrlParamsSync,
+} from '@/hooks/useUrlListState';
+
 
 const ITEMS_PER_PAGE = 5;
 const HIGHLIGHT_CLASSES = [
@@ -28,7 +34,13 @@ function scrollBehavior(): ScrollBehavior {
 }
 
 export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
-  const [currentPage, setCurrentPage] = useState(1);
+  const { initialParams, updateParams, onUrlChange } = useUrlParamsSync();
+  const [currentPage, setCurrentPage] = useState(() =>
+    parsePageParam(initialParams.get('page')),
+  );
+  useUrlChangeEffect(onUrlChange, (params) =>
+    setCurrentPage(parsePageParam(params.get('page'))),
+  );
   const [targetPlaylistId, setTargetPlaylistId] = useState<string | null>(null);
   const highlightTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -41,7 +53,9 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
   );
 
   const handlePageChange = (page: number) => {
-    setCurrentPage(Math.min(Math.max(page, 1), totalPages));
+    const nextPage = Math.min(Math.max(page, 1), totalPages);
+    setCurrentPage(nextPage);
+    updateParams({ page: nextPage <= 1 ? null : String(nextPage) });
     document
       .getElementById('bocalo-ply-section')
       ?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });

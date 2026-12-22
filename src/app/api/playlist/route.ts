@@ -2,8 +2,23 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getPlaylistTracks } from '@/services/playlistTracksService';
 import { getVocaPlaylists } from '@/services/playlistService';
 import { normalizeYouTubePlaylistId } from '@/lib/validation';
+import { checkRateLimit } from '@/lib/rateLimit';
 
 export async function GET(request: NextRequest) {
+  const rateLimit = checkRateLimit(request, 'playlist', 60, 60_000);
+  if (!rateLimit.allowed) {
+    return NextResponse.json(
+      { error: 'Too many requests' },
+      {
+        status: 429,
+        headers: {
+          'Retry-After': String(rateLimit.retryAfterSeconds),
+          'Cache-Control': 'no-store',
+        },
+      },
+    );
+  }
+
   const searchParams = request.nextUrl.searchParams;
   const platform = searchParams.get('platform');
   const playlistId = normalizeYouTubePlaylistId(searchParams.get('playlistId'));
@@ -25,7 +40,13 @@ export async function GET(request: NextRequest) {
     }
 
     const data = await getPlaylistTracks(playlistId);
-    return NextResponse.json(data);
+    return NextResponse.json(data, {
+      headers: {
+        // 트랙 목록이 서버에서 6시간 캐시되므로 CDN도 같은 주기로 캐시한다.
+        'Cache-Control':
+          'public, max-age=300, s-maxage=21600, stale-while-revalidate=3600',
+      },
+    });
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred';
     console.error(`[API PLAYLIST] Error fetching ${platform} playlist (${playlistId}):`, errorMessage);

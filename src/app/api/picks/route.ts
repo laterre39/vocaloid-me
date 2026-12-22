@@ -1,8 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { revalidateTag, revalidatePath } from "next/cache";
-import { isValidIds, normalizeYouTubeVideoId } from "@/lib/validation";
+import {
+  isOptionalBoundedString,
+  isValidIds,
+  normalizeYouTubeVideoId,
+  prismaErrorStatus,
+  TEXT_LIMITS,
+} from "@/lib/validation";
 import { requirePermission } from "@/lib/adminAuth";
+import { softDeleteResources } from "@/lib/softDelete";
+import { getYouTubeVideoMeta } from "@/services/pickService";
 
 // 목록 조회
 export async function GET() {
@@ -40,6 +48,9 @@ export async function POST(request: NextRequest) {
     if (!normalizedVideoId) {
       return NextResponse.json({ message: "올바른 유튜브 영상 ID나 링크를 입력해 주세요." }, { status: 400 });
     }
+    if (!isOptionalBoundedString(comment, TEXT_LIMITS.comment)) {
+      return NextResponse.json({ message: "코멘트가 너무 깁니다." }, { status: 400 });
+    }
 
     const newPick = await prisma.vocaPick.create({
       data: {
@@ -52,9 +63,22 @@ export async function POST(request: NextRequest) {
     revalidateTag("voca-picks");
     revalidatePath("/");
 
-    return NextResponse.json(newPick);
+    const meta = await getYouTubeVideoMeta(newPick.video_id);
+    return NextResponse.json({
+      ...newPick,
+      title: meta?.title ?? null,
+      author: meta?.author ?? null,
+    });
   } catch (error) {
     console.error("Error creating pick:", error);
+    // 중복 등록(P2002)은 409로 구분한다. 문구는 기존 안내 유지.
+    const status = prismaErrorStatus(error);
+    if (status) {
+      return NextResponse.json(
+        { message: "추천곡 등록에 실패했습니다. 이미 등록된 영상인지 확인해 주세요." },
+        { status },
+      );
+    }
     return NextResponse.json({ message: "추천곡 등록에 실패했습니다. 이미 등록된 영상인지 확인해 주세요." }, { status: 500 });
   }
 }
@@ -74,11 +98,10 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ message: "삭제할 항목을 선택해 주세요." }, { status: 400 });
     }
 
-    await prisma.vocaPick.deleteMany({
-      where: {
-        id: { in: ids },
-      },
-    });
+    const deletedCount = await softDeleteResources("picks", ids, session.user);
+    if (deletedCount === 0) {
+      return NextResponse.json({ message: "항목을 찾을 수 없습니다." }, { status: 404 });
+    }
 
     // 데이터 캐시와 메인 페이지 캐시를 모두 갱신
     revalidateTag("voca-picks");

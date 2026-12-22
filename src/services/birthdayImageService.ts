@@ -1,4 +1,5 @@
 import { unstable_cache } from 'next/cache';
+import { fetchWithRetry } from '@/lib/fetchWithRetry';
 
 /**
  * 생일 모달 프로필 이미지.
@@ -129,39 +130,32 @@ async function fetchArtists(
   apiUrl.searchParams.set('lang', 'English');
   apiUrl.searchParams.set('maxResults', nameMatchMode === 'Exact' ? '10' : '20');
 
-  const request = (bypassCache: boolean) =>
-    fetch(apiUrl.toString(), {
-      headers: VOCADB_HEADERS,
-      ...(bypassCache
-        ? { cache: 'no-store' as const }
-        : { next: { revalidate: 86400 } }),
-      signal: AbortSignal.timeout(5000),
-    });
-
-  let response: Response;
-  try {
-    response = await request(false);
-    if (
-      response.status === 403 ||
-      response.status === 429 ||
-      response.status >= 500
-    ) {
-      await new Promise((resolve) => setTimeout(resolve, 800));
-      response = await request(true);
-    }
-  } catch (error) {
-    await new Promise((resolve) => setTimeout(resolve, 800));
-    response = await request(true).catch(() => {
-      throw error;
-    });
-  }
+  const response = await fetchWithRetry(apiUrl.toString(), (attempt) => ({
+    headers: VOCADB_HEADERS,
+    ...(attempt === 0
+      ? { next: { revalidate: 86400 } }
+      : { cache: 'no-store' as const }),
+    signal: AbortSignal.timeout(5000),
+  }));
 
   if (!response.ok) {
     throw new Error(`VocaDB artist search failed: ${response.status}`);
   }
 
-  const data = (await response.json()) as { items?: VocaDbArtist[] };
-  return data.items ?? [];
+  const data: unknown = await response.json();
+  if (
+    !data ||
+    typeof data !== 'object' ||
+    !Array.isArray((data as { items?: unknown }).items)
+  ) {
+    throw new Error('VocaDB artist search response has unexpected shape');
+  }
+  return (data as { items: unknown[] }).items.filter(
+    (item): item is VocaDbArtist =>
+      typeof item === 'object' &&
+      item !== null &&
+      typeof (item as { id?: unknown }).id === 'number',
+  );
 }
 
 async function findProfileImage(query: string): Promise<string | null> {
@@ -207,7 +201,7 @@ const getCachedProfileImage = unstable_cache(
  * "Kagamine Rin & Len"처럼 한 행에 묶인 캐릭터는 각각 검색한다.
  * 뒤 이름에 성이 생략됐으면 앞 이름의 첫 단어를 붙인다.
  */
-export function splitBirthdayNames(name: string): string[] {
+function splitBirthdayNames(name: string): string[] {
   const parts = name
     .split(/\s*(?:&|\+)\s*/)
     .map((part) => part.trim())

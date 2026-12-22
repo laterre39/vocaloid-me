@@ -6,6 +6,12 @@ import { ExternalLink } from 'lucide-react';
 import Pagination from '@/components/Pagination';
 import { ListTransition } from '@/components/motion';
 import type { CuratedAlbum } from '@/services/albumService';
+import {
+  parsePageParam,
+  useUrlChangeEffect,
+  useUrlParamsSync,
+} from '@/hooks/useUrlListState';
+
 
 const ITEMS_PER_PAGE = 10;
 
@@ -15,7 +21,13 @@ const ITEMS_PER_PAGE = 10;
  * 해당 페이지로 전환한 뒤 그 앨범 위치로 스크롤한다.
  */
 export function AlbumListClient({ albums }: { albums: CuratedAlbum[] }) {
-  const [currentPage, setCurrentPage] = useState(1);
+  const { initialParams, updateParams, onUrlChange } = useUrlParamsSync();
+  const [currentPage, setCurrentPage] = useState(() =>
+    parsePageParam(initialParams.get('page')),
+  );
+  useUrlChangeEffect(onUrlChange, (params) =>
+    setCurrentPage(parsePageParam(params.get('page'))),
+  );
   const listTopRef = useRef<HTMLDivElement>(null);
   const pendingScrollIdRef = useRef<string | null>(null);
 
@@ -85,6 +97,7 @@ export function AlbumListClient({ albums }: { albums: CuratedAlbum[] }) {
 
   const handlePageChange = (page: number) => {
     setCurrentPage(page);
+    updateParams({ page: page <= 1 ? null : String(page) });
     listTopRef.current?.scrollIntoView();
   };
 
@@ -158,6 +171,7 @@ export function AlbumListClient({ albums }: { albums: CuratedAlbum[] }) {
                         href={link.url}
                         target="_blank"
                         rel="noopener noreferrer"
+                        aria-label={`${album.name} ${link.description} (새 창)`}
                         className="inline-flex min-h-11 items-center gap-1.5 rounded-full border-[1.5px] border-[var(--line)] px-3 text-[13px] font-bold text-[var(--ink)] transition-colors hover:border-miku-400 hover:text-[var(--accent)]"
                       >
                         {link.description}

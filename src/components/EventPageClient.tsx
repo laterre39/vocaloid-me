@@ -16,6 +16,12 @@ import {
 } from "@/components/EventSchedule";
 import { AnimatePresence, motion } from "motion/react";
 import { EASE_OUT, ListTransition } from "@/components/motion";
+import {
+  parsePageParam,
+  useUrlChangeEffect,
+  useUrlParamsSync,
+} from "@/hooks/useUrlListState";
+
 
 const ITEMS_PER_PAGE = 10;
 
@@ -144,9 +150,24 @@ interface EventPageClientProps {
   initialEvents: VocaEvent[];
 }
 
+const EVENT_FILTERS: EventFilter[] = ["all", "upcoming", "ongoing", "past"];
+const parseEventFilter = (value: string | null): EventFilter =>
+  EVENT_FILTERS.includes(value as EventFilter)
+    ? (value as EventFilter)
+    : "all";
+
 export function EventPageClient({ initialEvents }: EventPageClientProps) {
-  const [currentPage, setCurrentPage] = useState(1);
-  const [filter, setFilter] = useState<EventFilter>("all");
+  const { initialParams, updateParams, onUrlChange } = useUrlParamsSync();
+  const [currentPage, setCurrentPage] = useState(() =>
+    parsePageParam(initialParams.get("page")),
+  );
+  const [filter, setFilter] = useState<EventFilter>(() =>
+    parseEventFilter(initialParams.get("filter")),
+  );
+  useUrlChangeEffect(onUrlChange, (params) => {
+    setFilter(parseEventFilter(params.get("filter")));
+    setCurrentPage(parsePageParam(params.get("page")));
+  });
   const [selected, setSelected] = useState<NormalizedEvent | null>(null);
   const mainRef = useRef<HTMLDivElement>(null);
   const isInitialMount = useRef(true);
@@ -239,6 +260,10 @@ export function EventPageClient({ initialEvents }: EventPageClientProps) {
               onClick={() => {
                 setFilter(key);
                 setCurrentPage(1);
+                updateParams({
+                  filter: key === "all" ? null : key,
+                  page: null,
+                });
               }}
               className={`relative inline-flex min-h-10 items-center gap-1.5 rounded-full border-[1.5px] px-4 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-miku-400 ${
                 isActive
@@ -301,7 +326,10 @@ export function EventPageClient({ initialEvents }: EventPageClientProps) {
         <Pagination
           currentPage={currentPage}
           totalPages={totalPages}
-          onPageChange={setCurrentPage}
+          onPageChange={(page) => {
+            setCurrentPage(page);
+            updateParams({ page: page <= 1 ? null : String(page) });
+          }}
         />
       )}
 

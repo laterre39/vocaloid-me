@@ -431,14 +431,23 @@ export function YouTubeSlider({ picks }: { picks: VocaPick[] }) {
   return (
     <div
       className="relative isolate select-none"
-      onMouseEnter={() => {
-        isHoveringRef.current = true;
+      // 호버 일시정지는 실제 포인터 이동으로만 켠다. mouseenter로 켜면
+      // 스크롤로 슬라이더가 커서 아래로 들어오거나 팝업이 닫혀 커서 아래
+      // 드러날 때, 터치 탭의 합성 마우스 이벤트까지 호버로 잡혀
+      // mouseleave가 오지 않는 한 자동 전환이 영원히 멈춘다.
+      onPointerMove={(e) => {
+        if (e.pointerType === 'mouse' || e.pointerType === 'pen') {
+          isHoveringRef.current = true;
+        }
       }}
-      onMouseLeave={() => {
+      onPointerLeave={() => {
         isHoveringRef.current = false;
       }}
-      onFocus={() => {
-        isFocusedRef.current = true;
+      onFocus={(e) => {
+        // 키보드 포커스(:focus-visible)일 때만 일시정지한다. 클릭으로 생긴
+        // 포커스까지 잡으면 재생 종료 뒤에도 포커스가 버튼에 남아
+        // 자동 전환이 다시 시작되지 않는다.
+        isFocusedRef.current = e.target.matches(':focus-visible');
       }}
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node)) isFocusedRef.current = false;

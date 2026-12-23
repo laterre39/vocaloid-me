@@ -234,6 +234,9 @@ export default function PlaylistCard({
       {/* 전체 트랙 목록 펼침 */}
       <div
         id={trackListId}
+        // 접힌 상태에서는 보이지 않는 트랙 링크가 Tab·스크린리더에 노출되지 않게 한다.
+        inert={!isExpanded}
+        aria-hidden={!isExpanded}
         className={`grid transition-[grid-template-rows] duration-500 ease-in-out motion-reduce:transition-none ${
           isExpanded ? '[grid-template-rows:1fr]' : '[grid-template-rows:0fr]'
         }`}

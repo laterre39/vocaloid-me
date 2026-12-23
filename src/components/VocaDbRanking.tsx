@@ -5,62 +5,13 @@ import Image from 'next/image';
 import { ImageOff, TriangleAlert } from 'lucide-react';
 import { PlayBadge } from './PlayBadge';
 import { RankChange } from './RankChange';
-import { buildArtistLine } from '@/lib/artistLine';
 import { fetchRankingWithRetry } from '@/lib/rankingFetch';
+import {
+  transformRankingSongs,
+  type RankingSong,
+  type RankingSourceSong,
+} from '@/lib/rankingTransform';
 import { isYouTubePlaceholderThumb, youTubeHqThumbUrl } from '@/lib/youtubeThumbnail';
-
-interface VocaDbPv {
-  service: string;
-  url: string;
-  thumbUrl: string;
-  author: string;
-  pvType: string;
-  disabled: boolean;
-}
-
-interface VocaDbArtistInfo {
-  categories: string;
-  name: string;
-}
-
-interface VocaDbSong {
-  id: number;
-  name: string;
-  artistString: string;
-  artists: VocaDbArtistInfo[];
-  pvs: VocaDbPv[];
-  lengthSeconds?: number;
-  publishDate?: string;
-  rankChange?: number | null;
-  isNewEntry?: boolean;
-}
-
-interface RankingSong {
-  rank: number;
-  title: string;
-  /** '프로듀서 feat. 보컬로이드' 형식. 데이터가 없으면 artistString으로 대체 */
-  artistLine: string;
-  thumbnailUrl: string;
-  platformId: string;
-  mainUrl: string;
-  duration: string;
-  publishDate?: string;
-  rankChange?: number | null;
-  isNewEntry?: boolean;
-}
-
-const getYouTubeId = (url: string): string | null => {
-  const regex = /(?:youtube\.com\/(?:[^/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?/ ]{11})/;
-  const match = url.match(regex);
-  return match ? match[1] : null;
-};
-
-const formatDuration = (totalSeconds?: number): string => {
-  if (!totalSeconds || Number.isNaN(totalSeconds) || totalSeconds <= 0) return 'N/A';
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = Math.floor(totalSeconds % 60);
-  return `${minutes}:${String(seconds).padStart(2, '0')}`;
-};
 
 function formatPublishDate(value?: string): string | null {
   if (!value) return null;
@@ -70,47 +21,6 @@ function formatPublishDate(value?: string): string | null {
     date.getDate(),
   ).padStart(2, '0')}`;
 }
-
-const transformVocaDbData = (items: VocaDbSong[], limit: number): RankingSong[] => {
-  const transformedSongs = items.map((item) => {
-    const enabledPvs = (item.pvs ?? []).filter((pv) => !pv.disabled);
-    const targetPv =
-      enabledPvs.find(
-        (pv) => pv.service === 'Youtube' && pv.pvType === 'Original' && !pv.author?.includes('Topic'),
-      ) ??
-      enabledPvs.find((pv) => pv.service === 'NicoNicoDouga' && pv.pvType === 'Original') ??
-      enabledPvs.find((pv) => pv.service === 'Youtube' && !pv.author?.includes('Topic')) ??
-      enabledPvs.find((pv) => pv.service === 'NicoNicoDouga') ??
-      enabledPvs[0];
-
-    if (!targetPv) return null;
-
-    const youtubeId =
-      targetPv.service === 'Youtube' && targetPv.url ? getYouTubeId(targetPv.url) : null;
-    const thumbnailUrl = youtubeId
-      ? `https://i.ytimg.com/vi/${youtubeId}/mqdefault.jpg`
-      : targetPv.thumbUrl || '';
-
-    const song: Omit<RankingSong, 'rank'> = {
-      title: item.name || 'Untitled',
-      artistLine: buildArtistLine(item.artists, item.artistString),
-      thumbnailUrl,
-      platformId: youtubeId || '',
-      mainUrl: targetPv.url,
-      duration: formatDuration(item.lengthSeconds),
-      publishDate: item.publishDate,
-      rankChange: item.rankChange ?? null,
-      isNewEntry: item.isNewEntry ?? false,
-    };
-
-    return song;
-  });
-
-  return transformedSongs
-    .filter((song): song is Omit<RankingSong, 'rank'> => song !== null)
-    .slice(0, limit)
-    .map((song, index) => ({ ...song, rank: index + 1 }));
-};
 
 export type RankingPeriod = 'recent' | 'all';
 
@@ -239,9 +149,13 @@ export function VocaDbRanking({ limit = 8, period = 'recent' }: VocaDbRankingPro
     setLoading(true);
     setError(false);
     try {
-      const query = period === 'all' ? '?period=all' : '';
+      const params = new URLSearchParams();
+      if (period === 'all') params.set('period', 'all');
+      // 표시할 만큼만 받아 50곡 전체 응답을 피한다.
+      params.set('limit', String(limit));
+      const query = `?${params.toString()}`;
       const data = await fetchRankingWithRetry(query);
-      setSongs(transformVocaDbData(data.items ?? [], limit));
+      setSongs(transformRankingSongs((data.items ?? []) as RankingSourceSong[], limit));
     } catch (err) {
       console.error('Failed to fetch VocaDB songs:', err);
       setError(true);

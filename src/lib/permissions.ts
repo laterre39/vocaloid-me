@@ -58,7 +58,7 @@ export interface PermissionUser {
   permissions?: string[] | null;
 }
 
-export function isAdminPermission(value: unknown): value is AdminPermission {
+function isAdminPermission(value: unknown): value is AdminPermission {
   return (
     typeof value === "string" &&
     (ADMIN_PERMISSIONS as readonly string[]).includes(value)

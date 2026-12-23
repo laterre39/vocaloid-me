@@ -3,6 +3,11 @@ import prisma from "@/lib/prisma";
 import { revalidateTag, revalidatePath } from "next/cache";
 import { parsePromoPopupInput } from "@/lib/promoPopup";
 import { requirePermission } from "@/lib/adminAuth";
+import {
+  parseIntId,
+  prismaErrorMessage,
+  prismaErrorStatus,
+} from "@/lib/validation";
 
 // 팝업 수정 (켜기/끄기 토글도 전체 필드를 받아 같은 경로로 처리)
 export async function PATCH(
@@ -16,8 +21,8 @@ export async function PATCH(
 
   try {
     const { id } = await params;
-    const popupId = Number(id);
-    if (!Number.isInteger(popupId) || popupId <= 0) {
+    const popupId = parseIntId(id);
+    if (popupId === null) {
       return NextResponse.json({ message: "잘못된 항목입니다." }, { status: 400 });
     }
 
@@ -38,6 +43,14 @@ export async function PATCH(
     return NextResponse.json(updatedPopup);
   } catch (error) {
     console.error("Error updating promo popup:", error);
+    const status = prismaErrorStatus(error);
+    if (status) {
+      return NextResponse.json(
+        { message: prismaErrorMessage(status) },
+        { status },
+      );
+    }
+
     return NextResponse.json(
       { message: "홍보 팝업 수정에 실패했습니다." },
       { status: 500 },

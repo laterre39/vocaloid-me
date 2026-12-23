@@ -1,13 +1,12 @@
-import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
-import { authOptions } from "@/lib/auth";
+import { getCachedSession } from "@/lib/session";
 // import prisma from "@/lib/prisma";
 import NewsManagementClient from "@/components/NewsManagementClient";
 import AccessDenied from "@/components/AccessDenied";
 import { hasPermission } from "@/lib/permissions";
 
 export default async function NewsManagementPage() {
-  const session = await getServerSession(authOptions);
+  const session = await getCachedSession();
 
   if (!hasPermission(session?.user, "news")) {
     if (!session) {

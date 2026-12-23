@@ -1,3 +1,5 @@
+import { fetchWithRetry } from '@/lib/fetchWithRetry';
+
 /**
  * VocaDB 랭킹 조회 공용 로직.
  * 랭킹 API 라우트와 스냅샷 cron이 같은 정렬·필터 결과를 쓰도록 분리했다.
@@ -10,15 +12,18 @@ export interface VocaDbRankingSong {
   name: string;
   defaultName: string;
   artistString: string;
+  artists: Array<{ categories: string; name: string }>;
   thumbUrl: string;
   publishDate: string;
   songType: string;
   lengthSeconds: number;
   pvs: Array<{
+    id: number;
     service: string;
     pvType: string;
     url: string;
     thumbUrl: string;
+    author: string;
     disabled: boolean;
   }>;
   webLinks: Array<{
@@ -28,6 +33,77 @@ export interface VocaDbRankingSong {
     url: string;
   }>;
   [key: string]: unknown;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function stringField(record: Record<string, unknown>, key: string): string {
+  return typeof record[key] === 'string' ? record[key] : '';
+}
+
+/**
+ * VocaDB 응답 곡 1건의 형태를 검증·정규화한다.
+ * 필수 필드(id·곡명)가 없으면 null로 제외하고, 배열 필드는
+ * 없거나 형태가 다르면 빈 배열로 맞춘다 (클라이언트 TypeError 방지).
+ */
+function normalizeSong(value: unknown): VocaDbRankingSong | null {
+  if (!isRecord(value)) return null;
+  const id = value.id;
+  const name = stringField(value, 'name');
+  const defaultName = stringField(value, 'defaultName') || name;
+  if (typeof id !== 'number' || !Number.isInteger(id) || !defaultName) {
+    return null;
+  }
+  const pvs = Array.isArray(value.pvs)
+    ? value.pvs
+        .filter(isRecord)
+        .map((pv) => ({
+          id: typeof pv.id === 'number' ? pv.id : 0,
+          service: stringField(pv, 'service'),
+          pvType: stringField(pv, 'pvType'),
+          url: stringField(pv, 'url'),
+          thumbUrl: stringField(pv, 'thumbUrl'),
+          author: stringField(pv, 'author'),
+          disabled: pv.disabled === true,
+        }))
+        .filter((pv) => pv.url)
+    : [];
+  const webLinks = Array.isArray(value.webLinks)
+    ? value.webLinks
+        .filter(isRecord)
+        .map((link) => ({
+          category: stringField(link, 'category'),
+          description: stringField(link, 'description'),
+          disabled: link.disabled === true,
+          url: stringField(link, 'url'),
+        }))
+        .filter((link) => link.url)
+    : [];
+  const artists = Array.isArray(value.artists)
+    ? value.artists
+        .filter(isRecord)
+        .map((artist) => ({
+          categories: stringField(artist, 'categories'),
+          name: stringField(artist, 'name'),
+        }))
+        .filter((artist) => artist.name)
+    : [];
+  return {
+    id,
+    name: name || defaultName,
+    defaultName,
+    artistString: stringField(value, 'artistString'),
+    artists,
+    thumbUrl: stringField(value, 'thumbUrl'),
+    publishDate: stringField(value, 'publishDate'),
+    songType: stringField(value, 'songType'),
+    lengthSeconds:
+      typeof value.lengthSeconds === 'number' ? value.lengthSeconds : 0,
+    pvs,
+    webLinks,
+  };
 }
 
 /**
@@ -60,28 +136,14 @@ export async function fetchVocaDbRanking(
     apiUrl.searchParams.append('maxResults', '100');
     if (start > 0) apiUrl.searchParams.append('start', String(start));
 
-    let response: Response;
-    try {
-      response = await fetch(apiUrl.toString(), {
-        headers,
-        next: { revalidate: 21600 },
-      });
-      if (response.status === 403 || response.status === 429 || response.status >= 500) {
-        await new Promise((resolve) => setTimeout(resolve, 800));
-        response = await fetch(apiUrl.toString(), {
-          headers,
-          cache: 'no-store',
-        });
-      }
-    } catch (error) {
-      await new Promise((resolve) => setTimeout(resolve, 800));
-      response = await fetch(apiUrl.toString(), {
-        headers,
-        cache: 'no-store',
-      }).catch(() => {
-        throw error;
-      });
-    }
+    // 첫 시도는 데이터 캐시(revalidate), 재시도는 캐시를 우회한다.
+    const response = await fetchWithRetry(apiUrl.toString(), (attempt) => ({
+      headers,
+      ...(attempt === 0
+        ? { next: { revalidate: 21600 } }
+        : { cache: 'no-store' as const }),
+      signal: AbortSignal.timeout(8000),
+    }));
 
     if (!response.ok) {
       const errorBody = await response.text();
@@ -92,8 +154,18 @@ export async function fetchVocaDbRanking(
       throw new Error(`Failed to fetch from VocaDB: ${response.statusText}`);
     }
 
-    const data: { items: VocaDbRankingSong[] } = await response.json();
-    return data.items;
+    const data: unknown = await response.json();
+    if (
+      !data ||
+      typeof data !== 'object' ||
+      !Array.isArray((data as { items?: unknown }).items)
+    ) {
+      throw new Error('VocaDB ranking response has unexpected shape');
+    }
+    // 형태가 깨진 곡은 전체 실패 대신 제외한다.
+    return (data as { items: unknown[] }).items
+      .map(normalizeSong)
+      .filter((song): song is VocaDbRankingSong => song !== null);
   };
 
   // 신곡 랭킹은 발표일 기준 최근 90일만 남긴다.

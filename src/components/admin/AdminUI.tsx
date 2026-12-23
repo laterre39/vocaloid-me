@@ -6,16 +6,25 @@
  */
 
 import {
+  cloneElement,
+  isValidElement,
   useCallback,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
   type MouseEvent,
+  type ReactElement,
   type ReactNode,
 } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { useModalFocusTrap } from "@/hooks/useModalFocusTrap";
+import {
+  parsePageParam,
+  useUrlChangeEffect,
+  useUrlParamsSync,
+} from "@/hooks/useUrlListState";
 import { AnimatePresence } from "motion/react";
 import { AnimatedOverlay } from "@/components/motion";
 
@@ -109,7 +118,7 @@ export function AdminToolbar({
               key={f.value}
               type="button"
               onClick={() => onFilterChange?.(f.value)}
-              className={`min-h-9 rounded-full border-[1.5px] px-[13px] text-[13px] font-semibold transition-colors ${
+              className={`min-h-10 rounded-full border-[1.5px] px-[13px] text-[13px] font-semibold transition-colors ${
                 filter === f.value
                   ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--bg)]"
                   : "border-[var(--line)] bg-[var(--card)] text-[var(--muted)] hover:text-[var(--ink)]"
@@ -178,7 +187,7 @@ export function AdminPager({
   if (totalPages <= 1) return null;
   const pages = Array.from({ length: totalPages }, (_, i) => i + 1);
   const btn =
-    "grid h-[38px] w-[38px] place-items-center rounded-full border-[1.5px] border-[var(--line)] bg-[var(--card)] text-sm font-semibold text-[var(--muted)] transition-colors hover:border-miku-400 hover:text-[var(--accent)] disabled:opacity-35 disabled:hover:border-[var(--line)] disabled:hover:text-[var(--muted)]";
+    "grid h-10 w-10 place-items-center rounded-full border-[1.5px] border-[var(--line)] bg-[var(--card)] text-sm font-semibold text-[var(--muted)] transition-colors hover:border-miku-400 hover:text-[var(--accent)] disabled:opacity-35 disabled:hover:border-[var(--line)] disabled:hover:text-[var(--muted)]";
   return (
     <nav className="flex items-center justify-center gap-1.5 pb-0.5 pt-4" aria-label="페이지">
       <button
@@ -198,7 +207,7 @@ export function AdminPager({
           aria-current={p === page ? "page" : undefined}
           className={
             p === page
-              ? "grid h-[38px] w-[38px] place-items-center rounded-full border-[1.5px] border-miku-400 bg-miku-400 text-sm font-bold text-miku-ink"
+              ? "grid h-10 w-10 place-items-center rounded-full border-[1.5px] border-miku-400 bg-miku-400 text-sm font-bold text-miku-ink"
               : btn
           }
         >
@@ -260,7 +269,7 @@ export function AdminSwitch({
       aria-label={label}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={`relative h-[26px] w-11 flex-none rounded-full transition-colors disabled:opacity-50 ${
+      className={`relative h-[26px] w-11 flex-none rounded-full transition-colors before:absolute before:-inset-y-2 before:inset-x-0 before:content-[''] disabled:opacity-50 ${
         checked ? "bg-miku-400" : "bg-[var(--line)]"
       }`}
     >
@@ -278,21 +287,34 @@ export function AdminRowActions({
   onDelete,
   editLabel = "수정",
   deleteLabel = "삭제",
+  itemName,
 }: {
   onEdit?: () => void;
   onDelete?: () => void;
   editLabel?: string;
   deleteLabel?: string;
+  /** 스크린리더용 항목명. 보이는 문구는 그대로 두고 접근 가능한 이름에만 붙인다. */
+  itemName?: string;
 }) {
   return (
     <div className="flex justify-end gap-1.5">
       {onEdit && (
-        <button type="button" onClick={onEdit} className="admin-small-btn">
+        <button
+          type="button"
+          onClick={onEdit}
+          aria-label={itemName ? `${itemName} ${editLabel}` : undefined}
+          className="admin-small-btn"
+        >
           {editLabel}
         </button>
       )}
       {onDelete && (
-        <button type="button" onClick={onDelete} className="admin-small-btn admin-small-btn-danger">
+        <button
+          type="button"
+          onClick={onDelete}
+          aria-label={itemName ? `${itemName} ${deleteLabel}` : undefined}
+          className="admin-small-btn admin-small-btn-danger"
+        >
           {deleteLabel}
         </button>
       )}
@@ -313,6 +335,10 @@ export interface AdminMobileItem {
   checked?: boolean;
   onCheck?: () => void;
   checkLabel?: string;
+  /** 선택 불가 행(본인·관리자 등)은 체크박스를 비활성화해 보여준다 */
+  checkDisabled?: boolean;
+  /** 스크린리더용 항목명 (수정/삭제/펼치기 버튼 이름에 붙는다) */
+  itemName?: string;
   /** 켜기/끄기 등 토글 (AdminSwitch) */
   toggle?: ReactNode;
   onEdit?: () => void;
@@ -337,8 +363,10 @@ export function AdminMobileList({
     checked: boolean;
     indeterminate: boolean;
     onChange: (checked: boolean) => void;
-    /** 선택 범위 문구 (현재 페이지 / 검색·필터 결과 전체 등) */
+    /** 선택 범위 문구 (현재 페이지 전체 선택으로 통일) */
     label?: string;
+    /** 선택 가능한 행이 없을 때 비활성화 */
+    disabled?: boolean;
   };
 }) {
   const [expanded, setExpanded] = useState<Set<string | number>>(new Set());
@@ -358,7 +386,7 @@ export function AdminMobileList({
     setExpanded(allExpanded ? new Set() : new Set(expandableKeys));
 
   const iconBtn =
-    "grid h-[34px] w-[34px] flex-none place-items-center rounded-[9px] border-[1.5px] border-[var(--line)] bg-[var(--card)] text-[var(--muted)] transition-colors hover:border-miku-400 hover:text-[var(--accent)]";
+    "grid h-10 w-10 flex-none place-items-center rounded-[9px] border-[1.5px] border-[var(--line)] bg-[var(--card)] text-[var(--muted)] transition-colors hover:border-miku-400 hover:text-[var(--accent)]";
 
   return (
     <div className="min-[821px]:hidden">
@@ -370,9 +398,10 @@ export function AdminMobileList({
                 checked={selectAll.checked}
                 indeterminate={selectAll.indeterminate}
                 onChange={selectAll.onChange}
-                ariaLabel={selectAll.label ?? "전체 선택"}
+                disabled={selectAll.disabled}
+                ariaLabel={selectAll.label ?? "현재 페이지 전체 선택"}
               />
-              <span className="truncate">{selectAll.label ?? "전체 선택"}</span>
+              <span className="truncate">{selectAll.label ?? "현재 페이지 전체 선택"}</span>
             </label>
           )}
           {expandableKeys.length > 0 && (
@@ -423,8 +452,9 @@ export function AdminMobileList({
                     type="checkbox"
                     checked={!!item.checked}
                     onChange={item.onCheck}
+                    disabled={item.checkDisabled}
                     aria-label={item.checkLabel ?? "선택"}
-                    className="h-[18px] w-[18px] flex-none cursor-pointer accent-miku-400"
+                    className="h-6 w-6 flex-none cursor-pointer accent-miku-400 disabled:cursor-not-allowed disabled:opacity-40"
                   />
                 )}
                 {item.media}
@@ -433,6 +463,11 @@ export function AdminMobileList({
                     type="button"
                     onClick={() => toggleExpand(item.key)}
                     aria-expanded={isOpen}
+                    aria-label={
+                      item.itemName
+                        ? `${item.itemName} ${isOpen ? "접기" : "펼치기"}`
+                        : undefined
+                    }
                     className="min-w-0 flex-1 text-left"
                   >
                     {main}
@@ -446,8 +481,14 @@ export function AdminMobileList({
                     type="button"
                     onClick={() => toggleExpand(item.key)}
                     aria-expanded={isOpen}
-                    aria-label={isOpen ? "접기" : "펼치기"}
-                    className="flex-none p-1 text-[var(--muted)]"
+                    aria-label={
+                      item.itemName
+                        ? `${item.itemName} ${isOpen ? "접기" : "펼치기"}`
+                        : isOpen
+                          ? "접기"
+                          : "펼치기"
+                    }
+                    className="grid h-10 w-10 flex-none place-items-center text-[var(--muted)]"
                   >
                     <ChevronDown
                       className={`h-5 w-5 transition-transform ${isOpen ? "rotate-180" : ""}`}
@@ -460,7 +501,7 @@ export function AdminMobileList({
                       <button
                         type="button"
                         onClick={item.onEdit}
-                        aria-label={item.editLabel ?? "수정"}
+                        aria-label={item.itemName ? `${item.itemName} ${item.editLabel ?? "수정"}` : (item.editLabel ?? "수정")}
                         className={iconBtn}
                       >
                         <Pencil className="h-4 w-4" aria-hidden />
@@ -470,7 +511,7 @@ export function AdminMobileList({
                       <button
                         type="button"
                         onClick={item.onDelete}
-                        aria-label={item.deleteLabel ?? "삭제"}
+                        aria-label={item.itemName ? `${item.itemName} ${item.deleteLabel ?? "삭제"}` : (item.deleteLabel ?? "삭제")}
                         className={`${iconBtn} hover:!border-[var(--danger)] hover:!text-[var(--danger-ink)]`}
                       >
                         <Trash2 className="h-4 w-4" aria-hidden />
@@ -499,7 +540,12 @@ export function AdminMobileList({
                         <button
                           type="button"
                           onClick={item.onEdit}
-                          className="admin-small-btn flex-1 !min-h-[38px]"
+                          aria-label={
+                            item.itemName
+                              ? `${item.itemName} ${item.editLabel ?? "수정"}`
+                              : undefined
+                          }
+                          className="admin-small-btn flex-1 !min-h-10"
                         >
                           {item.editLabel ?? "수정"}
                         </button>
@@ -508,7 +554,12 @@ export function AdminMobileList({
                         <button
                           type="button"
                           onClick={item.onDelete}
-                          className="admin-small-btn admin-small-btn-danger flex-1 !min-h-[38px]"
+                          aria-label={
+                            item.itemName
+                              ? `${item.itemName} ${item.deleteLabel ?? "삭제"}`
+                              : undefined
+                          }
+                          className="admin-small-btn admin-small-btn-danger flex-1 !min-h-10"
                         >
                           {item.deleteLabel ?? "삭제"}
                         </button>
@@ -531,13 +582,15 @@ export function AdminSelectAllCheckbox({
   indeterminate,
   onChange,
   ariaLabel = "현재 페이지 전체 선택",
-  className = "h-[18px] w-[18px] cursor-pointer",
+  className = "h-6 w-6 cursor-pointer",
+  disabled,
 }: {
   checked: boolean;
   indeterminate: boolean;
   onChange: (checked: boolean) => void;
   ariaLabel?: string;
   className?: string;
+  disabled?: boolean;
 }) {
   return (
     <input
@@ -546,9 +599,10 @@ export function AdminSelectAllCheckbox({
         if (el) el.indeterminate = indeterminate && !checked;
       }}
       checked={checked}
+      disabled={disabled}
       onChange={(e) => onChange(e.target.checked)}
       aria-label={ariaLabel}
-      className={className}
+      className={`${className} disabled:cursor-not-allowed disabled:opacity-40`}
       style={{ accentColor: "var(--accent)" }}
     />
   );
@@ -563,7 +617,7 @@ function objectParticle(name: string): string {
   return "를";
 }
 
-/** 삭제 확인 모달 (브라우저 confirm 대체) */
+/** 확인 모달 (브라우저 confirm 대체). 기본값은 삭제 확인이며, 복구 등 다른 동작은 라벨·톤을 바꿔 쓴다. */
 export function AdminConfirmModal({
   open,
   title,
@@ -571,6 +625,9 @@ export function AdminConfirmModal({
   description,
   loading,
   error,
+  confirmLabel = "삭제",
+  loadingLabel = "삭제 중...",
+  confirmTone = "danger",
   onCancel,
   onConfirm,
 }: {
@@ -580,6 +637,9 @@ export function AdminConfirmModal({
   description?: string;
   loading?: boolean;
   error?: string | null;
+  confirmLabel?: string;
+  loadingLabel?: string;
+  confirmTone?: "danger" | "primary";
   onCancel: () => void;
   onConfirm: () => void;
 }) {
@@ -593,6 +653,9 @@ export function AdminConfirmModal({
           description={description}
           loading={loading}
           error={error}
+          confirmLabel={confirmLabel}
+          loadingLabel={loadingLabel}
+          confirmTone={confirmTone}
           onCancel={onCancel}
           onConfirm={onConfirm}
         />
@@ -607,6 +670,9 @@ function AdminConfirmModalPanel({
   description,
   loading,
   error,
+  confirmLabel = "삭제",
+  loadingLabel = "삭제 중...",
+  confirmTone = "danger",
   onCancel,
   onConfirm,
 }: {
@@ -615,22 +681,29 @@ function AdminConfirmModalPanel({
   description?: string;
   loading?: boolean;
   error?: string | null;
+  confirmLabel?: string;
+  loadingLabel?: string;
+  confirmTone?: "danger" | "primary";
   onCancel: () => void;
   onConfirm: () => void;
 }) {
   const trapRef = useModalFocusTrap<HTMLDivElement>();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onCancel();
+      if (e.key !== "Escape") return;
+      // 폼 모달 안에 겹친 확인 모달(화이트리스트 삭제 등)에서 ESC가
+      // 아래 폼 모달까지 닫지 않게 캡처 단계에서 가로채 전파를 막는다.
+      e.stopPropagation();
+      if (!loading) onCancel();
     };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onCancel]);
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
+  }, [loading, onCancel]);
 
   return (
     <AnimatedOverlay
       panelRef={trapRef}
-      onBackdropClick={onCancel}
+      onBackdropClick={loading ? undefined : onCancel}
       backdropClassName="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-5"
       panelRole="dialog"
       panelAriaLabel={title}
@@ -645,7 +718,7 @@ function AdminConfirmModalPanel({
             </>
           )}
           {description ??
-            "삭제하시겠습니까? 삭제한 항목은 되돌릴 수 없습니다."}
+            "삭제하시겠습니까? 휴지통으로 이동하며 관리자가 복구할 수 있습니다."}
         </p>
         {error && (
           <p className="mt-3 rounded-[10px] bg-[var(--danger)]/10 px-3.5 py-2.5 text-sm font-medium text-[var(--danger-ink)]">
@@ -660,9 +733,9 @@ function AdminConfirmModalPanel({
             type="button"
             onClick={onConfirm}
             disabled={loading}
-            className="admin-btn admin-btn-danger"
+            className={`admin-btn ${confirmTone === "primary" ? "admin-btn-primary" : "admin-btn-danger"}`}
           >
-            {loading ? "삭제 중..." : "삭제"}
+            {loading ? loadingLabel : confirmLabel}
           </button>
         </div>
     </AnimatedOverlay>
@@ -817,7 +890,7 @@ function AdminFormModalPanel({
           <button
             type="button"
             onClick={requestClose}
-            aria-label="닫기"
+            aria-label={`${title} 닫기`}
             className="grid h-10 w-10 flex-none place-items-center rounded-[10px] border-[1.5px] border-[var(--line)] bg-[var(--card)] text-[var(--muted)] transition-colors hover:text-[var(--ink)]"
           >
             <X className="h-[19px] w-[19px]" aria-hidden />
@@ -848,6 +921,7 @@ function AdminFormCloseConfirm({
   onKeep: () => void;
   onDiscard: () => void;
 }) {
+  const trapRef = useModalFocusTrap<HTMLDivElement>();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onKeep();
@@ -858,6 +932,7 @@ function AdminFormCloseConfirm({
 
   return (
     <AnimatedOverlay
+      panelRef={trapRef}
       onBackdropClick={onKeep}
       backdropClassName="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 sm:items-center sm:p-5"
       panelRole="dialog"
@@ -871,7 +946,7 @@ function AdminFormCloseConfirm({
         입력 내용이 사라집니다.
       </p>
       <div className="mt-6 flex justify-end gap-2">
-        <button type="button" onClick={onKeep} className="admin-btn" autoFocus>
+        <button type="button" onClick={onKeep} className="admin-btn">
           계속 입력
         </button>
         <button type="button" onClick={onDiscard} className="admin-btn admin-btn-danger">
@@ -885,19 +960,57 @@ function AdminFormCloseConfirm({
 export function AdminField({
   label,
   hint,
+  htmlFor,
   children,
 }: {
   label: string;
   hint?: string;
+  /**
+   * 입력란이 래퍼 안에 중첩된 경우(검색+버튼, 컬러 피커+텍스트 등)
+   * 연결할 입력란의 id를 직접 지정한다. 단일 입력란 자식은 자동 연결된다.
+   */
+  htmlFor?: string;
   children: ReactNode;
 }) {
+  const generatedId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const labelClassName =
+    "mb-[7px] block text-[13px] font-bold text-[var(--ink)]";
+  const labelContent = (
+    <>
+      {label}
+      {hint && <span className="ml-1.5 font-medium text-[var(--muted)]">{hint}</span>}
+    </>
+  );
+
+  // 자식이 단일 입력 요소면 id를 심어 label htmlFor와 연결한다.
+  // (라벨 클릭 시 입력란으로 이동하고 스크린리더 이름이 붙는다.)
+  let targetId = htmlFor;
+  let content = children;
+  if (
+    !targetId &&
+    isValidElement(children) &&
+    typeof children.type === "string" &&
+    ["input", "select", "textarea"].includes(children.type)
+  ) {
+    const child = children as ReactElement<{ id?: string }>;
+    targetId = child.props.id ?? `admin-field-${generatedId}`;
+    if (!child.props.id) {
+      content = cloneElement(child, { id: targetId });
+    }
+  }
+
   return (
     <div className="mt-4">
-      <label className="mb-[7px] block text-[13px] font-bold text-[var(--ink)]">
-        {label}
-        {hint && <span className="ml-1.5 font-medium text-[var(--muted)]">{hint}</span>}
-      </label>
-      {children}
+      {targetId ? (
+        <label htmlFor={targetId} className={labelClassName}>
+          {labelContent}
+        </label>
+      ) : (
+        // 연결할 단일 입력란이 없는 그룹 라벨(라디오 묶음 등)은
+        // 잘못된 htmlFor를 만들지 않고 텍스트로만 표시한다.
+        <span className={labelClassName}>{labelContent}</span>
+      )}
+      {content}
     </div>
   );
 }
@@ -942,10 +1055,30 @@ export function useAdminList<T>(
   rows: T[],
   searchText: (row: T) => string,
   passFilter?: (row: T, filter: string) => boolean,
+  /**
+   * 검색·필터·페이지가 바뀔 때 호출된다. 선택 상태를 여기서 비우면
+   * 화면에 보이지 않는 항목이 선택된 채 삭제되는 일을 막을 수 있다.
+   */
+  onListChange?: () => void,
 ) {
-  const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState("전체");
-  const [page, setPage] = useState(1);
+  // 검색·필터·페이지를 URL(?q=&filter=&page=)과 동기화한다 (감사 16).
+  // 어드민 목록 11개가 이 훅을 공유하므로 여기서 한 번에 적용된다.
+  const { initialParams, updateParams, onUrlChange } = useUrlParamsSync();
+  const [query, setQuery] = useState(() => initialParams.get("q") ?? "");
+  const [filter, setFilter] = useState(
+    () => initialParams.get("filter") ?? "전체",
+  );
+  const [page, setPage] = useState(() =>
+    parsePageParam(initialParams.get("page")),
+  );
+  const onListChangeRef = useRef(onListChange);
+  onListChangeRef.current = onListChange;
+  useUrlChangeEffect(onUrlChange, (params) => {
+    setQuery(params.get("q") ?? "");
+    setFilter(params.get("filter") ?? "전체");
+    setPage(parsePageParam(params.get("page")));
+    onListChangeRef.current?.();
+  });
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -970,14 +1103,23 @@ export function useAdminList<T>(
     setQuery: (value: string) => {
       setQuery(value);
       setPage(1);
+      // 타이핑마다 히스토리를 쌓지 않게 replace로 반영한다.
+      updateParams({ q: value || null, page: null }, "replace");
+      onListChange?.();
     },
     filter,
     setFilter: (value: string) => {
       setFilter(value);
       setPage(1);
+      updateParams({ filter: value === "전체" ? null : value, page: null });
+      onListChange?.();
     },
     page: safePage,
-    setPage,
+    setPage: (value: number) => {
+      setPage(value);
+      updateParams({ page: value <= 1 ? null : String(value) });
+      onListChange?.();
+    },
     totalPages,
     filtered,
     pageRows,
@@ -992,4 +1134,25 @@ export async function adminErrorMessage(
 ): Promise<string> {
   const data = await response.json().catch(() => null);
   return data?.message ? `${fallback} (${data.message})` : fallback;
+}
+
+/**
+ * 대시보드 빠른 등록(?new=1)으로 들어오면 등록 모달을 바로 열고
+ * 파라미터를 지워 새로고침·뒤로가기 시 다시 열리지 않게 한다.
+ */
+export function useAutoOpenCreate(openCreate: () => void) {
+  const { initialParams, updateParams } = useUrlParamsSync();
+  const openRef = useRef(openCreate);
+  openRef.current = openCreate;
+  const handledRef = useRef(false);
+  useEffect(() => {
+    if (handledRef.current) return;
+    handledRef.current = true;
+    if (initialParams.get("new") === "1") {
+      openRef.current();
+      updateParams({ new: null }, "replace");
+    }
+    // 최초 진입 시 한 번만 판단한다.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 }

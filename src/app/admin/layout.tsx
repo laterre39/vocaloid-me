@@ -1,8 +1,7 @@
 import type { ReactNode } from "react";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { getCachedSession } from "@/lib/session";
 import prisma from "@/lib/prisma";
 import { AdminShell } from "@/components/admin/AdminShell";
 import AccessDenied from "@/components/AccessDenied";
@@ -43,14 +42,17 @@ const ROUTE_PERMISSIONS: Record<string, AdminPermission> = {
  */
 export default async function AdminLayout({ children }: { children: ReactNode }) {
   const [session, headerStore] = await Promise.all([
-    getServerSession(authOptions),
+    getCachedSession(),
     headers(),
   ]);
   const pathname = headerStore.get("x-admin-pathname") ?? "/admin";
   const segment = pathname.replace(/^\/admin\/?/, "").split("/")[0];
   const isDashboard = segment === "";
   const requiredPermission = ROUTE_PERMISSIONS[segment];
-  const isKnownRoute = isDashboard || requiredPermission !== undefined;
+  // 휴지통·감사 로그는 기능 권한이 아니라 관리자(ADMIN) 역할 전용이다.
+  const isAdminOnlyRoute = segment === "trash" || segment === "audit-logs";
+  const isKnownRoute =
+    isDashboard || requiredPermission !== undefined || isAdminOnlyRoute;
 
   if (!session) {
     redirect(`/auth/signin?callbackUrl=${encodeURIComponent(pathname)}`);
@@ -97,12 +99,23 @@ export default async function AdminLayout({ children }: { children: ReactNode })
     ]);
 
   return (
+    <>
+      {/* 사이트 헤더·푸터·바로가기 링크를 감춘다 (루트 레이아웃은 세션을 모른다).
+          href+precedence를 주면 React 19가 head로 호이스팅해 본문보다 먼저 적용된다. */}
+      <style href="admin-hide-site-chrome" precedence="default">{`[data-site-chrome],[data-site-chrome-skip]{display:none!important}`}</style>
+      <a
+        href="#admin-main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[100] focus:rounded-full focus:bg-miku-400 focus:px-5 focus:py-2.5 focus:text-sm focus:font-extrabold focus:text-miku-ink"
+      >
+        본문 바로가기
+      </a>
     <AdminShell
       user={{
         name: session.user.name ?? "사용자",
         roleLabel: session.user.role === "ADMIN" ? "관리자" : "에디터",
       }}
       permissions={effectivePermissions(session.user)}
+      isAdmin={session.user.role === "ADMIN"}
       counts={{
         albums,
         playlists,
@@ -116,11 +129,13 @@ export default async function AdminLayout({ children }: { children: ReactNode })
         users,
       }}
     >
-      {requiredPermission && !hasPermission(session.user, requiredPermission) ? (
+      {(requiredPermission && !hasPermission(session.user, requiredPermission)) ||
+      (isAdminOnlyRoute && session.user.role !== "ADMIN") ? (
         <AccessDenied inAdminShell loggedIn />
       ) : (
         children
       )}
     </AdminShell>
+    </>
   );
 }

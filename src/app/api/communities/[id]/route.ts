@@ -2,6 +2,16 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { revalidateTag, revalidatePath } from "next/cache";
 import { requirePermission } from "@/lib/adminAuth";
+import {
+  isHttpsUrl,
+  isOptionalBoundedString,
+  isRequiredBoundedString,
+  parseIntId,
+  prismaErrorMessage,
+  prismaErrorStatus,
+  TEXT_LIMITS,
+} from "@/lib/validation";
+import { softDeleteResources } from "@/lib/softDelete";
 
 // 커뮤니티 수정
 export async function PATCH(
@@ -15,14 +25,30 @@ export async function PATCH(
 
   try {
     const { id } = await params;
+    const communityId = parseIntId(id);
+    if (communityId === null) {
+      return NextResponse.json({ message: "잘못된 항목입니다." }, { status: 400 });
+    }
     const body = await request.json();
     const { name, description, url } = body;
 
+    if (
+      (name !== undefined && !isRequiredBoundedString(name, TEXT_LIMITS.name)) ||
+      !isOptionalBoundedString(description, TEXT_LIMITS.description) ||
+      (url !== undefined && !isHttpsUrl(url))
+    ) {
+      return NextResponse.json(
+        { message: "커뮤니티 입력값이 올바르지 않습니다. https URL인지 확인해 주세요." },
+        { status: 400 },
+      );
+    }
+
     const updatedCommunity = await prisma.vocaCommunity.update({
-      where: { id: Number(id) },
+      where: { id: communityId },
       data: {
         name,
-        description,
+        // description 컬럼은 null 불가라 null은 빈 문자열로, 미전송은 수정 제외로 둔다.
+        description: description === undefined ? undefined : description ?? "",
         url,
       },
     });
@@ -33,6 +59,13 @@ export async function PATCH(
     return NextResponse.json(updatedCommunity);
   } catch (error) {
     console.error("Error updating community:", error);
+    const status = prismaErrorStatus(error);
+    if (status) {
+      return NextResponse.json(
+        { message: prismaErrorMessage(status) },
+        { status },
+      );
+    }
     return NextResponse.json({ message: "커뮤니티 수정에 실패했습니다." }, { status: 500 });
   }
 }
@@ -49,10 +82,15 @@ export async function DELETE(
 
   try {
     const { id } = await params;
+    const communityId = parseIntId(id);
+    if (communityId === null) {
+      return NextResponse.json({ message: "잘못된 항목입니다." }, { status: 400 });
+    }
 
-    await prisma.vocaCommunity.delete({
-      where: { id: Number(id) },
-    });
+    const deletedCount = await softDeleteResources("communities", [communityId], session.user);
+    if (deletedCount === 0) {
+      return NextResponse.json({ message: "항목을 찾을 수 없습니다." }, { status: 404 });
+    }
 
     revalidateTag("voca-communities");
     revalidatePath("/");

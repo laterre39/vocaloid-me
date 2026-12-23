@@ -8,6 +8,7 @@
 import { getVocaEvents } from '@/services/eventService';
 import { getVocaBirthdays } from '@/services/birthdayService';
 import { getTodayInKST } from '@/lib/dateUtils';
+import { checkRateLimit } from '@/lib/rateLimit';
 
 export const revalidate = 21600;
 
@@ -74,11 +75,34 @@ function formatDtstamp(date: Date): string {
   return date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
 }
 
-export async function GET() {
-  const [events, birthdays] = await Promise.all([
-    getVocaEvents(),
-    getVocaBirthdays(),
-  ]);
+export async function GET(request: Request) {
+  const rateLimit = checkRateLimit(request, 'calendar', 60, 60_000);
+  if (!rateLimit.allowed) {
+    return new Response('Too many requests', {
+      status: 429,
+      headers: {
+        'Retry-After': String(rateLimit.retryAfterSeconds),
+        'Cache-Control': 'no-store',
+      },
+    });
+  }
+
+  // 한쪽 조회가 실패하면 빈 피드가 6시간 캐시되지 않도록 503으로 알린다.
+  // (구독 클라이언트는 다음 동기화 때 다시 받아 간다.)
+  let events;
+  let birthdays;
+  try {
+    [events, birthdays] = await Promise.all([
+      getVocaEvents(),
+      getVocaBirthdays(),
+    ]);
+  } catch (error) {
+    console.error('캘린더 피드 조회 실패:', error);
+    return new Response('Calendar temporarily unavailable', {
+      status: 503,
+      headers: { 'Cache-Control': 'no-store' },
+    });
+  }
 
   const today = getTodayInKST();
   const dtstamp = formatDtstamp(new Date());
@@ -147,7 +171,8 @@ export async function GET() {
     headers: {
       'Content-Type': 'text/calendar; charset=utf-8',
       'Content-Disposition': 'inline; filename="vocaloid-calendar.ics"',
-      'Cache-Control': 'public, max-age=21600',
+      'Cache-Control':
+        'public, max-age=21600, s-maxage=21600, stale-while-revalidate=3600',
     },
   });
 }

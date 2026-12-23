@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { GalleryItem, galleryItems } from '@/data/galleryItems';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -8,8 +8,17 @@ import { ExternalLink, User, X, ChevronLeft, ChevronRight } from 'lucide-react';
 import { PageHeader } from '@/components/PageHeader';
 import { motion } from 'motion/react';
 import { EASE_OUT } from '@/components/motion';
+import {
+  parsePageParam,
+  useUrlChangeEffect,
+  useUrlParamsSync,
+} from '@/hooks/useUrlListState';
 
 const PAGE_SIZE = 12;
+
+// SSR에서는 useLayoutEffect 경고가 나므로 서버에서는 useEffect로 대체한다.
+const useIsomorphicLayoutEffect =
+  typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 /**
  * 갤러리 데이터는 정적 배열(galleryItems) 전체 로드 방식이다.
@@ -53,8 +62,16 @@ function useColumnCount() {
   return columnCount;
 }
 
-export default function GalleryPage() {
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+function GalleryContent() {
+  // 무한 스크롤로 불러온 배치 수를 ?page=에 반영한다 (감사 16).
+  const { initialParams, updateParams, onUrlChange } = useUrlParamsSync();
+  const [visibleCount, setVisibleCount] = useState(
+    () => parsePageParam(initialParams.get('page')) * PAGE_SIZE,
+  );
+  useUrlChangeEffect(onUrlChange, (params) =>
+    setVisibleCount(parsePageParam(params.get('page')) * PAGE_SIZE),
+  );
+  const initialVisibleCountRef = useRef(visibleCount);
   const [ratios, setRatios] = useState<Record<number, number>>({});
   const [ready, setReady] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -63,6 +80,10 @@ export default function GalleryPage() {
   const loadingRef = useRef(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const modalContentRef = useRef<HTMLDivElement>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLElement | null>(null);
+  const wasOpenRef = useRef(false);
+  const [containerWidth, setContainerWidth] = useState(0);
   const columnCount = useColumnCount();
 
   const total = galleryItems.length;
@@ -71,6 +92,20 @@ export default function GalleryPage() {
     [visibleCount],
   );
   const hasMore = visibleCount < total;
+
+  const selectedIndex = selectedItem
+    ? galleryItems.findIndex((item) => item.id === selectedItem.id)
+    : -1;
+  const previousItem =
+    selectedIndex >= 0
+      ? galleryItems[
+          (selectedIndex - 1 + galleryItems.length) % galleryItems.length
+        ]
+      : null;
+  const nextItem =
+    selectedIndex >= 0
+      ? galleryItems[(selectedIndex + 1) % galleryItems.length]
+      : null;
 
   const handleNext = useCallback(() => {
     setSelectedItem((prev) => {
@@ -91,7 +126,7 @@ export default function GalleryPage() {
   // 첫 배치 비율 확보 후 렌더링해 레이아웃 점프를 막는다.
   useEffect(() => {
     let cancelled = false;
-    preloadRatios(galleryItems.slice(0, PAGE_SIZE)).then((loaded) => {
+    preloadRatios(galleryItems.slice(0, initialVisibleCountRef.current)).then((loaded) => {
       if (cancelled) return;
       setRatios((prev) => ({ ...prev, ...loaded }));
       setReady(true);
@@ -108,10 +143,16 @@ export default function GalleryPage() {
     const nextItems = galleryItems.slice(visibleCount, visibleCount + PAGE_SIZE);
     const loaded = await preloadRatios(nextItems);
     setRatios((prev) => ({ ...prev, ...loaded }));
-    setVisibleCount((count) => Math.min(count + PAGE_SIZE, total));
+    const nextCount = Math.min(visibleCount + PAGE_SIZE, total);
+    setVisibleCount(nextCount);
+    // 스크롤마다 히스토리를 쌓지 않게 replace로 반영한다.
+    updateParams(
+      { page: nextCount <= PAGE_SIZE ? null : String(Math.ceil(nextCount / PAGE_SIZE)) },
+      'replace',
+    );
     setLoadingMore(false);
     loadingRef.current = false;
-  }, [visibleCount, total]);
+  }, [visibleCount, total, updateParams]);
 
   // 무한 스크롤 센티넬
   useEffect(() => {
@@ -151,27 +192,37 @@ export default function GalleryPage() {
   }, [selectedItem, handleNext, handlePrevious]);
 
   useEffect(() => {
-    if (selectedItem && modalContentRef.current) {
-      const timer = setTimeout(() => modalContentRef.current?.focus(), 100);
-      return () => clearTimeout(timer);
+    if (selectedItem && !wasOpenRef.current) {
+      modalContentRef.current?.focus();
     }
+    wasOpenRef.current = selectedItem !== null;
   }, [selectedItem]);
 
-  // 가장 짧은 열에 순서대로 배치 (열 너비를 1로 정규화한 높이 기준)
-  const columns = useMemo(() => {
-    const cols: GalleryItem[][] = Array.from({ length: columnCount }, () => []);
-    const heights = new Array<number>(columnCount).fill(0);
-    for (const item of displayedItems) {
-      const ratio = ratios[item.id] ?? 1;
-      let shortest = 0;
-      for (let i = 1; i < columnCount; i += 1) {
-        if (heights[i] < heights[shortest]) shortest = i;
-      }
-      cols[shortest].push(item);
-      heights[shortest] += 1 / ratio + 0.22;
-    }
-    return cols;
-  }, [displayedItems, ratios, columnCount]);
+  // 그리드 메이슨리: DOM 순서를 데이터 순서 그대로 유지해 Tab 이동이
+  // 시각적 읽기 순서와 어긋나지 않게 한다. (예전 열 단위 flex 배치는
+  // 첫 열을 다 지나야 다음 열로 넘어갔다.)
+  // 행 단위 4px, 각 항목이 이미지 비율+캡션 높이만큼 행을 차지하고
+  // dense 흐름이 빈틈을 메운다. append 시 기존 항목 위치는 바뀌지 않는다.
+  useIsomorphicLayoutEffect(() => {
+    const grid = gridRef.current;
+    if (!grid) return;
+    const update = () => setContainerWidth(grid.clientWidth);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(grid);
+    return () => observer.disconnect();
+  }, [ready]);
+
+  const columnWidth =
+    containerWidth > 0
+      ? (containerWidth - 16 * (columnCount - 1)) / columnCount
+      : 260;
+  const rowSpanFor = (item: GalleryItem) => {
+    const ratio = ratios[item.id] ?? 1;
+    // 이미지 높이 + 캡션(제목·아티스트 두 줄, 약 58px) + 아래 간격 16px
+    const height = columnWidth / ratio + 58 + 16;
+    return Math.max(1, Math.ceil(height / 4));
+  };
 
   const skeletonColumns = useMemo(
     () =>
@@ -212,52 +263,61 @@ export default function GalleryPage() {
           ))}
         </div>
       ) : (
-        <div className="flex items-start gap-4">
-          {columns.map((col, colIndex) => (
-            <div key={colIndex} className="flex min-w-0 flex-1 flex-col gap-4">
-              {col.map((item) => {
-                const ratio = ratios[item.id] ?? 1;
-                return (
-                  <motion.button
-                    key={item.id}
-                    onClick={() => setSelectedItem(item)}
-                    aria-label={`${item.title} 이미지 보기`}
-                    initial={{ opacity: 0, y: 12 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true, margin: '0px 0px -40px 0px' }}
-                    transition={{ duration: 0.4, ease: EASE_OUT }}
-                    className="group relative block w-full cursor-pointer overflow-hidden rounded-xl border-none bg-neutral-100 p-0 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-miku-400 dark:bg-neutral-900"
-                  >
-                    <Image
-                      src={item.imageUrl}
-                      alt={item.title}
-                      width={600}
-                      height={Math.round(600 / ratio)}
-                      sizes="(max-width: 767px) 50vw, (max-width: 1023px) 33vw, 25vw"
-                      className="h-auto w-full transition-transform duration-300 group-hover:scale-[1.03]"
-                    />
-                    <span
-                      className="pointer-events-none absolute inset-x-0 top-0 flex justify-end p-3 opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100"
-                      aria-hidden
-                    >
-                      <span className="rounded-full bg-black/45 p-2 text-white">
-                        <ExternalLink size={16} aria-hidden />
-                      </span>
-                    </span>
-                    <span className="block px-3 py-2.5">
-                      <span className="block truncate text-sm font-bold text-neutral-900 dark:text-neutral-50">
-                        {item.title}
-                      </span>
-                      <span className="mt-0.5 flex items-center gap-1 text-xs text-neutral-500 dark:text-neutral-400">
-                        <User size={12} aria-hidden />
-                        <span className="truncate">{item.artist}</span>
-                      </span>
-                    </span>
-                  </motion.button>
-                );
-              })}
-            </div>
-          ))}
+        <div
+          ref={gridRef}
+          className="grid"
+          style={{
+            gridTemplateColumns: `repeat(${columnCount}, minmax(0, 1fr))`,
+            gridAutoRows: '4px',
+            gridAutoFlow: 'dense',
+            columnGap: '16px',
+          }}
+        >
+          {displayedItems.map((item) => {
+            const ratio = ratios[item.id] ?? 1;
+            return (
+              <motion.button
+                key={item.id}
+                onClick={(e) => {
+                  triggerRef.current = e.currentTarget;
+                  setSelectedItem(item);
+                }}
+                aria-label={`${item.title} - ${item.artist} 이미지 보기`}
+                initial={{ opacity: 0, y: 12 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, margin: '0px 0px -40px 0px' }}
+                transition={{ duration: 0.4, ease: EASE_OUT }}
+                style={{ gridRowEnd: `span ${rowSpanFor(item)}` }}
+                className="group relative block w-full cursor-pointer self-start overflow-hidden rounded-xl border-none bg-neutral-100 p-0 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-miku-400 dark:bg-neutral-900"
+              >
+                <Image
+                  src={item.imageUrl}
+                  alt={item.title}
+                  width={600}
+                  height={Math.round(600 / ratio)}
+                  sizes="(max-width: 767px) 50vw, (max-width: 1023px) 33vw, 25vw"
+                  className="h-auto w-full transition-transform duration-300 group-hover:scale-[1.03]"
+                />
+                <span
+                  className="pointer-events-none absolute inset-x-0 top-0 flex justify-end p-3 opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100"
+                  aria-hidden
+                >
+                  <span className="rounded-full bg-black/45 p-2 text-white">
+                    <ExternalLink size={16} aria-hidden />
+                  </span>
+                </span>
+                <span className="block px-3 py-2.5">
+                  <span className="block truncate text-sm font-bold text-neutral-900 dark:text-neutral-50">
+                    {item.title}
+                  </span>
+                  <span className="mt-0.5 flex items-center gap-1 text-xs text-neutral-500 dark:text-neutral-400">
+                    <User size={12} aria-hidden />
+                    <span className="truncate">{item.artist}</span>
+                  </span>
+                </span>
+              </motion.button>
+            );
+          })}
         </div>
       )}
 
@@ -275,7 +335,23 @@ export default function GalleryPage() {
       )}
 
       {hasMore ? (
-        <div ref={sentinelRef} className="h-1" aria-hidden />
+        <>
+          <div ref={sentinelRef} className="h-1" aria-hidden />
+          {/* 무한 스크롤만으로는 키보드 사용자가 다음 배치를 명시적으로
+              불러올 수 없어 더보기 버튼을 함께 둔다. */}
+          <div className="mt-8 flex justify-center">
+            <button
+              type="button"
+              onClick={() => void loadMore()}
+              disabled={loadingMore}
+              className="inline-flex min-h-11 items-center gap-2 rounded-full border-[1.5px] border-neutral-300 px-6 py-2.5 text-sm font-bold text-neutral-800 transition-colors hover:border-miku-400 hover:text-miku-600 disabled:opacity-50 dark:border-[var(--line)] dark:text-neutral-100 dark:hover:text-miku-400"
+            >
+              {loadingMore
+                ? '불러오는 중...'
+                : `더보기 (${displayedItems.length} / ${total})`}
+            </button>
+          </div>
+        </>
       ) : (
         ready && (
           <p className="mt-10 text-center text-sm text-neutral-500 dark:text-neutral-400">
@@ -286,7 +362,15 @@ export default function GalleryPage() {
 
       <dialog
         ref={dialogRef}
-        onClose={() => setSelectedItem(null)}
+        onClose={() => {
+          setSelectedItem(null);
+          // 닫으면 열었던 썸네일로 포커스를 되돌린다.
+          triggerRef.current?.focus();
+        }}
+        onClick={(e) => {
+          // 배경(다이얼로그 자체) 클릭 시 닫기
+          if (e.target === dialogRef.current) setSelectedItem(null);
+        }}
         aria-label={selectedItem ? `${selectedItem.title} 상세 보기` : undefined}
         className="gallery-dialog m-auto w-[min(42rem,92vw)] max-w-[92vw] bg-transparent p-0 backdrop:bg-black/80"
       >
@@ -294,15 +378,15 @@ export default function GalleryPage() {
           <div ref={modalContentRef} tabIndex={-1} className="relative w-full outline-none">
             <button
               onClick={handlePrevious}
-              aria-label="이전 이미지"
-              className="absolute left-2 top-1/2 z-50 sm:left-4 -translate-y-1/2 rounded-full bg-black/50 p-2 text-white transition-colors hover:bg-black/70"
+              aria-label={previousItem ? `이전 이미지: ${previousItem.title}` : '이전 이미지'}
+              className="absolute left-2 top-1/2 z-50 grid h-12 w-12 -translate-y-1/2 place-items-center rounded-full bg-black/50 text-white transition-colors hover:bg-black/70 sm:left-4"
             >
               <ChevronLeft size={32} aria-hidden />
             </button>
             <button
               onClick={handleNext}
-              aria-label="다음 이미지"
-              className="absolute right-2 top-1/2 z-50 sm:right-4 -translate-y-1/2 rounded-full bg-black/50 p-2 text-white transition-colors hover:bg-black/70"
+              aria-label={nextItem ? `다음 이미지: ${nextItem.title}` : '다음 이미지'}
+              className="absolute right-2 top-1/2 z-50 grid h-12 w-12 -translate-y-1/2 place-items-center rounded-full bg-black/50 text-white transition-colors hover:bg-black/70 sm:right-4"
             >
               <ChevronRight size={32} aria-hidden />
             </button>
@@ -326,7 +410,7 @@ export default function GalleryPage() {
                   href={selectedItem.artistUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-full bg-[var(--chip-bg)] px-3 py-1.5 text-sm font-semibold text-[var(--ink-body)] transition-colors hover:text-miku-600 dark:hover:text-miku-400"
+                  className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--chip-bg)] px-3 py-1.5 text-sm font-semibold text-[var(--ink-body)] transition-colors hover:text-miku-600 dark:hover:text-miku-400"
                 >
                   <User size={16} aria-hidden />
                   <span>{selectedItem.artist}</span>
@@ -359,5 +443,13 @@ export default function GalleryPage() {
         )}
       </dialog>
     </div>
+  );
+}
+
+export default function GalleryPage() {
+  return (
+    <Suspense>
+      <GalleryContent />
+    </Suspense>
   );
 }

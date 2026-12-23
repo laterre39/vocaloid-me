@@ -8,15 +8,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { fetchVocaDbRanking } from '@/lib/vocadbRanking';
 import { saveRankingSnapshot } from '@/services/rankingSnapshotService';
+import { isAuthorizedBearer } from '@/lib/secrets';
 
 // 랭킹 API와 같은 이유로 VocaDB 호출을 서울 리전에서 수행한다.
 export const preferredRegion = 'icn1';
 
 export async function GET(request: NextRequest) {
-  const secret = process.env.CRON_SECRET;
-  const authHeader = request.headers.get('authorization');
-
-  if (!secret || authHeader !== `Bearer ${secret}`) {
+  if (!isAuthorizedBearer(request, process.env.CRON_SECRET)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 

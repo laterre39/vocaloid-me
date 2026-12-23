@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { revalidateTag } from "next/cache";
-import { isEmail, isValidIds } from "@/lib/validation";
+import {
+  isEmail,
+  isOptionalBoundedString,
+  isValidIds,
+  TEXT_LIMITS,
+} from "@/lib/validation";
 import { requirePermission } from "@/lib/adminAuth";
 
 // 목록 조회
@@ -38,6 +43,9 @@ export async function POST(request: NextRequest) {
     }
     if (!isEmail(email)) {
       return NextResponse.json({ message: "올바른 이메일 형식이 아닙니다." }, { status: 400 });
+    }
+    if (!isOptionalBoundedString(memo, TEXT_LIMITS.memo)) {
+      return NextResponse.json({ message: "메모가 너무 깁니다." }, { status: 400 });
     }
 
     const normalizedEmail = email.trim().toLowerCase();
@@ -97,11 +105,17 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ message: "삭제할 항목을 선택해 주세요." }, { status: 400 });
     }
 
-    await prisma.whiteList.deleteMany({
+    const { count } = await prisma.whiteList.deleteMany({
       where: {
         id: { in: ids },
       },
     });
+    if (count === 0) {
+      return NextResponse.json(
+        { message: "항목을 찾을 수 없습니다." },
+        { status: 404 },
+      );
+    }
 
     revalidateTag("whitelist");
 

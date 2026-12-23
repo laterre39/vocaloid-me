@@ -19,6 +19,7 @@ import {
   adminErrorMessage,
   useAdminList,
 } from "@/components/admin/AdminUI";
+import { adminToast, adminToastTarget } from "@/components/admin/AdminToast";
 
 interface VocaBirthday {
   id: number;
@@ -74,16 +75,24 @@ export default function BirthdayManagementClient({ initialBirthdays }: BirthdayM
       if (filter === "이번 달") return birthdayInfo(b.date).month === new Date().getMonth() + 1;
       return true;
     },
+    () => setSelectedIds(new Set()),
   );
 
   const isAllSelected =
-    list.filtered.length > 0 && list.filtered.every((b) => selectedIds.has(b.id));
+    list.pageRows.length > 0 &&
+    list.pageRows.every((birthday) => selectedIds.has(birthday.id));
 
   const isSomeSelected =
-    list.filtered.some((b) => selectedIds.has(b.id)) && !isAllSelected;
+    list.pageRows.some((birthday) => selectedIds.has(birthday.id)) && !isAllSelected;
 
   const handleSelectAll = (checked: boolean) => {
-    setSelectedIds(checked ? new Set(list.filtered.map((b) => b.id)) : new Set());
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      list.pageRows.forEach((birthday) =>
+        checked ? next.add(birthday.id) : next.delete(birthday.id),
+      );
+      return next;
+    });
   };
 
   const handleSelectOne = (id: number) => {
@@ -140,6 +149,9 @@ export default function BirthdayManagementClient({ initialBirthdays }: BirthdayM
           : [...prev, saved],
       );
       closeModal();
+      adminToast.success(
+        `${adminToastTarget(saved.name, "생일")} 생일을 ${currentBirthday ? "수정" : "등록"}했습니다.`,
+      );
       router.refresh();
     } catch (error) {
       console.error(error);
@@ -167,6 +179,9 @@ export default function BirthdayManagementClient({ initialBirthdays }: BirthdayM
       setBirthdays((prev) => prev.filter((b) => !removed.has(b.id)));
       setSelectedIds((prev) => new Set([...prev].filter((id) => !removed.has(id))));
       setDeleteTarget(null);
+      adminToast.success(
+        `${adminToastTarget(deleteTarget.name, "생일")}을(를) 삭제했습니다. 휴지통에서 복구할 수 있습니다.`,
+      );
       router.refresh();
     } catch (error) {
       console.error(error);
@@ -216,8 +231,8 @@ export default function BirthdayManagementClient({ initialBirthdays }: BirthdayM
                     checked={isAllSelected}
                     indeterminate={isSomeSelected}
                     onChange={handleSelectAll}
-                    ariaLabel={list.isFiltered ? "검색·필터 결과 전체 선택" : "전체 선택"}
-                    className="h-[18px] w-[18px] cursor-pointer accent-miku-400"
+                    ariaLabel="현재 페이지 전체 선택"
+                    className="h-6 w-6 cursor-pointer accent-miku-400"
                   />
                 </th>
                 <th>캐릭터</th>
@@ -237,7 +252,7 @@ export default function BirthdayManagementClient({ initialBirthdays }: BirthdayM
                         checked={selectedIds.has(birthday.id)}
                         onChange={() => handleSelectOne(birthday.id)}
                         aria-label={`${birthday.name} 선택`}
-                        className="h-[18px] w-[18px] cursor-pointer accent-miku-400"
+                        className="h-6 w-6 cursor-pointer accent-miku-400"
                       />
                     </td>
                     <td>
@@ -261,6 +276,7 @@ export default function BirthdayManagementClient({ initialBirthdays }: BirthdayM
                     </td>
                     <td>
                       <AdminRowActions
+                        itemName={birthday.name}
                         onEdit={() => openModal(birthday)}
                         onDelete={() => {
                           setDeleteError(null);
@@ -278,7 +294,7 @@ export default function BirthdayManagementClient({ initialBirthdays }: BirthdayM
               checked: isAllSelected,
               indeterminate: isSomeSelected,
               onChange: handleSelectAll,
-              label: list.isFiltered ? "검색·필터 결과 전체 선택" : "전체 선택",
+              label: "현재 페이지 전체 선택",
             }}
             items={list.pageRows.map((birthday) => {
               const info = birthdayInfo(birthday.date);
@@ -292,6 +308,7 @@ export default function BirthdayManagementClient({ initialBirthdays }: BirthdayM
                   />
                 ),
                 title: birthday.name,
+                itemName: birthday.name,
                 meta: (
                   <>
                     <span className="font-mono">{info.mmdd}</span>
@@ -310,12 +327,12 @@ export default function BirthdayManagementClient({ initialBirthdays }: BirthdayM
                 onCheck: () => handleSelectOne(birthday.id),
                 checkLabel: `${birthday.name} 선택`,
                 onEdit: () => openModal(birthday),
-                editLabel: `${birthday.name} 수정`,
+                editLabel: "수정",
                 onDelete: () => {
                   setDeleteError(null);
                   setDeleteTarget({ ids: [birthday.id], name: birthday.name });
                 },
-                deleteLabel: `${birthday.name} 삭제`,
+                deleteLabel: "삭제",
                 details: [
                   {
                     label: "생일 (출시일)",
@@ -358,7 +375,7 @@ export default function BirthdayManagementClient({ initialBirthdays }: BirthdayM
               required
             />
           </AdminField>
-          <AdminField label="캐릭터 컬러" hint="#RRGGBB 형식 · 예: #39C5BB">
+          <AdminField label="캐릭터 컬러" hint="#RRGGBB 형식 · 예: #39C5BB" htmlFor="birthday-color">
             <div className="flex gap-2.5">
               <input
                 type="color"
@@ -368,6 +385,7 @@ export default function BirthdayManagementClient({ initialBirthdays }: BirthdayM
                 className="h-10 w-12 flex-none cursor-pointer rounded-[10px] border-[1.5px] border-[var(--line)] bg-[var(--card)] p-1"
               />
               <input
+                id="birthday-color"
                 type="text"
                 value={formData.color}
                 onChange={(e) => setFormData({ ...formData, color: e.target.value })}
@@ -393,7 +411,7 @@ export default function BirthdayManagementClient({ initialBirthdays }: BirthdayM
         open={deleteTarget !== null}
         title="생일 삭제"
         targetName={deleteTarget?.name}
-        description="삭제하시겠습니까? 생일 목록과 팝업 대상에서 제외되며 되돌릴 수 없습니다."
+        description="삭제하시겠습니까? 생일 목록과 팝업 대상에서 제외되며, 휴지통으로 이동해 관리자가 복구할 수 있습니다."
         loading={deleting}
         error={deleteError}
         onCancel={() => setDeleteTarget(null)}

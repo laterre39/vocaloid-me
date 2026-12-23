@@ -16,6 +16,12 @@ import {
 } from "@/components/EventSchedule";
 import { AnimatePresence, motion } from "motion/react";
 import { EASE_OUT, ListTransition } from "@/components/motion";
+import {
+  parsePageParam,
+  useUrlChangeEffect,
+  useUrlParamsSync,
+} from "@/hooks/useUrlListState";
+
 
 const ITEMS_PER_PAGE = 10;
 
@@ -144,9 +150,24 @@ interface EventPageClientProps {
   initialEvents: VocaEvent[];
 }
 
+const EVENT_FILTERS: EventFilter[] = ["all", "upcoming", "ongoing", "past"];
+const parseEventFilter = (value: string | null): EventFilter =>
+  EVENT_FILTERS.includes(value as EventFilter)
+    ? (value as EventFilter)
+    : "all";
+
 export function EventPageClient({ initialEvents }: EventPageClientProps) {
-  const [currentPage, setCurrentPage] = useState(1);
-  const [filter, setFilter] = useState<EventFilter>("all");
+  const { initialParams, updateParams, onUrlChange } = useUrlParamsSync();
+  const [currentPage, setCurrentPage] = useState(() =>
+    parsePageParam(initialParams.get("page")),
+  );
+  const [filter, setFilter] = useState<EventFilter>(() =>
+    parseEventFilter(initialParams.get("filter")),
+  );
+  useUrlChangeEffect(onUrlChange, (params) => {
+    setFilter(parseEventFilter(params.get("filter")));
+    setCurrentPage(parsePageParam(params.get("page")));
+  });
   const [selected, setSelected] = useState<NormalizedEvent | null>(null);
   const mainRef = useRef<HTMLDivElement>(null);
   const isInitialMount = useRef(true);
@@ -182,8 +203,22 @@ export function EventPageClient({ initialEvents }: EventPageClientProps) {
     }
   }, [currentPage]);
 
-  const totalPages = Math.ceil(filteredEvents.length / ITEMS_PER_PAGE);
-  const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredEvents.length / ITEMS_PER_PAGE),
+  );
+  // 범위 밖 ?page=로 들어와도 빈 목록이 되지 않게 표시 페이지를 클램프하고,
+  // URL도 replace로 맞춘다.
+  const effectivePage = Math.min(Math.max(currentPage, 1), totalPages);
+  useEffect(() => {
+    if (currentPage !== effectivePage) {
+      updateParams(
+        { page: effectivePage <= 1 ? null : String(effectivePage) },
+        "replace",
+      );
+    }
+  }, [currentPage, effectivePage, updateParams]);
+  const startIndex = (effectivePage - 1) * ITEMS_PER_PAGE;
   const displayedEvents = filteredEvents.slice(
     startIndex,
     startIndex + ITEMS_PER_PAGE,
@@ -239,6 +274,10 @@ export function EventPageClient({ initialEvents }: EventPageClientProps) {
               onClick={() => {
                 setFilter(key);
                 setCurrentPage(1);
+                updateParams({
+                  filter: key === "all" ? null : key,
+                  page: null,
+                });
               }}
               className={`relative inline-flex min-h-10 items-center gap-1.5 rounded-full border-[1.5px] px-4 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-miku-400 ${
                 isActive
@@ -265,7 +304,7 @@ export function EventPageClient({ initialEvents }: EventPageClientProps) {
         })}
       </div>
 
-      <ListTransition transitionKey={`${filter}-${currentPage}`}>
+      <ListTransition transitionKey={`${filter}-${effectivePage}`}>
       {displayedEvents.length === 0 ? (
         <p className="mt-8 rounded-2xl border-[1.5px] border-dashed border-neutral-300 px-4 py-16 text-center text-sm text-neutral-500 dark:border-[var(--line)] dark:text-neutral-400">
           {filter === "all"
@@ -299,9 +338,17 @@ export function EventPageClient({ initialEvents }: EventPageClientProps) {
 
       {totalPages > 1 && (
         <Pagination
-          currentPage={currentPage}
+          currentPage={effectivePage}
           totalPages={totalPages}
-          onPageChange={setCurrentPage}
+          onPageChange={(page) => {
+            const nextPage = Math.min(Math.max(page, 1), totalPages);
+            setCurrentPage(nextPage);
+            updateParams(
+              { page: nextPage <= 1 ? null : String(nextPage) },
+              "push",
+              { clearHash: true },
+            );
+          }}
         />
       )}
 

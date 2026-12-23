@@ -1,8 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { revalidateTag, revalidatePath } from "next/cache";
-import { isValidIds } from "@/lib/validation";
+import {
+  isHexColor,
+  isRequiredBoundedString,
+  isValidDateValue,
+  isValidIds,
+  TEXT_LIMITS,
+} from "@/lib/validation";
 import { requirePermission } from "@/lib/adminAuth";
+import { softDeleteResources } from "@/lib/softDelete";
 
 // 목록 조회
 export async function GET() {
@@ -35,6 +42,16 @@ export async function POST(request: NextRequest) {
 
     if (!name || !date || !color) {
       return NextResponse.json({ message: "필수 항목을 입력해 주세요." }, { status: 400 });
+    }
+    if (
+      !isRequiredBoundedString(name, TEXT_LIMITS.name) ||
+      !isValidDateValue(date) ||
+      !isHexColor(color)
+    ) {
+      return NextResponse.json(
+        { message: "생일 입력값이 올바르지 않습니다. 날짜와 색상(#RRGGBB)을 확인해 주세요." },
+        { status: 400 },
+      );
     }
 
     const newBirthday = await prisma.vocaBirthday.create({
@@ -70,11 +87,10 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ message: "삭제할 항목을 선택해 주세요." }, { status: 400 });
     }
 
-    await prisma.vocaBirthday.deleteMany({
-      where: {
-        id: { in: ids },
-      },
-    });
+    const deletedCount = await softDeleteResources("birthdays", ids, session.user);
+    if (deletedCount === 0) {
+      return NextResponse.json({ message: "항목을 찾을 수 없습니다." }, { status: 404 });
+    }
 
     revalidateTag("voca-birthdays");
     revalidatePath("/", "layout"); // 모든 페이지의 푸터 갱신

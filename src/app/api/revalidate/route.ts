@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidateTag, revalidatePath } from 'next/cache';
-import { timingSafeEqual } from 'crypto';
+import { isAuthorizedBearer } from '@/lib/secrets';
+import { checkRateLimit } from '@/lib/rateLimit';
 
 /**
  * 캐시 무효화 엔드포인트.
@@ -10,6 +11,17 @@ import { timingSafeEqual } from 'crypto';
  *       "https://vocaloid.me/api/revalidate?tag=voca-events"
  */
 export async function GET(request: NextRequest) {
+  const rateLimit = checkRateLimit(request, 'revalidate', 60, 60_000);
+  if (!rateLimit.allowed) {
+    return NextResponse.json(
+      { message: 'Too many requests' },
+      {
+        status: 429,
+        headers: { 'Retry-After': String(rateLimit.retryAfterSeconds) },
+      },
+    );
+  }
+
   const tag = request.nextUrl.searchParams.get('tag');
   const path = request.nextUrl.searchParams.get('path');
 
@@ -19,17 +31,23 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ message: 'REVALIDATE_SECRET is not set' }, { status: 500 });
   }
 
-  const authorization = request.headers.get('authorization');
-  const provided = authorization?.startsWith('Bearer ')
-    ? authorization.slice('Bearer '.length)
-    : null;
-
-  if (!provided || !secretsMatch(provided, REVALIDATE_SECRET)) {
+  if (!isAuthorizedBearer(request, REVALIDATE_SECRET)) {
     return NextResponse.json({ message: 'Invalid secret' }, { status: 401 });
   }
 
   if (!tag && !path) {
     return NextResponse.json({ message: 'Missing tag or path param' }, { status: 400 });
+  }
+
+  if (
+    (tag !== null && (tag.length > 100 || !/^[a-z0-9-]+$/i.test(tag))) ||
+    (path !== null &&
+      (path.length > 500 ||
+        !path.startsWith('/') ||
+        path.startsWith('//') ||
+        path.startsWith('/\\')))
+  ) {
+    return NextResponse.json({ message: 'Invalid tag or path param' }, { status: 400 });
   }
 
   try {
@@ -54,14 +72,4 @@ export async function GET(request: NextRequest) {
     console.error('[API REVALIDATE] Error revalidating:', err);
     return NextResponse.json({ message: 'Error revalidating' }, { status: 500 });
   }
-}
-
-/** 길이 차이를 먼저 걸러내고 상수 시간으로 비교한다. */
-function secretsMatch(provided: string, expected: string): boolean {
-  const providedBuffer = Buffer.from(provided);
-  const expectedBuffer = Buffer.from(expected);
-  if (providedBuffer.length !== expectedBuffer.length) {
-    return false;
-  }
-  return timingSafeEqual(providedBuffer, expectedBuffer);
 }

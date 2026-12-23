@@ -1,13 +1,12 @@
-import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
-import { authOptions } from "@/lib/auth";
+import { getCachedSession } from "@/lib/session";
 import prisma from "@/lib/prisma";
 import PlaylistManagementClient from "@/components/PlaylistManagementClient";
 import AccessDenied from "@/components/AccessDenied";
 import { hasPermission } from "@/lib/permissions";
 
 export default async function PlaylistManagementPage() {
-  const session = await getServerSession(authOptions);
+  const session = await getCachedSession();
 
   if (!hasPermission(session?.user, "playlists")) {
     if (!session) {

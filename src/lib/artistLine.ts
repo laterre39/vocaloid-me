@@ -7,7 +7,7 @@ export interface ArtistInfo {
 const VERSION_SUFFIX =
   /\s+(AI|NT|Append|English|Japanese|Korean|Chinese|Light|Solid|Power|Sweet|Dark|Soft|Whisper|Vivid|Natural|V\d+(?:\.\d+)?)$/i;
 
-export function normalizeArtistName(name: string): string {
+function normalizeArtistName(name: string): string {
   let result = name.trim();
   // "이름 (AI)" 같은 괄호 버전 표기도 제거한다.
   result = result.replace(/\s*\((?:AI|NT|Append)\)$/i, '');

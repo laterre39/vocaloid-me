@@ -7,6 +7,12 @@ import Pagination from '@/components/Pagination';
 import { PageHeader } from '@/components/PageHeader';
 import { ListTransition } from '@/components/motion';
 import { VocaPlaylist } from '@/services/playlistService';
+import {
+  parsePageParam,
+  useUrlChangeEffect,
+  useUrlParamsSync,
+} from '@/hooks/useUrlListState';
+
 
 const ITEMS_PER_PAGE = 5;
 const HIGHLIGHT_CLASSES = [
@@ -28,20 +34,44 @@ function scrollBehavior(): ScrollBehavior {
 }
 
 export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
-  const [currentPage, setCurrentPage] = useState(1);
+  const { initialParams, updateParams, onUrlChange } = useUrlParamsSync();
+  const [currentPage, setCurrentPage] = useState(() =>
+    parsePageParam(initialParams.get('page')),
+  );
+  useUrlChangeEffect(onUrlChange, (params) =>
+    setCurrentPage(parsePageParam(params.get('page'))),
+  );
   const [targetPlaylistId, setTargetPlaylistId] = useState<string | null>(null);
   const highlightTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const sliderPlaylists = playlists.filter((p) => p.isSlider).slice(0, 3);
 
   const totalPages = Math.max(1, Math.ceil(playlists.length / ITEMS_PER_PAGE));
+  // 범위 밖 ?page=로 들어와도 빈 목록이 되지 않게 표시 페이지를 클램프하고,
+  // URL도 replace로 맞춘다 (해시는 딥링크 처리 전이라 그대로 둔다).
+  const effectivePage = Math.min(Math.max(currentPage, 1), totalPages);
+  useEffect(() => {
+    if (currentPage !== effectivePage) {
+      updateParams(
+        { page: effectivePage <= 1 ? null : String(effectivePage) },
+        'replace',
+      );
+    }
+  }, [currentPage, effectivePage, updateParams]);
   const paginatedPlaylists = playlists.slice(
-    (currentPage - 1) * ITEMS_PER_PAGE,
-    currentPage * ITEMS_PER_PAGE,
+    (effectivePage - 1) * ITEMS_PER_PAGE,
+    effectivePage * ITEMS_PER_PAGE,
   );
 
   const handlePageChange = (page: number) => {
-    setCurrentPage(Math.min(Math.max(page, 1), totalPages));
+    const nextPage = Math.min(Math.max(page, 1), totalPages);
+    setCurrentPage(nextPage);
+    // 수동 이동 후에는 해시 딥링크가 남아 ?page=와 충돌하지 않게 지운다.
+    updateParams(
+      { page: nextPage <= 1 ? null : String(nextPage) },
+      'push',
+      { clearHash: true },
+    );
     document
       .getElementById('bocalo-ply-section')
       ?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
@@ -53,8 +83,14 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
       (p) => p.id === playlistId && p.platform === platform,
     );
     if (index === -1) return;
-    setCurrentPage(Math.floor(index / ITEMS_PER_PAGE) + 1);
+    const targetPage = Math.floor(index / ITEMS_PER_PAGE) + 1;
+    setCurrentPage(targetPage);
     setTargetPlaylistId(`playlist-${platform}-${playlistId}`);
+    updateParams(
+      { page: targetPage <= 1 ? null : String(targetPage) },
+      'push',
+      { clearHash: true },
+    );
   };
 
   // 메인 위젯 등에서 #playlist-{platform}-{id} 해시로 들어오면 해당 카드 페이지로 이동
@@ -65,8 +101,15 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
       (p) => `playlist-${p.platform}-${p.id}` === hash,
     );
     if (index === -1) return;
-    setCurrentPage(Math.floor(index / ITEMS_PER_PAGE) + 1);
+    const targetPage = Math.floor(index / ITEMS_PER_PAGE) + 1;
+    setCurrentPage(targetPage);
     setTargetPlaylistId(hash);
+    // 해시를 소비하고 ?page=를 점프한 페이지로 맞춰 새로고침해도 유지되게 한다.
+    updateParams(
+      { page: targetPage <= 1 ? null : String(targetPage) },
+      'replace',
+      { clearHash: true },
+    );
     // 최초 진입 시 한 번만 처리한다.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -132,7 +175,7 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
         ) : (
           <>
             <ListTransition
-              transitionKey={currentPage}
+              transitionKey={effectivePage}
               className="flex flex-col gap-6 sm:gap-8"
             >
               {paginatedPlaylists.map((playlist, index) => (
@@ -143,12 +186,12 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
                   playlistTitle={playlist.title}
                   description={playlist.description}
                   creator={playlist.creator}
-                  index={(currentPage - 1) * ITEMS_PER_PAGE + index}
+                  index={(effectivePage - 1) * ITEMS_PER_PAGE + index}
                 />
               ))}
             </ListTransition>
             <Pagination
-              currentPage={currentPage}
+              currentPage={effectivePage}
               totalPages={totalPages}
               onPageChange={handlePageChange}
               ariaLabel="보카로 플리 페이지 이동"

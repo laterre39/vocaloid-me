@@ -3,6 +3,10 @@ import prisma from "@/lib/prisma";
 import { revalidateTag } from "next/cache";
 import { requirePermission } from "@/lib/adminAuth";
 import { sanitizePermissions } from "@/lib/permissions";
+import {
+  prismaErrorMessage,
+  prismaErrorStatus,
+} from "@/lib/validation";
 
 const USER_SELECT = {
   id: true,
@@ -24,8 +28,20 @@ export async function PATCH(
 
   try {
     const { id } = await params;
+    if (!id || id.length > 128) {
+      return NextResponse.json({ message: "잘못된 항목입니다." }, { status: 400 });
+    }
     const body = await request.json();
     const { role } = body;
+    if (
+      body.permissions !== undefined &&
+      (!Array.isArray(body.permissions) || body.permissions.length > 20)
+    ) {
+      return NextResponse.json(
+        { message: "권한 값이 올바르지 않습니다." },
+        { status: 400 },
+      );
+    }
     const permissions = sanitizePermissions(body.permissions);
 
     // 역할 유효성 검사 (USER, ADMIN, STAFF)
@@ -53,7 +69,13 @@ export async function PATCH(
         where: { id },
         select: { role: true },
       });
-      if (target?.role === "ADMIN") {
+      if (!target) {
+        return NextResponse.json(
+          { message: "항목을 찾을 수 없습니다." },
+          { status: 404 },
+        );
+      }
+      if (target.role === "ADMIN") {
         return NextResponse.json(
           { message: "관리자 계정은 관리자만 수정할 수 있습니다." },
           { status: 403 },
@@ -73,7 +95,9 @@ export async function PATCH(
         data,
         select: { ...USER_SELECT, permissions: true },
       });
-    } catch {
+    } catch (updateError) {
+      // 없는 유저(P2025) 등 입력 문제는 폴백으로 가리지 않고 그대로 올린다.
+      if (prismaErrorStatus(updateError) !== null) throw updateError;
       // permissions 컬럼 마이그레이션 전: 역할만 반영한다.
       const fallback = await prisma.user.update({
         where: { id },
@@ -88,6 +112,13 @@ export async function PATCH(
     return NextResponse.json(updatedUser);
   } catch (error) {
     console.error("Failed to update user role:", error);
+    const status = prismaErrorStatus(error);
+    if (status) {
+      return NextResponse.json(
+        { message: prismaErrorMessage(status) },
+        { status },
+      );
+    }
     return NextResponse.json({ message: "서버 오류가 발생했습니다." }, { status: 500 });
   }
 }
@@ -104,6 +135,9 @@ export async function DELETE(
 
   try {
     const { id } = await params;
+    if (!id || id.length > 128) {
+      return NextResponse.json({ message: "잘못된 항목입니다." }, { status: 400 });
+    }
 
     // 본인 계정 삭제 방지
     if (id === session.user.id) {
@@ -116,7 +150,13 @@ export async function DELETE(
         where: { id },
         select: { role: true },
       });
-      if (target?.role === "ADMIN") {
+      if (!target) {
+        return NextResponse.json(
+          { message: "항목을 찾을 수 없습니다." },
+          { status: 404 },
+        );
+      }
+      if (target.role === "ADMIN") {
         return NextResponse.json(
           { message: "관리자 계정은 관리자만 삭제할 수 있습니다." },
           { status: 403 },
@@ -134,6 +174,13 @@ export async function DELETE(
     return NextResponse.json({ message: "유저 삭제가 완료됐습니다." });
   } catch (error) {
     console.error("Failed to delete user:", error);
+    const status = prismaErrorStatus(error);
+    if (status) {
+      return NextResponse.json(
+        { message: prismaErrorMessage(status) },
+        { status },
+      );
+    }
     return NextResponse.json({ message: "서버 오류가 발생했습니다." }, { status: 500 });
   }
 }

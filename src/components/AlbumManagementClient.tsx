@@ -22,7 +22,9 @@ import {
   AdminToolbar,
   adminErrorMessage,
   useAdminList,
+  useAutoOpenCreate,
 } from "@/components/admin/AdminUI";
+import { adminToast, adminToastTarget } from "@/components/admin/AdminToast";
 
 export interface AlbumRow {
   id: number;
@@ -45,7 +47,10 @@ interface SearchResult {
   coverUrl: string | null;
 }
 
-const checkboxClass = "h-[18px] w-[18px] cursor-pointer";
+const checkboxClass = "h-6 w-6 cursor-pointer";
+
+const albumLabel = (album: Pick<AlbumRow, "name" | "vocadb_id">) =>
+  album.name?.trim() || `VocaDB #${album.vocadb_id}`;
 
 export default function AlbumManagementClient({
   initialAlbums,
@@ -60,6 +65,10 @@ export default function AlbumManagementClient({
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
   const [searching, setSearching] = useState(false);
+  // 검색 실패와 결과 없음을 구분해 표시한다 (감사 18).
+  const [searchState, setSearchState] = useState<
+    "idle" | "empty" | "error"
+  >("idle");
   const [form, setForm] = useState({
     vocadbId: "",
     label: "",
@@ -69,7 +78,6 @@ export default function AlbumManagementClient({
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [pageError, setPageError] = useState<string | null>(null);
   const [togglingId, setTogglingId] = useState<number | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{
     ids: number[];
@@ -83,12 +91,13 @@ export default function AlbumManagementClient({
 
   const list = useAdminList(
     albums,
-    (album) => `#${album.vocadb_id} ${album.vocadb_id} ${album.comment ?? ""}`,
+    (album) => `${album.name ?? ""} ${album.artistString ?? ""} #${album.vocadb_id} ${album.vocadb_id} ${album.comment ?? ""}`,
     (album, filter) => {
       if (filter === "추천 노출") return album.is_featured;
       if (filter === "미노출") return !album.is_featured;
       return true;
     },
+    () => setSelectedIds(new Set()),
   );
 
   const isAllSelected =
@@ -138,11 +147,15 @@ export default function AlbumManagementClient({
     setIsModalOpen(true);
   };
 
+  useAutoOpenCreate(openCreate);
+
   const openEdit = (album: AlbumRow) => {
     setEditing(album);
     setForm({
       vocadbId: String(album.vocadb_id),
-      label: `VocaDB #${album.vocadb_id}`,
+      label: album.name
+        ? `${album.name}${album.artistString ? ` — ${album.artistString}` : ""}`
+        : `VocaDB #${album.vocadb_id}`,
       comment: album.comment ?? "",
       isFeatured: album.is_featured,
       order: String(album.order),
@@ -156,11 +169,22 @@ export default function AlbumManagementClient({
   const search = async () => {
     if (!query.trim()) return;
     setSearching(true);
+    setSearchState("idle");
     try {
       const res = await fetch(
         `/api/albums/search?q=${encodeURIComponent(query.trim())}`,
       );
-      setResults(res.ok ? await res.json() : []);
+      if (!res.ok) {
+        setResults([]);
+        setSearchState("error");
+        return;
+      }
+      const data = (await res.json()) as SearchResult[];
+      setResults(data);
+      setSearchState(data.length === 0 ? "empty" : "idle");
+    } catch {
+      setResults([]);
+      setSearchState("error");
     } finally {
       setSearching(false);
     }
@@ -206,6 +230,9 @@ export default function AlbumManagementClient({
         ).sort((a, b) => a.order - b.order || b.id - a.id),
       );
       setIsModalOpen(false);
+      adminToast.success(
+        `${adminToastTarget(editing?.name ?? form.label.split(" — ")[0], "앨범")}을(를) ${editing ? "수정" : "등록"}했습니다.`,
+      );
       await refresh();
     } catch {
       setError("저장에 실패했습니다. 네트워크 상태를 확인해 주세요.");
@@ -259,6 +286,9 @@ export default function AlbumManagementClient({
       );
     } else {
       setDeleteTarget(null);
+      adminToast.success(
+        `${adminToastTarget(deleteTarget.name, "앨범")}을(를) 삭제했습니다. 휴지통에서 복구할 수 있습니다.`,
+      );
     }
     setDeleteLoading(false);
   };
@@ -266,7 +296,6 @@ export default function AlbumManagementClient({
   const toggleFeatured = async (album: AlbumRow) => {
     if (togglingId !== null) return;
     setTogglingId(album.id);
-    setPageError(null);
     // 낙관적 반영 후 실패하면 되돌린다.
     setAlbums((prev) =>
       prev.map((a) =>
@@ -288,16 +317,19 @@ export default function AlbumManagementClient({
         setAlbums((prev) =>
           prev.map((a) => (a.id === album.id ? album : a)),
         );
-        setPageError(
-          await adminErrorMessage(res, "추천 노출 변경에 실패했습니다."),
+        adminToast.error(
+          `${adminToastTarget(album.name, "앨범")} 추천 노출 변경에 실패했습니다.`,
         );
         return;
       }
+      adminToast.success(
+        `${adminToastTarget(album.name, "앨범")} 추천 노출을 ${album.is_featured ? "껐" : "켰"}습니다.`,
+      );
       router.refresh();
     } catch {
       setAlbums((prev) => prev.map((a) => (a.id === album.id ? album : a)));
-      setPageError(
-        "추천 노출 변경에 실패했습니다. 네트워크 상태를 확인해 주세요.",
+      adminToast.error(
+        `${adminToastTarget(album.name, "앨범")} 추천 노출 변경에 실패했습니다. 네트워크 상태를 확인해 주세요.`,
       );
     } finally {
       setTogglingId(null);
@@ -335,6 +367,7 @@ export default function AlbumManagementClient({
           .sort((a, b) => a.order - b.order || b.id - a.id),
       );
       setOrderMode(false);
+      adminToast.success("추천 앨범 순서를 저장했습니다.");
       router.refresh();
     } catch {
       setOrderError("순서 저장에 실패했습니다. 네트워크 상태를 확인해 주세요.");
@@ -350,10 +383,8 @@ export default function AlbumManagementClient({
         description="추천 노출 앨범만 드래그로 순서를 바꿉니다. 메인 앞 4장과 앨범 페이지 쇼케이스 앞 5장의 순서가 됩니다. 전체 앨범 목록은 등록순으로 표시됩니다."
         items={featuredAlbums.map((album) => ({
           id: album.id,
-          title: album.name ?? `VocaDB #${album.vocadb_id}`,
-          subtitle:
-            [album.artistString, album.comment].filter(Boolean).join(" · ") ||
-            `#${album.vocadb_id}`,
+          title: albumLabel(album),
+          subtitle: album.artistString || `#${album.vocadb_id}`,
           badge: "추천",
           thumbnailUrl: album.coverUrl,
         }))}
@@ -378,6 +409,7 @@ export default function AlbumManagementClient({
       >
         <button
           type="button"
+          data-admin-order-trigger
           onClick={() => setOrderMode(true)}
           disabled={featuredAlbums.length < 2}
           className="admin-btn"
@@ -389,7 +421,7 @@ export default function AlbumManagementClient({
       <AdminToolbar
         query={list.query}
         onQueryChange={list.setQuery}
-        placeholder="VocaDB ID·추천 코멘트 검색"
+        placeholder="앨범명·아티스트·VocaDB ID·추천 코멘트 검색"
         filters={[
           { value: "전체", label: "전체" },
           { value: "추천 노출", label: "추천 노출" },
@@ -407,8 +439,7 @@ export default function AlbumManagementClient({
           });
         }}
       />
-      <AdminError error={pageError} />
-      <div className={pageError ? "mt-3.5" : undefined}>
+      <div>
         <AdminPanel>
           {list.pageRows.length === 0 ? (
             <AdminEmpty message="등록된 앨범이 없습니다" searching={list.isFiltered} />
@@ -427,8 +458,7 @@ export default function AlbumManagementClient({
                     />
                   </th>
                   <th className="w-20">순서</th>
-                  <th className="w-32">VocaDB ID</th>
-                  <th>추천 코멘트</th>
+                  <th>앨범</th>
                   <th className="w-28">추천 노출</th>
                   <th className="w-32 text-right">관리</th>
                 </tr>
@@ -444,41 +474,56 @@ export default function AlbumManagementClient({
                         type="checkbox"
                         checked={selectedIds.has(album.id)}
                         onChange={() => handleSelectOne(album.id)}
-                        aria-label={`VocaDB #${album.vocadb_id} 선택`}
+                        aria-label={`${albumLabel(album)} 선택`}
                         className={checkboxClass}
                         style={{ accentColor: "var(--accent)" }}
                       />
                     </td>
                     <td className="font-mono">{album.order}</td>
-                    <td className="font-mono">
-                      <a
-                        href={`https://vocadb.net/Al/${album.vocadb_id}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="transition-colors hover:text-[var(--accent)] hover:underline"
-                      >
-                        #{album.vocadb_id}
-                      </a>
-                    </td>
                     <td>
-                      <span className="line-clamp-2">{album.comment || "-"}</span>
+                      <div className="flex min-w-0 items-center gap-3">
+                        {album.coverUrl && (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={album.coverUrl}
+                            alt=""
+                            className="h-11 w-11 flex-none rounded-md object-cover"
+                          />
+                        )}
+                        <div className="min-w-0">
+                          <a
+                            href={`https://vocadb.net/Al/${album.vocadb_id}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="line-clamp-2 font-medium leading-snug transition-colors hover:text-[var(--accent)] hover:underline"
+                          >
+                            {albumLabel(album)}
+                          </a>
+                          <p className="mt-1 truncate text-xs text-[var(--muted)]">
+                            {[album.artistString, `#${album.vocadb_id}`]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </p>
+                        </div>
+                      </div>
                     </td>
                     <td>
                       <AdminSwitch
                         checked={album.is_featured}
                         onChange={() => toggleFeatured(album)}
-                        label={`VocaDB #${album.vocadb_id} 추천 노출`}
+                        label={`${albumLabel(album)} 추천 노출`}
                         disabled={togglingId === album.id}
                       />
                     </td>
                     <td>
                       <AdminRowActions
+                        itemName={albumLabel(album)}
                         onEdit={() => openEdit(album)}
                         onDelete={() => {
                           setDeleteError(null);
                           setDeleteTarget({
                             ids: [album.id],
-                            name: `VocaDB #${album.vocadb_id} 앨범`,
+                            name: albumLabel(album),
                           });
                         }}
                       />
@@ -504,7 +549,8 @@ export default function AlbumManagementClient({
                     className="h-10 w-10 flex-none rounded-md object-cover"
                   />
                 ) : undefined,
-                title: album.name ?? `VocaDB #${album.vocadb_id}`,
+                title: albumLabel(album),
+                itemName: albumLabel(album),
                 meta: (
                   <>
                     <AdminBadge tone={album.is_featured ? "mint" : "neutral"}>
@@ -515,19 +561,17 @@ export default function AlbumManagementClient({
                 ),
                 meta2: (
                   <span className="min-w-0 truncate">
-                    {[album.artistString, album.comment]
-                      .filter(Boolean)
-                      .join(" · ") || `VocaDB #${album.vocadb_id}`}
+                    {album.artistString || `VocaDB #${album.vocadb_id}`}
                   </span>
                 ),
                 checked: selectedIds.has(album.id),
                 onCheck: () => handleSelectOne(album.id),
-                checkLabel: `VocaDB #${album.vocadb_id} 선택`,
+                checkLabel: `${albumLabel(album)} 선택`,
                 toggle: (
                   <AdminSwitch
                     checked={album.is_featured}
                     onChange={() => toggleFeatured(album)}
-                    label={`VocaDB #${album.vocadb_id} 추천 노출`}
+                    label={`${albumLabel(album)} 추천 노출`}
                     disabled={togglingId === album.id}
                   />
                 ),
@@ -536,11 +580,14 @@ export default function AlbumManagementClient({
                   setDeleteError(null);
                   setDeleteTarget({
                     ids: [album.id],
-                    name: `VocaDB #${album.vocadb_id} 앨범`,
+                    name: albumLabel(album),
                   });
                 },
                 details: [
-                  { label: "추천 코멘트", value: album.comment || "-" },
+                  { label: "앨범", value: albumLabel(album) },
+                  ...(album.artistString
+                    ? [{ label: "아티스트", value: album.artistString }]
+                    : []),
                   { label: "순서", value: album.order },
                   {
                     label: "VocaDB ID",
@@ -574,9 +621,10 @@ export default function AlbumManagementClient({
         description="메타데이터는 VocaDB에서 가져옵니다. 여기서는 앨범 ID·추천 코멘트·추천 노출·순서를 관리합니다. 존재하지 않는 ID는 공개 화면에 표시되지 않습니다."
         onClose={() => setIsModalOpen(false)}
       >
-        <AdminField label="VocaDB 앨범 검색" hint="검색 결과가 없으면 ID를 직접 입력하세요">
+        <AdminField label="VocaDB 앨범 검색" hint="검색 결과가 없으면 ID를 직접 입력하세요" htmlFor="album-search-query">
           <div className="flex gap-2">
             <input
+              id="album-search-query"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && search()}
@@ -593,6 +641,16 @@ export default function AlbumManagementClient({
               {searching ? "검색 중" : "검색"}
             </button>
           </div>
+          {searchState === "error" && (
+            <p className="mt-3 text-sm font-medium text-[var(--danger-ink)]" role="alert">
+              VocaDB 검색에 실패했습니다. 잠시 후 다시 시도하거나 ID를 직접 입력하세요.
+            </p>
+          )}
+          {searchState === "empty" && (
+            <p className="mt-3 text-sm text-[var(--muted)]">
+              검색 결과가 없습니다. 앨범명을 확인하거나 ID를 직접 입력하세요.
+            </p>
+          )}
           {results.length > 0 && (
             <ul className="mt-3 max-h-56 divide-y divide-[var(--line)] overflow-y-auto rounded-[11px] border-[1.5px] border-[var(--line)]">
               {results.map((result) => (
@@ -706,7 +764,7 @@ export default function AlbumManagementClient({
         open={deleteTarget !== null}
         title="앨범 삭제"
         targetName={deleteTarget?.name}
-        description="삭제하시겠습니까? 앨범 목록에서 삭제되며 되돌릴 수 없습니다."
+        description="삭제하시겠습니까? 앨범 목록에서 사라지며, 휴지통으로 이동해 관리자가 복구할 수 있습니다."
         loading={deleteLoading}
         error={deleteError}
         onCancel={() => setDeleteTarget(null)}

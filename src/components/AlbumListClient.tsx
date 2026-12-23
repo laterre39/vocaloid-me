@@ -6,6 +6,12 @@ import { ExternalLink } from 'lucide-react';
 import Pagination from '@/components/Pagination';
 import { ListTransition } from '@/components/motion';
 import type { CuratedAlbum } from '@/services/albumService';
+import {
+  parsePageParam,
+  useUrlChangeEffect,
+  useUrlParamsSync,
+} from '@/hooks/useUrlListState';
+
 
 const ITEMS_PER_PAGE = 10;
 
@@ -15,31 +21,54 @@ const ITEMS_PER_PAGE = 10;
  * 해당 페이지로 전환한 뒤 그 앨범 위치로 스크롤한다.
  */
 export function AlbumListClient({ albums }: { albums: CuratedAlbum[] }) {
-  const [currentPage, setCurrentPage] = useState(1);
+  const { initialParams, updateParams, onUrlChange } = useUrlParamsSync();
+  const [currentPage, setCurrentPage] = useState(() =>
+    parsePageParam(initialParams.get('page')),
+  );
+  useUrlChangeEffect(onUrlChange, (params) =>
+    setCurrentPage(parsePageParam(params.get('page'))),
+  );
   const listTopRef = useRef<HTMLDivElement>(null);
   const pendingScrollIdRef = useRef<string | null>(null);
 
   const totalPages = Math.max(1, Math.ceil(albums.length / ITEMS_PER_PAGE));
+  // 범위 밖 ?page=로 들어와도 빈 목록이 되지 않게 표시 페이지를 클램프하고,
+  // URL도 replace로 맞춘다 (해시는 딥링크 처리 전이라 그대로 둔다).
+  const effectivePage = Math.min(Math.max(currentPage, 1), totalPages);
+  useEffect(() => {
+    if (currentPage !== effectivePage) {
+      updateParams(
+        { page: effectivePage <= 1 ? null : String(effectivePage) },
+        'replace',
+      );
+    }
+  }, [currentPage, effectivePage, updateParams]);
   const paginatedAlbums = albums.slice(
-    (currentPage - 1) * ITEMS_PER_PAGE,
-    currentPage * ITEMS_PER_PAGE,
+    (effectivePage - 1) * ITEMS_PER_PAGE,
+    effectivePage * ITEMS_PER_PAGE,
   );
 
   const goToAlbum = useCallback(
-    (vocadbId: number) => {
+    (vocadbId: number, mode: 'push' | 'replace' = 'replace') => {
       const index = albums.findIndex((album) => album.vocadbId === vocadbId);
       if (index < 0) return false;
       const targetPage = Math.floor(index / ITEMS_PER_PAGE) + 1;
       const elementId = `album-${vocadbId}`;
-      if (targetPage === currentPage) {
+      if (targetPage === effectivePage) {
         document.getElementById(elementId)?.scrollIntoView();
       } else {
         pendingScrollIdRef.current = elementId;
         setCurrentPage(targetPage);
       }
+      // 해시를 소비하고 ?page=를 점프한 페이지로 맞춰 새로고침해도 유지되게 한다.
+      updateParams(
+        { page: targetPage <= 1 ? null : String(targetPage) },
+        mode,
+        { clearHash: true },
+      );
       return true;
     },
-    [albums, currentPage],
+    [albums, effectivePage, updateParams],
   );
 
   // 페이지 전환 후 대기 중인 앨범으로 스크롤
@@ -74,9 +103,8 @@ export function AlbumListClient({ albums }: { albums: CuratedAlbum[] }) {
       if (!anchor) return;
       const match = anchor.getAttribute('href')?.match(/^#album-(\d+)$/);
       if (!match) return;
-      if (goToAlbum(Number(match[1]))) {
+      if (goToAlbum(Number(match[1]), 'push')) {
         event.preventDefault();
-        window.history.pushState(null, '', `#album-${match[1]}`);
       }
     };
     document.addEventListener('click', onClick);
@@ -84,7 +112,14 @@ export function AlbumListClient({ albums }: { albums: CuratedAlbum[] }) {
   }, [goToAlbum]);
 
   const handlePageChange = (page: number) => {
-    setCurrentPage(page);
+    const nextPage = Math.min(Math.max(page, 1), totalPages);
+    setCurrentPage(nextPage);
+    // 수동 이동 후에는 해시 딥링크가 남아 ?page=와 충돌하지 않게 지운다.
+    updateParams(
+      { page: nextPage <= 1 ? null : String(nextPage) },
+      'push',
+      { clearHash: true },
+    );
     listTopRef.current?.scrollIntoView();
   };
 
@@ -98,7 +133,7 @@ export function AlbumListClient({ albums }: { albums: CuratedAlbum[] }) {
               총 {albums.length}장
             </span>
           </div>
-          <ListTransition transitionKey={currentPage}>
+          <ListTransition transitionKey={effectivePage}>
           <ul>
           {paginatedAlbums.map((album) => (
             <li
@@ -158,6 +193,7 @@ export function AlbumListClient({ albums }: { albums: CuratedAlbum[] }) {
                         href={link.url}
                         target="_blank"
                         rel="noopener noreferrer"
+                        aria-label={`${album.name} ${link.description} (새 창)`}
                         className="inline-flex min-h-11 items-center gap-1.5 rounded-full border-[1.5px] border-[var(--line)] px-3 text-[13px] font-bold text-[var(--ink)] transition-colors hover:border-miku-400 hover:text-[var(--accent)]"
                       >
                         {link.description}
@@ -172,7 +208,7 @@ export function AlbumListClient({ albums }: { albums: CuratedAlbum[] }) {
           </ul>
           </ListTransition>
       <Pagination
-        currentPage={currentPage}
+        currentPage={effectivePage}
         totalPages={totalPages}
         onPageChange={handlePageChange}
         ariaLabel="앨범 목록 페이지 이동"

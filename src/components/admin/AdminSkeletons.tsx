@@ -9,8 +9,7 @@
  */
 
 import type { ReactNode } from "react";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { getCachedSession } from "@/lib/session";
 import AccessDenied from "@/components/AccessDenied";
 import {
   hasAnyPermission,
@@ -36,7 +35,7 @@ export async function AdminLoadingFrame({
   /** 이 화면에 필요한 권한. 대시보드는 권한 1개 이상이면 되므로 생략한다. */
   requiredPermission?: AdminPermission;
 }) {
-  const session = await getServerSession(authOptions);
+  const session = await getCachedSession();
   if (!session) return null;
 
   const allowed = requiredPermission

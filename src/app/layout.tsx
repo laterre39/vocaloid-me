@@ -8,14 +8,16 @@ import { ScrollToTopButton } from '@/components/ScrollToTopButton';
 import { getVocaBirthdays } from "@/services/birthdayService";
 import { getVocaSites } from "@/services/siteService";
 import { getActivePromoPopups } from "@/services/promoPopupService";
-import { PromoPopup } from "@/components/PromoPopup";
-import AuthProvider from "@/components/AuthProvider";
+import dynamic from "next/dynamic";
+
+// 홍보 팝업은 표시 조건을 만족할 때만 필요하므로 초기 번들에서 분리한다.
+const PromoPopup = dynamic(
+  () => import("@/components/PromoPopup").then((m) => m.PromoPopup),
+);
 import { MotionProvider } from "@/components/motion";
 import { PageShell } from "@/components/PageShell";
-import { SiteChrome } from "@/components/SiteChrome";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
-import { hasAnyPermission } from "@/lib/permissions";
+import { SiteChrome, SkipLink } from "@/components/SiteChrome";
+import { withFallback } from "@/lib/safeData";
 import { Analytics } from "@vercel/analytics/next";
 import { OG_IMAGE, SITE_NAME, SITE_TITLE_NAME, SITE_URL } from "@/lib/seo";
 
@@ -129,17 +131,24 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  // 푸터에 필요한 데이터 조회 (병렬 처리)
-  const [birthdays, sites, promoPopups, cookieStore, session] = await Promise.all([
-    getVocaBirthdays(),
-    getVocaSites(),
-    getActivePromoPopups(),
+  // 푸터에 필요한 데이터 조회 (병렬 처리).
+  // DB 장애 시에도 레이아웃 전체가 죽지 않도록 조회별로 실패를 격리해
+  // 해당 영역만 빈 데이터로 렌더한다 (정적 페이지까지 에러로 떨어지는 것 방지).
+  // 세션 판정은 루트 레이아웃에서 하지 않는다 (감사 10).
+  // 예전에는 어드민 셸 표시 여부 때문에 모든 공개 페이지 요청마다
+  // 세션 조회가 돌고 next-auth 번들이 실렸다. 지금은 어드민 레이아웃이
+  // 권한이 있을 때만 사이트 크롬을 CSS로 감추는 스타일을 렌더하고,
+  // AuthProvider도 로그인 페이지로 옮겼다.
+  // 단, 테마 쿠키 SSR(다크 번쩍임 방지) 때문에 cookies()를 읽으므로
+  // 페이지 자체는 여전히 동적 렌더링이다. 데이터는 unstable_cache로
+  // 6시간 캐시되지만 HTML의 CDN 캐시는 테마 SSR을 포기해야 가능해
+  // 기존 동작 유지를 우선했다.
+  const [birthdays, sites, promoPopups, cookieStore] = await Promise.all([
+    withFallback("생일 목록", getVocaBirthdays(), []),
+    withFallback("사이트 목록", getVocaSites(), []),
+    withFallback("홍보 팝업", getActivePromoPopups(), []),
     cookies(),
-    getServerSession(authOptions),
   ]);
-  // 어드민 셸을 쓰는 유저만 /admin에서 사이트 헤더·푸터를 감춘다.
-  // 권한 없는 유저의 접근 권한 화면은 헤더·푸터 사이 컨텐츠 영역에 들어간다.
-  const hasAdminAccess = hasAnyPermission(session?.user);
   // 쿠키에 저장된 테마가 있으면 서버 렌더부터 dark 클래스와 배경색을 맞춰
   // hydration 불일치로 인한 라이트 번쩍임을 없앤다. 쿠키가 없으면
   // 인라인 스크립트가 localStorage/시스템 설정으로 적용한다.
@@ -172,22 +181,19 @@ export default async function RootLayout({
         />
       </head>
       <body>
-        <AuthProvider>
-          <MotionProvider>
+        <MotionProvider>
           <div className="relative flex min-h-screen flex-col">
-            <SiteChrome hasAdminAccess={hasAdminAccess}><Header /></SiteChrome>
-            <main className="flex-1">
+            <SkipLink />
+            <SiteChrome><Header /></SiteChrome>
+            <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
               <PageShell>{children}</PageShell>
             </main>
-            <SiteChrome hasAdminAccess={hasAdminAccess}><Footer birthdays={birthdays} sites={sites} /></SiteChrome>
-            <SiteChrome hasAdminAccess={hasAdminAccess}><ScrollToTopButton /></SiteChrome>
-            <SiteChrome hasAdminAccess={hasAdminAccess}>
-              <PromoPopup popups={promoPopups} />
-            </SiteChrome>
+            <SiteChrome><Footer birthdays={birthdays} sites={sites} /></SiteChrome>
+            <SiteChrome><ScrollToTopButton /></SiteChrome>
+            <PromoPopup popups={promoPopups} />
             <Analytics />
           </div>
-          </MotionProvider>
-        </AuthProvider>
+        </MotionProvider>
       </body>
     </html>
   );

@@ -1,4 +1,5 @@
 import prisma from '@/lib/prisma';
+import { unstable_cache } from 'next/cache';
 import type { RankingPeriodKey } from '@/lib/vocadbRanking';
 
 /**
@@ -55,14 +56,19 @@ function getDelegate(): RankingSnapshotDelegate | null {
  * 비교 기준 스냅샷: 최소 12시간 전에 저장된 가장 최근 배치.
  * cron이 매일 자정(KST)에 저장하므로 보통 "어제 순위"와 비교된다.
  * 스냅샷이 없거나 조회에 실패하면 null을 반환한다.
+ *
+ * 캐시되는 내부 조회. 실패는 throw해 빈 결과가 캐시에 남지 않게 하고,
+ * Map은 캐시 직렬화가 안 되므로 [song_id, rank] 쌍 배열로 반환한다.
+ * 스냅샷은 하루 1회 cron으로만 바뀌므로 1시간 캐시로 요청마다의
+ * DB 조회 2회를 없앤다 (자정 cron 직후 최대 1시간은 전날 비교 유지).
  */
-export async function getPreviousRanks(
-  period: RankingPeriodKey,
-): Promise<Map<number, number> | null> {
-  const delegate = getDelegate();
-  if (!delegate) return null;
+const getPreviousRankEntries = unstable_cache(
+  async (
+    period: RankingPeriodKey,
+  ): Promise<Array<[number, number]> | null> => {
+    const delegate = getDelegate();
+    if (!delegate) return null;
 
-  try {
     const threshold = new Date(Date.now() - 12 * 60 * 60 * 1000);
     const latest = await delegate.findFirst({
       where: { period, captured_at: { lte: threshold } },
@@ -77,9 +83,23 @@ export async function getPreviousRanks(
     });
     if (rows.length === 0) return null;
 
-    return new Map(rows.map((row) => [row.song_id, row.rank]));
+    return rows.map(
+      (row) => [row.song_id, row.rank] as [number, number],
+    );
+  },
+  ['voca-ranking-previous-ranks'],
+  { revalidate: 3600, tags: ['voca-ranking-snapshot'] },
+);
+
+export async function getPreviousRanks(
+  period: RankingPeriodKey,
+): Promise<Map<number, number> | null> {
+  try {
+    const entries = await getPreviousRankEntries(period);
+    return entries ? new Map(entries) : null;
   } catch (error) {
     // 마이그레이션 미적용 등: 변동 표시만 생략하고 랭킹은 정상 반환한다.
+    // 실패 결과는 캐시되지 않아 다음 요청에서 다시 조회한다.
     console.error('랭킹 스냅샷 조회 실패 (변동 표시 생략):', error);
     return null;
   }

@@ -18,7 +18,10 @@ export function handleYouTubeThumbLoad(
   videoId: string,
 ): void {
   const img = event.currentTarget;
-  if (isYouTubePlaceholderThumb(img) && !img.src.includes('hqdefault')) {
+  const current = img.currentSrc || img.src;
+  if (isYouTubePlaceholderThumb(img) && !current.includes('hqdefault')) {
+    // srcSet이 있으면 src만 바꿔도 선택된 후보가 유지되므로 함께 지운다.
+    img.removeAttribute('srcset');
     img.src = youTubeHqThumbUrl(videoId);
   }
 }

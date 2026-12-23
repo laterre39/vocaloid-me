@@ -20,7 +20,9 @@ import {
   Megaphone,
   Newspaper,
   PlayCircle,
+  ScrollText,
   ShieldCheck,
+  Trash2,
   Users,
 } from "lucide-react";
 import { motion } from "motion/react";
@@ -28,6 +30,7 @@ import { EASE_OUT } from "@/components/motion";
 import { LogoMark } from "@/components/LogoMark";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import LogoutButton from "@/components/LogoutButton";
+import { AdminToastViewport } from "@/components/admin/AdminToast";
 
 export interface AdminNavItem {
   id: string;
@@ -49,6 +52,8 @@ export const ADMIN_NAV: AdminNavItem[] = [
   { id: "communities", label: "커뮤니티", href: "/admin/communities", icon: Users, group: "링크" },
   { id: "sites", label: "사이트", href: "/admin/sites", icon: Globe, group: "링크" },
   { id: "users", label: "유저", href: "/admin/users", icon: ShieldCheck, group: "관리" },
+  { id: "auditLogs", label: "감사 로그", href: "/admin/audit-logs", icon: ScrollText, group: "관리" },
+  { id: "trash", label: "휴지통", href: "/admin/trash", icon: Trash2, group: "관리" },
 ];
 
 export interface AdminShellUser {
@@ -90,6 +95,7 @@ export function AdminShell({
   user,
   counts,
   permissions,
+  isAdmin,
   children,
   showLogout = true,
 }: {
@@ -97,14 +103,16 @@ export function AdminShell({
   counts?: Partial<Record<string, number>>;
   /** 행사 가능한 권한 목록. 없으면 전체 메뉴를 보여준다. */
   permissions?: string[];
+  /** 휴지통·감사 로그 메뉴는 기능 권한이 아니라 관리자(ADMIN) 역할에게만 보여준다. */
+  isAdmin?: boolean;
   children: ReactNode;
   showLogout?: boolean;
 }) {
-  const navItems = permissions
-    ? ADMIN_NAV.filter(
-        (item) => item.id === "dashboard" || permissions.includes(item.id),
-      )
-    : ADMIN_NAV;
+  const navItems = ADMIN_NAV.filter((item) => {
+    if (item.id === "trash" || item.id === "auditLogs") return !!isAdmin;
+    if (!permissions) return true;
+    return item.id === "dashboard" || permissions.includes(item.id);
+  });
   const pathname = usePathname();
   const navRef = useRef<HTMLElement>(null);
 
@@ -229,10 +237,11 @@ export function AdminShell({
         </div>
       </aside>
 
-      <main className="mx-auto w-full min-w-0 max-w-[1180px] px-4 pb-14 pt-5 min-[821px]:px-8 min-[821px]:pb-16 min-[821px]:pt-[26px]">
+      <div id="admin-main-content" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[1180px] px-4 pb-14 pt-5 outline-none min-[821px]:px-8 min-[821px]:pb-16 min-[821px]:pt-[26px]">
         <AdminTopBar showLogout={showLogout} />
         {children}
-      </main>
+      </div>
+      <AdminToastViewport />
     </div>
   );
 }

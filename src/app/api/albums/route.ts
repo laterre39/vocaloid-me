@@ -1,7 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { revalidateTag, revalidatePath } from "next/cache";
-import { getAlbumDelegate } from "@/services/albumService";
+import { getAlbumDelegate, getVocaAlbums } from "@/services/albumService";
 import { requirePermission } from "@/lib/adminAuth";
+import {
+  isOptionalBoundedString,
+  prismaErrorMessage,
+  prismaErrorStatus,
+  TEXT_LIMITS,
+} from "@/lib/validation";
 
 async function requireAdmin() {
   return (await requirePermission("albums")) !== null;
@@ -9,7 +15,14 @@ async function requireAdmin() {
 
 function parseAlbumBody(body: Record<string, unknown>) {
   const vocadbId = Number(body.vocadbId);
-  if (!Number.isInteger(vocadbId) || vocadbId <= 0) return null;
+  if (
+    !Number.isInteger(vocadbId) ||
+    vocadbId <= 0 ||
+    vocadbId > 2_147_483_647 ||
+    !isOptionalBoundedString(body.comment, TEXT_LIMITS.comment)
+  ) {
+    return null;
+  }
   const comment =
     typeof body.comment === "string" && body.comment.trim()
       ? body.comment.trim()
@@ -18,7 +31,12 @@ function parseAlbumBody(body: Record<string, unknown>) {
     body.order === undefined || body.order === null
       ? undefined
       : Number(body.order);
-  if (order !== undefined && !Number.isInteger(order)) return null;
+  if (
+    order !== undefined &&
+    (!Number.isInteger(order) || Math.abs(order) > 100_000)
+  ) {
+    return null;
+  }
   return { vocadbId, comment, isFeatured: Boolean(body.isFeatured), order };
 }
 
@@ -44,7 +62,23 @@ export async function GET() {
     const albums = await delegate.findMany({
       orderBy: [{ order: "asc" }, { id: "desc" }],
     });
-    return NextResponse.json(albums);
+    // 어드민 목록에 앨범명·아티스트·커버를 함께 보여주기 위해 메타데이터를 합친다.
+    const metaById = new Map(
+      (await getVocaAlbums()).map((album) => [album.id, album]),
+    );
+    return NextResponse.json(
+      albums.map((album) => {
+        const meta = metaById.get(album.id);
+        return meta
+          ? {
+              ...album,
+              name: meta.name,
+              artistString: meta.artistString,
+              coverUrl: meta.coverUrl,
+            }
+          : album;
+      }),
+    );
   } catch (error) {
     console.error("앨범 목록 조회 실패:", error);
     return NextResponse.json(
@@ -91,6 +125,14 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(album);
   } catch (error) {
     console.error("앨범 추가 실패:", error);
+    // 중복 등록(P2002)은 409로 구분한다. 문구는 기존 안내 유지.
+    const status = prismaErrorStatus(error);
+    if (status) {
+      return NextResponse.json(
+        { message: "앨범 등록에 실패했습니다. 이미 등록된 앨범인지 확인해 주세요." },
+        { status },
+      );
+    }
     return NextResponse.json(
       { message: "앨범 등록에 실패했습니다. 이미 등록된 앨범인지 확인해 주세요." },
       { status: 500 },
@@ -116,13 +158,15 @@ export async function PATCH(request: NextRequest) {
     const items = body?.items;
     if (
       !Array.isArray(items) ||
+      items.length > 500 ||
       items.some(
         (item) =>
           !item ||
           !Number.isInteger(item.id) ||
           item.id <= 0 ||
           !Number.isInteger(item.order) ||
-          item.order < 0,
+          item.order < 0 ||
+          item.order > 100_000,
       )
     ) {
       return NextResponse.json({ message: "입력값이 올바르지 않습니다." }, { status: 400 });
@@ -162,6 +206,14 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ message: "순서 저장이 완료됐습니다." });
   } catch (error) {
     console.error("앨범 순서 저장 실패:", error);
+    const status = prismaErrorStatus(error);
+    if (status) {
+      return NextResponse.json(
+        { message: prismaErrorMessage(status) },
+        { status },
+      );
+    }
+
     return NextResponse.json(
       { message: "앨범 순서 수정에 실패했습니다." },
       { status: 500 },

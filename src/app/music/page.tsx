@@ -1,48 +1,22 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { TriangleAlert } from 'lucide-react';
 import { SongCard } from '@/components/SongCard';
 import Pagination from '@/components/Pagination';
 import { PageHeader } from '@/components/PageHeader';
-import type { Song, Pv, WebLink } from '@/types/song';
-import { buildArtistLine } from '@/lib/artistLine';
+import type { Song } from '@/types/song';
 import { fetchRankingWithRetry } from '@/lib/rankingFetch';
+import {
+    transformRankingSongs,
+    type RankingSourceSong,
+} from '@/lib/rankingTransform';
+import {
+    parsePageParam,
+    useUrlChangeEffect,
+    useUrlParamsSync,
+} from '@/hooks/useUrlListState';
 import { ListTransition } from '@/components/motion';
-
-interface VocaDbPv {
-    id: number;
-    service: string;
-    url: string;
-    thumbUrl: string;
-    author: string;
-    disabled: boolean;
-    pvType: string;
-}
-
-interface VocaDbWebLink {
-    description: string;
-    disabled: boolean;
-    url: string;
-}
-
-interface VocaDbArtistInfo {
-    categories: string;
-    name: string;
-}
-
-interface VocaDbSong {
-    id: number;
-    name: string;
-    artistString: string;
-    artists: VocaDbArtistInfo[];
-    pvs: VocaDbPv[];
-    webLinks: VocaDbWebLink[];
-    lengthSeconds: number;
-    publishDate?: string;
-    rankChange?: number | null;
-    isNewEntry?: boolean;
-}
 
 const MOBILE_PAGE_SIZE = 10;
 const DEFAULT_PAGE_SIZE = 12;
@@ -95,83 +69,6 @@ const MUSIC_GRID_CSS = `
 }
 `;
 
-const getYouTubeId = (url: string): string | null => {
-    const regex = /(?:youtube\.com\/(?:[^/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?/ ]{11})/;
-    const match = url.match(regex);
-    return match ? match[1] : null;
-};
-
-const formatDuration = (totalSeconds: number): string => {
-    if (!totalSeconds || Number.isNaN(totalSeconds) || totalSeconds <= 0) return 'N/A';
-    const minutes = Math.floor(totalSeconds / 60);
-    const seconds = Math.floor(totalSeconds % 60);
-    return `${minutes}:${String(seconds).padStart(2, '0')}`;
-};
-
-const transformVocaDbData = (items: VocaDbSong[]): Song[] => {
-    const transformedSongs = items.map((item) => {
-        // 프로듀서 feat. 보컬로이드 형식으로 정규화·중복 제거한다.
-        const artistName = buildArtistLine(item.artists, item.artistString);
-
-        const enabledPvs = (item.pvs ?? []).filter(pv => !pv.disabled && pv.url);
-        const enabledWebLinks = (item.webLinks ?? []).filter(link => !link.disabled && link.url);
-
-        const youtubeOriginal = enabledPvs.find(pv => pv.service === 'Youtube' && pv.pvType === 'Original' && !pv.author?.includes('Topic'));
-        const spotifyLink = enabledWebLinks.find(link => link.description === 'Spotify');
-        const nicoOriginal = enabledPvs.find(pv => pv.service === 'NicoNicoDouga' && pv.pvType === 'Original');
-        const bilibiliOriginal = enabledPvs.find(pv => pv.service === 'Bilibili' && pv.pvType === 'Original');
-
-        let mainUrl = '';
-        if (youtubeOriginal) mainUrl = youtubeOriginal.url;
-        else if (spotifyLink) mainUrl = spotifyLink.url;
-        else if (nicoOriginal) mainUrl = nicoOriginal.url;
-        else if (bilibiliOriginal) mainUrl = bilibiliOriginal.url;
-        else if (enabledPvs[0]) mainUrl = enabledPvs[0].url;
-
-        if (!mainUrl) return null;
-
-        const primaryPv = youtubeOriginal || nicoOriginal || bilibiliOriginal || enabledPvs[0];
-        const youtubeId = primaryPv?.service === 'Youtube' ? getYouTubeId(primaryPv.url) : null;
-        const thumbnailUrl = youtubeId
-            ? `https://i.ytimg.com/vi/${youtubeId}/mqdefault.jpg`
-            : primaryPv?.thumbUrl || '';
-
-        // 플랫폼별 대표 링크 하나씩 (Original 우선)
-        const pvByService = new Map<string, VocaDbPv>();
-        for (const pv of enabledPvs) {
-            const existing = pvByService.get(pv.service);
-            if (!existing || (existing.pvType !== 'Original' && pv.pvType === 'Original')) {
-                pvByService.set(pv.service, pv);
-            }
-        }
-        const activePvs: Pv[] = Array.from(pvByService.values())
-            .map(pv => ({ id: pv.id, service: pv.service, url: pv.url }));
-        const activeWebLinks: WebLink[] = spotifyLink
-            ? [{ description: spotifyLink.description, url: spotifyLink.url }]
-            : [];
-
-        const song: Omit<Song, 'rank'> = {
-            title: item.name,
-            artist: artistName,
-            thumbnailUrl,
-            platformId: youtubeId || '',
-            mainUrl,
-            duration: formatDuration(item.lengthSeconds),
-            pvs: activePvs,
-            webLinks: activeWebLinks,
-            publishDate: item.publishDate,
-            rankChange: item.rankChange ?? null,
-            isNewEntry: item.isNewEntry ?? false,
-        };
-        return song;
-    });
-
-    return transformedSongs
-        .filter((song): song is Omit<Song, 'rank'> => song !== null)
-        .slice(0, TOP_LIMIT)
-        .map((song, index) => ({ ...song, rank: index + 1 }));
-};
-
 function MusicSkeleton({ count }: { count: number }) {
     return (
         <div
@@ -202,22 +99,36 @@ function MusicSkeleton({ count }: { count: number }) {
     );
 }
 
-export default function MusicPage() {
+function MusicContent() {
     const [songs, setSongs] = useState<Song[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(false);
-    const [currentPage, setCurrentPage] = useState(1);
+    const { initialParams, updateParams, onUrlChange } = useUrlParamsSync();
+    const [currentPage, setCurrentPage] = useState(() =>
+        parsePageParam(initialParams.get('page')),
+    );
+    useUrlChangeEffect(onUrlChange, (params) => {
+        const page = parsePageParam(params.get('page'));
+        currentPageRef.current = page;
+        setCurrentPage(page);
+    });
     const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
-    const mainRef = useRef<HTMLElement>(null);
+    const mainRef = useRef<HTMLDivElement>(null);
     const pageSizeRef = useRef(DEFAULT_PAGE_SIZE);
-    const currentPageRef = useRef(1);
+    const currentPageRef = useRef(parsePageParam(initialParams.get('page')));
 
     const fetchSongs = useCallback(async () => {
         setLoading(true);
         setError(false);
         try {
             const data = await fetchRankingWithRetry();
-            setSongs(transformVocaDbData(data.items ?? []));
+            setSongs(
+                transformRankingSongs(
+                    (data.items ?? []) as RankingSourceSong[],
+                    TOP_LIMIT,
+                    { preferSpotify: true },
+                ).map((song) => ({ ...song, artist: song.artistLine })),
+            );
         } catch (err) {
             console.error('Failed to fetch VocaDB songs:', err);
             setError(true);
@@ -256,24 +167,37 @@ export default function MusicPage() {
     }, []);
 
     const totalPages = Math.max(1, Math.ceil(songs.length / pageSize));
+    const effectivePage = Math.min(currentPage, totalPages);
 
-    // 데이터/페이지 크기 변화로 현재 페이지가 범위를 벗어나면 보정한다.
+    // 데이터/페이지 크기 변화로 현재 페이지가 범위를 벗어나면 보정하고
+    // URL도 맞춘다. 로딩·오류 상태에서는 songs가 비어 totalPages가 1이라
+    // ?page=N 새로고침이 1페이지로 리셋되므로 클램프하지 않는다.
     useEffect(() => {
+        if (loading || error) return;
         if (currentPage > totalPages) {
             currentPageRef.current = totalPages;
             setCurrentPage(totalPages);
+            updateParams(
+                { page: totalPages <= 1 ? null : String(totalPages) },
+                'replace',
+            );
         }
-    }, [currentPage, totalPages]);
+    }, [currentPage, totalPages, loading, error, updateParams]);
 
     const paginatedSongs = songs.slice(
-        (currentPage - 1) * pageSize,
-        currentPage * pageSize,
+        (effectivePage - 1) * pageSize,
+        effectivePage * pageSize,
     );
 
     const handlePageChange = (page: number) => {
         const nextPage = Math.min(Math.max(page, 1), totalPages);
         currentPageRef.current = nextPage;
         setCurrentPage(nextPage);
+        updateParams(
+            { page: nextPage <= 1 ? null : String(nextPage) },
+            'push',
+            { clearHash: true },
+        );
         const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         mainRef.current?.scrollIntoView({
             behavior: reduceMotion ? 'auto' : 'smooth',
@@ -282,7 +206,7 @@ export default function MusicPage() {
     };
 
     return (
-        <main ref={mainRef} className="scroll-mt-24">
+        <div ref={mainRef} className="scroll-mt-24">
             <style>{MUSIC_GRID_CSS}</style>
 
             <PageHeader
@@ -314,19 +238,27 @@ export default function MusicPage() {
                 </p>
             ) : (
                 <>
-                    <ListTransition transitionKey={currentPage} className="music-song-grid">
+                    <ListTransition transitionKey={effectivePage} className="music-song-grid">
                         {paginatedSongs.map((song) => (
                             <SongCard key={song.rank} song={song} />
                         ))}
                     </ListTransition>
                     <Pagination
-                        currentPage={currentPage}
+                        currentPage={effectivePage}
                         totalPages={totalPages}
                         onPageChange={handlePageChange}
                         ariaLabel="음악 랭킹 페이지 이동"
                     />
                 </>
             )}
-        </main>
+        </div>
+    );
+}
+
+export default function MusicPage() {
+    return (
+        <Suspense>
+            <MusicContent />
+        </Suspense>
     );
 }

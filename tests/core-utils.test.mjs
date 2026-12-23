@@ -1,0 +1,262 @@
+// 핵심 유틸 단위 테스트 (node:test, 별도 프레임워크 없음).
+// Node 22+ 타입 스트리핑으로 TS 모듈을 직접 import한다.
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { buildArtistLine } from '../src/lib/artistLine.ts';
+import {
+  isHttpsUrl,
+  isSafeLinkUrl,
+  isValidDateValue,
+  isValidIds,
+  normalizeYouTubeVideoId,
+  sanitizeCallbackUrl,
+} from '../src/lib/validation.ts';
+import {
+  effectivePermissions,
+  hasAnyPermission,
+  hasPermission,
+  sanitizePermissions,
+} from '../src/lib/permissions.ts';
+import {
+  formatDuration,
+  getYouTubeId,
+  transformRankingSongs,
+} from '../src/lib/rankingTransform.ts';
+import { isTransientStatus, withRetry } from '../src/lib/fetchWithRetry.ts';
+import { isAuthorizedBearer } from '../src/lib/secrets.ts';
+
+describe('buildArtistLine', () => {
+  it('프로듀서 feat. 보컬로이드 형식으로 만든다', () => {
+    assert.equal(
+      buildArtistLine(
+        [
+          { categories: 'Producer', name: 'DECO*27' },
+          { categories: 'Vocalist', name: 'Hatsune Miku' },
+        ],
+        '',
+      ),
+      'DECO*27 feat. Hatsune Miku',
+    );
+  });
+
+  it('버전 접미사와 중복 이름을 정리한다', () => {
+    assert.equal(
+      buildArtistLine(
+        [
+          { categories: 'Producer', name: 'Producer A' },
+          { categories: 'Vocalist', name: '足立レイ AI' },
+          { categories: 'Vocalist', name: '足立レイ' },
+        ],
+        '',
+      ),
+      'Producer A feat. 足立レイ',
+    );
+  });
+
+  it('아티스트 정보가 없으면 artistString으로 폴백한다', () => {
+    assert.equal(buildArtistLine([], 'A feat. B'), 'A feat. B');
+    assert.equal(buildArtistLine(undefined, undefined), '');
+  });
+});
+
+describe('validation', () => {
+  it('https URL만 허용한다', () => {
+    assert.equal(isHttpsUrl('https://example.com'), true);
+    assert.equal(isHttpsUrl('http://example.com'), false);
+    assert.equal(isHttpsUrl('//evil.com'), false);
+    assert.equal(isHttpsUrl('javascript:alert(1)'), false);
+  });
+
+  it('안전한 링크 URL을 구분한다', () => {
+    assert.equal(isSafeLinkUrl('/admin'), true);
+    assert.equal(isSafeLinkUrl('https://example.com'), true);
+    assert.equal(isSafeLinkUrl('//evil.com'), false);
+    assert.equal(isSafeLinkUrl('/\\evil.com'), false);
+  });
+
+  it('날짜 값 유효성을 검사한다', () => {
+    assert.equal(isValidDateValue('2026-12-27'), true);
+    assert.equal(isValidDateValue('not-a-date'), false);
+    assert.equal(isValidDateValue(123), false);
+  });
+
+  it('ID 배열을 검사한다', () => {
+    assert.equal(isValidIds([1, 2], 'int'), true);
+    assert.equal(isValidIds([], 'int'), false);
+    assert.equal(isValidIds([1.5], 'int'), false);
+    assert.equal(isValidIds(['a'], 'string'), true);
+  });
+
+  it('유튜브 영상 ID를 정규화한다', () => {
+    assert.equal(
+      normalizeYouTubeVideoId('https://www.youtube.com/watch?v=dQw4w9WgXcQ'),
+      'dQw4w9WgXcQ',
+    );
+    assert.equal(normalizeYouTubeVideoId('https://youtu.be/dQw4w9WgXcQ'), 'dQw4w9WgXcQ');
+    assert.equal(normalizeYouTubeVideoId('dQw4w9WgXcQ'), 'dQw4w9WgXcQ');
+    assert.equal(normalizeYouTubeVideoId('https://example.com'), null);
+  });
+
+  it('callbackUrl은 내부 경로만 허용한다', () => {
+    assert.equal(sanitizeCallbackUrl('/admin/picks'), '/admin/picks');
+    assert.equal(sanitizeCallbackUrl('//evil.com'), '/admin');
+    assert.equal(sanitizeCallbackUrl('/\\evil.com'), '/admin');
+    assert.equal(sanitizeCallbackUrl('\\\\evil.com'), '/admin');
+    assert.equal(sanitizeCallbackUrl('/\\/evil.com'), '/admin');
+    assert.equal(sanitizeCallbackUrl('https://evil.com'), '/admin');
+    assert.equal(sanitizeCallbackUrl(null), '/admin');
+  });
+});
+
+describe('permissions', () => {
+  it('ADMIN은 전권, STAFF는 부여된 권한만, USER는 없음', () => {
+    assert.equal(hasPermission({ role: 'ADMIN', permissions: [] }, 'users'), true);
+    assert.equal(
+      hasPermission({ role: 'STAFF', permissions: ['picks'] }, 'picks'),
+      true,
+    );
+    assert.equal(
+      hasPermission({ role: 'STAFF', permissions: ['picks'] }, 'users'),
+      false,
+    );
+    assert.equal(hasPermission({ role: 'USER', permissions: ['picks'] }, 'picks'), false);
+    assert.equal(hasPermission(null, 'picks'), false);
+  });
+
+  it('권한 목록을 정제한다', () => {
+    assert.deepEqual(sanitizePermissions(['picks', 'bogus', 'picks']), ['picks']);
+    assert.deepEqual(sanitizePermissions('picks'), []);
+  });
+
+  it('유효 권한과 보유 여부를 계산한다', () => {
+    assert.equal(hasAnyPermission({ role: 'STAFF', permissions: [] }), false);
+    assert.equal(hasAnyPermission({ role: 'STAFF', permissions: ['news'] }), true);
+    assert.ok(effectivePermissions({ role: 'ADMIN', permissions: [] }).includes('users'));
+    assert.deepEqual(effectivePermissions(null), []);
+  });
+});
+
+describe('rankingTransform', () => {
+  const song = (overrides = {}) => ({
+    name: 'Song',
+    artistString: 'P feat. Miku',
+    artists: [],
+    pvs: [
+      {
+        id: 1,
+        service: 'Youtube',
+        url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+        thumbUrl: '',
+        author: 'P',
+        pvType: 'Original',
+        disabled: false,
+      },
+    ],
+    webLinks: [],
+    lengthSeconds: 187,
+    ...overrides,
+  });
+
+  it('유튜브 ID와 재생시간을 변환한다', () => {
+    assert.equal(getYouTubeId('https://youtu.be/dQw4w9WgXcQ'), 'dQw4w9WgXcQ');
+    assert.equal(getYouTubeId('https://example.com'), null);
+    assert.equal(formatDuration(187), '3:07');
+    assert.equal(formatDuration(0), 'N/A');
+    assert.equal(formatDuration(undefined), 'N/A');
+  });
+
+  it('순위·썸네일·아티스트 줄을 만든다', () => {
+    const [result] = transformRankingSongs([song()], 8);
+    assert.equal(result.rank, 1);
+    assert.equal(result.platformId, 'dQw4w9WgXcQ');
+    assert.equal(result.thumbnailUrl, 'https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg');
+    assert.equal(result.duration, '3:07');
+  });
+
+  it('유효 PV가 없는 곡은 제외하고 limit을 지킨다', () => {
+    const results = transformRankingSongs(
+      [song({ pvs: [] }), song(), song(), song()],
+      2,
+    );
+    assert.equal(results.length, 2);
+    assert.deepEqual(results.map((r) => r.rank), [1, 2]);
+  });
+
+  it('preferSpotify면 유튜브가 없을 때 Spotify를 대표 링크로 쓴다', () => {
+    const spotifyOnly = song({
+      pvs: [
+        {
+          id: 2,
+          service: 'NicoNicoDouga',
+          url: 'https://www.nicovideo.jp/watch/sm1',
+          thumbUrl: 'https://example.com/t.jpg',
+          author: 'P',
+          pvType: 'Original',
+          disabled: false,
+        },
+      ],
+      webLinks: [{ description: 'Spotify', url: 'https://open.spotify.com/track/x' }],
+    });
+    assert.equal(
+      transformRankingSongs([spotifyOnly], 8, { preferSpotify: true })[0].mainUrl,
+      'https://open.spotify.com/track/x',
+    );
+    assert.equal(
+      transformRankingSongs([spotifyOnly], 8)[0].mainUrl,
+      'https://www.nicovideo.jp/watch/sm1',
+    );
+  });
+});
+
+describe('fetchWithRetry', () => {
+  it('일시 오류 상태를 구분한다', () => {
+    assert.equal(isTransientStatus(403), true);
+    assert.equal(isTransientStatus(429), true);
+    assert.equal(isTransientStatus(503), true);
+    assert.equal(isTransientStatus(404), false);
+    assert.equal(isTransientStatus(400), false);
+  });
+
+  it('실패하면 재시도하고 성공 값을 반환한다', async () => {
+    let attempts = 0;
+    const result = await withRetry(
+      async () => {
+        attempts += 1;
+        if (attempts < 3) throw new Error('flaky');
+        return 'ok';
+      },
+      [1, 1],
+    );
+    assert.equal(result, 'ok');
+    assert.equal(attempts, 3);
+  });
+
+  it('shouldRetry가 false면 바로 실패한다', async () => {
+    let attempts = 0;
+    await assert.rejects(
+      withRetry(
+        async () => {
+          attempts += 1;
+          throw new Error('permanent');
+        },
+        [1, 1],
+        () => false,
+      ),
+    );
+    assert.equal(attempts, 1);
+  });
+});
+
+describe('secrets', () => {
+  it('Bearer 시크릿을 상수 시간으로 비교한다', () => {
+    const headers = (value) =>
+      new Request('https://example.com', {
+        headers: value ? { authorization: value } : {},
+      });
+    assert.equal(isAuthorizedBearer(headers('Bearer secret'), 'secret'), true);
+    assert.equal(isAuthorizedBearer(headers('Bearer wrong'), 'secret'), false);
+    assert.equal(isAuthorizedBearer(headers(null), 'secret'), false);
+    assert.equal(isAuthorizedBearer(headers('Bearer secret'), undefined), false);
+  });
+});

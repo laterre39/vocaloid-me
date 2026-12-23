@@ -6,12 +6,15 @@ import { useEffect, Suspense } from "react";
 import { FaGoogle } from "react-icons/fa";
 import { SiNaver } from "react-icons/si";
 import { AuthShell, AuthShellLoading } from "@/components/AuthShell";
+import AuthProvider from "@/components/AuthProvider";
+import { sanitizeCallbackUrl } from "@/lib/validation";
 
 function SignInContent() {
   const { status } = useSession();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const callbackUrl = searchParams.get("callbackUrl") || "/admin";
+  // 외부 URL·//evil.com 같은 값으로 로그인 후 이동하지 않게 내부 경로만 허용한다.
+  const callbackUrl = sanitizeCallbackUrl(searchParams.get("callbackUrl"));
 
   useEffect(() => {
     if (status === "authenticated") {
@@ -57,9 +60,13 @@ function SignInContent() {
 }
 
 export default function SignInPage() {
+  // useSession을 쓰는 화면은 로그인 페이지뿐이라 SessionProvider를
+  // 루트 레이아웃이 아닌 여기에만 둔다 (공개 페이지 next-auth 번들 제거).
   return (
-    <Suspense fallback={<AuthShellLoading />}>
-      <SignInContent />
-    </Suspense>
+    <AuthProvider>
+      <Suspense fallback={<AuthShellLoading />}>
+        <SignInContent />
+      </Suspense>
+    </AuthProvider>
   );
 }

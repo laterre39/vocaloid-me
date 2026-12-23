@@ -4,6 +4,7 @@ import { revalidateTag, revalidatePath } from "next/cache";
 import crypto from 'crypto';
 import { isValidIds } from "@/lib/validation";
 import { requirePermission } from "@/lib/adminAuth";
+import { softDeleteResources } from "@/lib/softDelete";
 
 // 목록 조회
 export async function GET() {
@@ -79,11 +80,7 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ message: "삭제할 항목을 선택해 주세요." }, { status: 400 });
     }
 
-    await prisma.vocaNews.deleteMany({
-      where: {
-        id: { in: ids },
-      },
-    });
+    await softDeleteResources("news", ids, session.user);
 
     revalidateTag("voca-news");
     revalidatePath("/news");

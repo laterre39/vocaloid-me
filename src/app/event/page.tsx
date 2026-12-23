@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { EventPageClient } from '@/components/EventPageClient';
 import type { Metadata } from "next";
 import { createPageMetadata } from '@/lib/seo';
@@ -13,5 +14,9 @@ export const metadata: Metadata = createPageMetadata({
 
 export default async function EventPage() {
   const events = await getVocaEvents();
-  return <EventPageClient initialEvents={events} />;
+  return (
+    <Suspense>
+      <EventPageClient initialEvents={events} />
+    </Suspense>
+  );
 }

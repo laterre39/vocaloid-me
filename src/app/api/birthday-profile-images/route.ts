@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getVocaBirthdays } from '@/services/birthdayService';
 import { getBirthdayProfiles } from '@/services/birthdayImageService';
+import { checkRateLimit } from '@/lib/rateLimit';
 
 // VocaDB 앞단 Cloudflare가 미국 리전 함수 IP에 403 챌린지를 거는 경우가 있어
 // 랭킹 API와 마찬가지로 서울 리전에서 조회한다.
@@ -15,6 +16,20 @@ const PREVIEW_SAMPLE_NAMES = new Set(['카가미네 린', '카가미네 렌']);
  * 실패해도 모달이 색상 원으로 표시될 수 있게 빈 결과를 200으로 반환한다.
  */
 export async function POST(request: Request) {
+  const rateLimit = checkRateLimit(request, 'birthday-profile-images', 120, 60_000);
+  if (!rateLimit.allowed) {
+    return NextResponse.json(
+      { profiles: {} },
+      {
+        status: 429,
+        headers: {
+          'Retry-After': String(rateLimit.retryAfterSeconds),
+          'Cache-Control': 'no-store',
+        },
+      },
+    );
+  }
+
   let names: unknown;
   try {
     const body = (await request.json()) as { names?: unknown };
@@ -42,7 +57,10 @@ export async function POST(request: Request) {
       allowedNames.has(name),
     );
     const profiles = await getBirthdayProfiles(requestedNames);
-    return NextResponse.json({ profiles });
+    return NextResponse.json(
+      { profiles },
+      { headers: { 'Cache-Control': 'no-store' } },
+    );
   } catch (error) {
     console.error('생일 프로필 이미지 조회 실패:', error);
     return NextResponse.json({ profiles: {} });

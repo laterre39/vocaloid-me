@@ -143,6 +143,32 @@ export function YouTubeSlider({ picks }: { picks: VocaPick[] }) {
   // 기존에는 전환 시작 순간 썸네일↔iframe이 교체되며 플레이어 로드가
   // 550ms 슬라이드 전환과 겹쳐 버벅였다.
   const [playingId, setPlayingId] = useState<number | null>(null);
+  const playingIdRef = useRef<number | null>(null);
+  useEffect(() => {
+    playingIdRef.current = playingId;
+  }, [playingId]);
+
+  /**
+   * Swiper loop 복제 슬라이드와 양옆 peek 슬라이드가 Tab·스크린리더에
+   * 중복 노출되지 않게 한다. 현재 슬라이드 버튼만 Tab 대상이고,
+   * 이동은 세그먼트 바와 이전·다음 화살표로도 가능하다.
+   * 복제본은 React가 아닌 Swiper가 DOM을 복사해 만들므로,
+   * 초기화·전환·loop 재배치 시점마다 직접 동기화한다.
+   */
+  const syncSlideFocusability = useCallback((swiper: SwiperType) => {
+    swiper.slides.forEach((slide) => {
+      const isDuplicate = slide.classList.contains('swiper-slide-duplicate');
+      const slideIndex = Number(slide.dataset.swiperSlideIndex ?? -1);
+      const isCurrent = !isDuplicate && slideIndex === swiper.realIndex;
+      slide.setAttribute('aria-hidden', String(!isCurrent));
+      slide.querySelectorAll<HTMLElement>('button, a[href]').forEach((el) => {
+        el.tabIndex = isCurrent && playingIdRef.current === null ? 0 : -1;
+      });
+    });
+  }, []);
+  useEffect(() => {
+    if (swiperRef.current) syncSlideFocusability(swiperRef.current);
+  }, [activeIndex, playingId, syncSlideFocusability]);
 
   // 후보 풀 전체를 섞어 두고, oEmbed 검증으로 삭제·비공개 영상을 걸러내며
   // 순서대로 10개를 채운다. 검증 전에는 null(로딩 표시).
@@ -247,7 +273,7 @@ export function YouTubeSlider({ picks }: { picks: VocaPick[] }) {
         // maxres가 없으면 회색 플레이스홀더(120px)가 오므로 hq를 미리 받는다.
         if (isYouTubePlaceholderThumb(img)) img.src = youTubeHqThumbUrl(pick.videoId);
       };
-      img.src = `https://i.ytimg.com/vi/${pick.videoId}/maxresdefault.jpg`;
+      img.src = `https://i.ytimg.com/vi/${pick.videoId}/hqdefault.jpg`;
     });
   }, [shuffledPicks, activeIndex]);
 
@@ -361,6 +387,7 @@ export function YouTubeSlider({ picks }: { picks: VocaPick[] }) {
   );
 
   const onSlideChange = useCallback((swiper: SwiperType) => {
+    syncSlideFocusability(swiper);
     activeIndexRef.current = swiper.realIndex;
     setActiveIndex(swiper.realIndex);
     isPlayingRef.current = false;
@@ -374,7 +401,7 @@ export function YouTubeSlider({ picks }: { picks: VocaPick[] }) {
       }
     });
     advancingRef.current = 0;
-  }, []);
+  }, [syncSlideFocusability]);
 
   // 삭제·비공개 영상을 걸러내는 검증 중: 실제 슬라이드와 같은 높이의 자리 표시로
   // 레이아웃이 흔들리지 않게 한다.
@@ -426,8 +453,8 @@ export function YouTubeSlider({ picks }: { picks: VocaPick[] }) {
           // eslint-disable-next-line @next/next/no-img-element
           <img
             key={layer.key}
-            src={`https://i.ytimg.com/vi/${layer.videoId}/maxresdefault.jpg`}
-            onError={(e) => { const img = e.currentTarget; if (!img.src.includes('hqdefault')) img.src = `https://i.ytimg.com/vi/${layer.videoId}/hqdefault.jpg`; }}
+            src={`https://i.ytimg.com/vi/${layer.videoId}/hqdefault.jpg`}
+            onError={(e) => { const img = e.currentTarget; if (!(img.currentSrc || img.src).includes('hqdefault')) { img.removeAttribute('srcset'); img.src = `https://i.ytimg.com/vi/${layer.videoId}/hqdefault.jpg`; } }}
             onLoad={(e) => handleYouTubeThumbLoad(e, layer.videoId)}
             alt=""
             draggable={false}
@@ -452,7 +479,7 @@ export function YouTubeSlider({ picks }: { picks: VocaPick[] }) {
       {shuffledPicks.length > 1 && (
         <div className="relative z-10 mx-auto mb-3.5 flex max-w-[44rem] gap-1.5" role="group" aria-label="추천 영상 선택">
           {shuffledPicks.map((pick, i) => (
-            <button key={pick.id} type="button" aria-label={`${i + 1}번째 추천곡으로 이동`}
+            <button key={pick.id} type="button" aria-label={`${i + 1}번째 추천곡${metaMap[pick.videoId]?.title ? ` ${metaMap[pick.videoId].title}` : ''}으로 이동`}
               onClick={() => { stopAutoplay(); swiperRef.current?.slideToLoop(i); }}
               className="group -my-[18px] flex-1 py-[18px]">
               <span className="block h-1 overflow-hidden rounded-full bg-[var(--segment-track)] transition-colors group-hover:bg-[var(--segment-track-hover)]">
@@ -472,7 +499,11 @@ export function YouTubeSlider({ picks }: { picks: VocaPick[] }) {
         <Swiper
           onSwiper={(swiper) => {
             swiperRef.current = swiper;
+            syncSlideFocusability(swiper);
           }}
+          onAfterInit={syncSlideFocusability}
+          onLoopFix={syncSlideFocusability}
+          onSlidesUpdated={syncSlideFocusability}
           centeredSlides
           slidesPerView="auto"
           spaceBetween={14}
@@ -494,14 +525,16 @@ export function YouTubeSlider({ picks }: { picks: VocaPick[] }) {
                   <button
                     type="button"
                     onClick={() => { if (i !== activeIndexRef.current) { stopAutoplay(); swiperRef.current?.slideToLoop(i); return; } isPlayingRef.current = true; setPlayingId(pick.id); }}
-                    aria-label={i === activeIndex ? '추천 영상 재생' : `${i + 1}번째 추천곡으로 이동`}
+                    aria-label={i === activeIndex ? `${metaMap[pick.videoId]?.title ?? '추천 영상'} 재생` : `${i + 1}번째 추천곡으로 이동`}
 
                     className={`group relative block aspect-video w-full overflow-hidden rounded-2xl bg-black ${i === activeIndex ? 'shadow-[0_28px_52px_-28px_rgba(4,33,30,.6)] ring-[1.5px] ring-black/10 dark:shadow-[0_28px_52px_-24px_rgba(0,0,0,.9)]' : 'shadow-[0_14px_28px_-22px_rgba(4,33,30,.5)]'}`}
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src={`https://i.ytimg.com/vi/${pick.videoId}/maxresdefault.jpg`}
-                      onError={(e) => { const img = e.currentTarget; if (!img.src.includes('hqdefault')) img.src = `https://i.ytimg.com/vi/${pick.videoId}/hqdefault.jpg`; }}
+                      src={`https://i.ytimg.com/vi/${pick.videoId}/hqdefault.jpg`}
+                      srcSet={`https://i.ytimg.com/vi/${pick.videoId}/mqdefault.jpg 320w, https://i.ytimg.com/vi/${pick.videoId}/hqdefault.jpg 480w, https://i.ytimg.com/vi/${pick.videoId}/sddefault.jpg 640w, https://i.ytimg.com/vi/${pick.videoId}/maxresdefault.jpg 1280w`}
+                      sizes="(max-width: 767px) 80vw, (max-width: 1280px) 68vw, 880px"
+                      onError={(e) => { const img = e.currentTarget; if (!(img.currentSrc || img.src).includes('hqdefault')) { img.removeAttribute('srcset'); img.src = `https://i.ytimg.com/vi/${pick.videoId}/hqdefault.jpg`; } }}
                       onLoad={(e) => handleYouTubeThumbLoad(e, pick.videoId)}
                       alt=""
                       loading={

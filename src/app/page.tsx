@@ -40,6 +40,12 @@ import { getVocaBirthdays } from '@/services/birthdayService';
 import { getVocaAlbums } from '@/services/albumService';
 import { getVocaPlaylists } from '@/services/playlistService';
 import { HomePlaylistWidget } from '@/components/HomePlaylistWidget';
+import { ClassicRankingGrid } from '@/components/ClassicRanking';
+import {
+  getClassicRankings,
+  pickFeaturedClassicPeriod,
+} from '@/services/classicService';
+import { classicPeriodLabel } from '@/lib/classicPeriod';
 import { withFallback } from '@/lib/safeData';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -47,7 +53,7 @@ import { ArrowRight } from 'lucide-react';
 
 export default async function Home() {
   // 서비스 하나가 실패해도 홈 전체가 에러로 떨어지지 않게 조회별로 격리한다.
-  const [events, picks, communities, birthdays, albums, playlists] =
+  const [events, picks, communities, birthdays, albums, playlists, classicPeriods] =
     await Promise.all([
       withFallback('이벤트 목록', getVocaEvents(), []),
       withFallback('추천곡 목록', getVocaPicks(), []),
@@ -55,7 +61,10 @@ export default async function Home() {
       withFallback('생일 목록', getVocaBirthdays(), []),
       withFallback('앨범 목록', getVocaAlbums(), []),
       withFallback('플레이리스트 목록', getVocaPlaylists(), []),
+      withFallback('명곡 랭킹 목록', getClassicRankings(), []),
     ]);
+  // 메인 명곡 랭킹: 어드민 지정 기간(없으면 최신 기간) 앞 8곡.
+  const featuredClassicPeriod = pickFeaturedClassicPeriod(classicPeriods);
   const featuredAlbums = albums
     .filter((album) => album.isFeatured)
     .sort((a, b) => a.order - b.order || b.id - a.id)
@@ -91,19 +100,33 @@ export default async function Home() {
         </div>
       </section>
 
-      {/* 전체 보카로곡 랭킹: 테마 연동 배경 (라이트 옅은 민트 / 다크 짙은 청록) */}
-      <section className="bg-[var(--mint-band)]">
-        <div className="site-container py-12 md:py-16">
-          <Reveal>
-            <SectionHeader
-              word="RANKING"
-              title="명곡 랭킹"
-              description="오래도록 사랑받는 보카로 명곡을 들어보세요"
-            />
-            <RankingComponent period="all" />
-          </Reveal>
-        </div>
-      </section>
+      {/* 명곡 랭킹: 어드민 등록 기간 중 지정 기간(없으면 최신) 앞 8곡.
+          등록된 곡이 없으면 섹션 자체를 숨긴다. */}
+      {featuredClassicPeriod && (
+        <section className="bg-[var(--mint-band)]">
+          <div className="site-container py-12 md:py-16">
+            <Reveal>
+              <SectionHeader
+                word="RANKING"
+                title="명곡 랭킹"
+                description={`${classicPeriodLabel(featuredClassicPeriod)} 명곡 랭킹을 들어보세요`}
+              />
+              <ClassicRankingGrid
+                songs={featuredClassicPeriod.songs.slice(0, 8)}
+              />
+              <div className="mt-8 flex justify-end">
+                <Link
+                  href="/music?tab=classic"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-full border-[1.5px] border-neutral-300 px-5 py-2.5 text-sm font-bold text-neutral-800 transition-colors hover:border-miku-400 hover:text-miku-600 dark:border-[var(--line)] dark:text-neutral-100 dark:hover:text-miku-400"
+                >
+                  명곡 랭킹 보기
+                  <ArrowRight className="h-4 w-4" aria-hidden />
+                </Link>
+              </div>
+            </Reveal>
+          </div>
+        </section>
+      )}
 
       <div className="overflow-x-clip py-3">
         <Marquee

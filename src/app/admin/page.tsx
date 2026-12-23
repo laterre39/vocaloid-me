@@ -13,12 +13,14 @@ import {
   PlayCircle,
   Plus,
   ShieldCheck,
+  Trophy,
   Users,
 } from "lucide-react";
 import { getCachedSession } from "@/lib/session";
 import prisma from "@/lib/prisma";
 import { getTodayInKST } from "@/lib/dateUtils";
 import { getAlbumDelegate } from "@/services/albumService";
+import { getClassicDelegate } from "@/services/classicService";
 import AccessDenied from "@/components/AccessDenied";
 import { AdminBadge, AdminPageHead } from "@/components/admin/AdminUI";
 import {
@@ -124,6 +126,7 @@ export default async function AdminDashboard() {
     upcomingEventCount,
     newsCount,
     pickCount,
+    classicCount,
     communityCount,
     siteCounts,
     userCounts,
@@ -149,6 +152,11 @@ export default async function AdminDashboard() {
     safe<number>(() => prisma.vocaEvent.count({ where: { end_date: { gte: today } } })),
     safe<number>(() => prisma.vocaNews.count()),
     safe<number>(() => prisma.vocaPick.count()),
+    safe<number>(async () => {
+      const delegate = getClassicDelegate();
+      if (!delegate) throw new Error("voca_classic delegate 없음");
+      return delegate.count();
+    }),
     safe<number>(() => prisma.vocaCommunity.count()),
     safe(async () => {
       const [total, shown] = await Promise.all([
@@ -281,6 +289,15 @@ export default async function AdminDashboard() {
       description: "후보 중 최대 10곡 표시",
     },
     {
+      permission: "classics",
+      href: "/admin/classics",
+      icon: Trophy,
+      label: "명곡 랭킹",
+      value: classicCount,
+      unit: "곡",
+      description: "지정 기간 앞 8곡 메인 표시",
+    },
+    {
       permission: "communities",
       href: "/admin/communities",
       icon: Users,
@@ -338,6 +355,7 @@ export default async function AdminDashboard() {
       { permission: "albums", href: "/admin/albums?new=1", label: "앨범 등록" },
       { permission: "events", href: "/admin/events?new=1", label: "이벤트 등록" },
       { permission: "picks", href: "/admin/picks?new=1", label: "추천곡 등록" },
+      { permission: "classics", href: "/admin/classics?new=1", label: "명곡 등록" },
       {
         permission: "playlists",
         href: "/admin/playlists?new=1",

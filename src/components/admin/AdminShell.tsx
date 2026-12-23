@@ -23,6 +23,7 @@ import {
   ScrollText,
   ShieldCheck,
   Trash2,
+  Trophy,
   Users,
 } from "lucide-react";
 import { motion } from "motion/react";
@@ -43,6 +44,7 @@ export interface AdminNavItem {
 export const ADMIN_NAV: AdminNavItem[] = [
   { id: "dashboard", label: "대시보드", href: "/admin", icon: LayoutGrid, group: "메뉴" },
   { id: "picks", label: "추천곡", href: "/admin/picks", icon: PlayCircle, group: "콘텐츠" },
+  { id: "classics", label: "명곡 랭킹", href: "/admin/classics", icon: Trophy, group: "콘텐츠" },
   { id: "playlists", label: "플레이리스트", href: "/admin/playlists", icon: ListMusic, group: "콘텐츠" },
   { id: "albums", label: "앨범", href: "/admin/albums", icon: Disc3, group: "콘텐츠" },
   { id: "events", label: "이벤트", href: "/admin/events", icon: Calendar, group: "콘텐츠" },

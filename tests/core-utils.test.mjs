@@ -25,6 +25,15 @@ import {
 } from '../src/lib/rankingTransform.ts';
 import { isTransientStatus, withRetry } from '../src/lib/fetchWithRetry.ts';
 import { isAuthorizedBearer } from '../src/lib/secrets.ts';
+import {
+  classicPeriodKey,
+  classicPeriodLabel,
+  compareClassicPeriodsDesc,
+  isValidClassicHalf,
+  isValidClassicRank,
+  isValidClassicYear,
+  parseClassicPeriodKey,
+} from '../src/lib/classicPeriod.ts';
 
 describe('buildArtistLine', () => {
   it('프로듀서 feat. 보컬로이드 형식으로 만든다', () => {
@@ -258,5 +267,53 @@ describe('secrets', () => {
     assert.equal(isAuthorizedBearer(headers('Bearer wrong'), 'secret'), false);
     assert.equal(isAuthorizedBearer(headers(null), 'secret'), false);
     assert.equal(isAuthorizedBearer(headers('Bearer secret'), undefined), false);
+  });
+});
+
+
+describe('classicPeriod', () => {
+  it('연도·상하반기·순위를 검증한다', () => {
+    assert.equal(isValidClassicYear(2026), true);
+    assert.equal(isValidClassicYear(2006), false);
+    assert.equal(isValidClassicYear(2026.5), false);
+    assert.equal(isValidClassicHalf(1), true);
+    assert.equal(isValidClassicHalf(2), true);
+    assert.equal(isValidClassicHalf(3), false);
+    assert.equal(isValidClassicRank(1), true);
+    assert.equal(isValidClassicRank(50), true);
+    assert.equal(isValidClassicRank(51), false);
+  });
+
+  it('기간 키를 만들고 파싱한다', () => {
+    assert.equal(classicPeriodKey({ year: 2026, half: 2 }), '2026-2');
+    assert.deepEqual(parseClassicPeriodKey('2026-1'), { year: 2026, half: 1 });
+    assert.equal(parseClassicPeriodKey('2026-3'), null);
+    assert.equal(parseClassicPeriodKey('abc'), null);
+    assert.equal(classicPeriodLabel({ year: 2026, half: 1 }), '2026년 상반기');
+  });
+
+  it('최신 기간이 먼저 오도록 정렬한다', () => {
+    const periods = [
+      { year: 2025, half: 2 },
+      { year: 2026, half: 1 },
+      { year: 2026, half: 2 },
+    ].sort(compareClassicPeriodsDesc);
+    assert.deepEqual(periods, [
+      { year: 2026, half: 2 },
+      { year: 2026, half: 1 },
+      { year: 2025, half: 2 },
+    ]);
+  });
+
+  it('classics 권한을 구분한다', () => {
+    assert.equal(
+      hasPermission({ role: 'STAFF', permissions: ['classics'] }, 'classics'),
+      true,
+    );
+    assert.equal(
+      hasPermission({ role: 'STAFF', permissions: ['picks'] }, 'classics'),
+      false,
+    );
+    assert.deepEqual(sanitizePermissions(['classics', 'unknown']), ['classics']);
   });
 });

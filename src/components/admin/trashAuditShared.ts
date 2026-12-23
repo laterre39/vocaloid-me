@@ -2,6 +2,7 @@
 
 export const RESOURCE_LABELS: Record<string, string> = {
   picks: "추천곡",
+  classics: "명곡 랭킹",
   playlists: "플레이리스트",
   albums: "앨범",
   events: "이벤트",

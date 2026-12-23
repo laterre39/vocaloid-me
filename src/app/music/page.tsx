@@ -17,6 +17,14 @@ import {
     useUrlParamsSync,
 } from '@/hooks/useUrlListState';
 import { ListTransition } from '@/components/motion';
+import { classicSongToSong } from '@/components/ClassicRanking';
+import { classicPeriodLabel } from '@/lib/classicPeriod';
+import type {
+    ClassicRankingPeriod,
+    ClassicSong,
+} from '@/services/classicService';
+
+type MusicTab = 'new' | 'classic';
 
 const MOBILE_PAGE_SIZE = 10;
 const DEFAULT_PAGE_SIZE = 12;
@@ -103,7 +111,17 @@ function MusicContent() {
     const [songs, setSongs] = useState<Song[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(false);
+    const [classicPeriods, setClassicPeriods] = useState<ClassicRankingPeriod[]>([]);
+    const [classicLoading, setClassicLoading] = useState(false);
+    const [classicError, setClassicError] = useState(false);
+    const classicAttemptedRef = useRef(false);
     const { initialParams, updateParams, onUrlChange } = useUrlParamsSync();
+    const [tab, setTab] = useState<MusicTab>(() =>
+        initialParams.get('tab') === 'classic' ? 'classic' : 'new',
+    );
+    const [classicPeriodKeyState, setClassicPeriodKeyState] = useState<string | null>(
+        () => initialParams.get('period'),
+    );
     const [currentPage, setCurrentPage] = useState(() =>
         parsePageParam(initialParams.get('page')),
     );
@@ -111,6 +129,8 @@ function MusicContent() {
         const page = parsePageParam(params.get('page'));
         currentPageRef.current = page;
         setCurrentPage(page);
+        setTab(params.get('tab') === 'classic' ? 'classic' : 'new');
+        setClassicPeriodKeyState(params.get('period'));
     });
     const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
     const mainRef = useRef<HTMLDivElement>(null);
@@ -141,6 +161,43 @@ function MusicContent() {
         fetchSongs();
     }, [fetchSongs]);
 
+    const fetchClassics = useCallback(async () => {
+        classicAttemptedRef.current = true;
+        setClassicLoading(true);
+        setClassicError(false);
+        try {
+            const response = await fetch('/api/classic-rankings');
+            if (!response.ok) throw new Error(`classic-rankings ${response.status}`);
+            const data = (await response.json()) as {
+                periods?: ClassicRankingPeriod[];
+            };
+            setClassicPeriods(data.periods ?? []);
+        } catch (err) {
+            console.error('Failed to fetch classic rankings:', err);
+            setClassicError(true);
+        } finally {
+            setClassicLoading(false);
+        }
+    }, []);
+
+    // 명곡 탭에 처음 들어갈 때만 조회한다.
+    useEffect(() => {
+        if (tab === 'classic' && !classicAttemptedRef.current && !classicLoading) {
+            fetchClassics();
+        }
+    }, [tab, classicLoading, fetchClassics]);
+
+    const selectedClassicPeriod =
+        classicPeriods.find((period) => period.key === classicPeriodKeyState) ??
+        classicPeriods.find((period) => period.isFeatured) ??
+        classicPeriods[0] ??
+        null;
+    const classicSongs: ClassicSong[] = selectedClassicPeriod?.songs ?? [];
+    const displaySongs: Song[] =
+        tab === 'classic' ? classicSongs.map(classicSongToSong) : songs;
+    const isLoading = tab === 'classic' ? classicLoading || !classicAttemptedRef.current : loading;
+    const isError = tab === 'classic' ? classicError : error;
+
     // 페이지 크기: 모바일(<640px) 10곡, 그 외 12곡.
     // 640 경계를 넘으면 현재 페이지 첫 곡(앵커)이 포함되는 페이지로 재계산한다.
     useEffect(() => {
@@ -166,14 +223,14 @@ function MusicContent() {
         return () => media.removeEventListener('change', handleChange);
     }, []);
 
-    const totalPages = Math.max(1, Math.ceil(songs.length / pageSize));
+    const totalPages = Math.max(1, Math.ceil(displaySongs.length / pageSize));
     const effectivePage = Math.min(currentPage, totalPages);
 
     // 데이터/페이지 크기 변화로 현재 페이지가 범위를 벗어나면 보정하고
     // URL도 맞춘다. 로딩·오류 상태에서는 songs가 비어 totalPages가 1이라
     // ?page=N 새로고침이 1페이지로 리셋되므로 클램프하지 않는다.
     useEffect(() => {
-        if (loading || error) return;
+        if (isLoading || isError) return;
         if (currentPage > totalPages) {
             currentPageRef.current = totalPages;
             setCurrentPage(totalPages);
@@ -182,12 +239,33 @@ function MusicContent() {
                 'replace',
             );
         }
-    }, [currentPage, totalPages, loading, error, updateParams]);
+    }, [currentPage, totalPages, isLoading, isError, updateParams]);
 
-    const paginatedSongs = songs.slice(
+    const paginatedSongs = displaySongs.slice(
         (effectivePage - 1) * pageSize,
         effectivePage * pageSize,
     );
+
+    const handleTabChange = (nextTab: MusicTab) => {
+        if (nextTab === tab) return;
+        setTab(nextTab);
+        currentPageRef.current = 1;
+        setCurrentPage(1);
+        updateParams(
+            { tab: nextTab === 'classic' ? 'classic' : null, page: null },
+            'push',
+            { clearHash: true },
+        );
+    };
+
+    const handleClassicPeriodChange = (period: ClassicRankingPeriod) => {
+        setClassicPeriodKeyState(period.key);
+        currentPageRef.current = 1;
+        setCurrentPage(1);
+        updateParams({ period: period.key, page: null }, 'push', {
+            clearHash: true,
+        });
+    };
 
     const handlePageChange = (page: number) => {
         const nextPage = Math.min(Math.max(page, 1), totalPages);
@@ -212,35 +290,100 @@ function MusicContent() {
             <PageHeader
                 word="MUSIC"
                 title="보컬로이드 음악 랭킹"
-                description="최근 발표된 보컬로이드 곡들을 대상으로, 영상 인기도를 정밀 분석하여 엄선한 인기 랭킹을 제공합니다."
+                description="최근 3개월 신곡 랭킹과 연도·상하반기별 명곡 랭킹을 확인하세요."
             />
 
-            {loading ? (
+            <div className="mb-6 flex flex-wrap items-center gap-2" role="tablist" aria-label="랭킹 종류">
+                {(
+                    [
+                        { value: 'new', label: '신곡 랭킹' },
+                        { value: 'classic', label: '명곡 랭킹' },
+                    ] as Array<{ value: MusicTab; label: string }>
+                ).map((item) => (
+                    <button
+                        key={item.value}
+                        type="button"
+                        role="tab"
+                        aria-selected={tab === item.value}
+                        onClick={() => handleTabChange(item.value)}
+                        className={`min-h-11 rounded-full border-[1.5px] px-5 py-2 text-sm font-bold transition-colors ${
+                            tab === item.value
+                                ? 'border-miku-400 bg-miku-400 text-neutral-900'
+                                : 'border-[var(--line)] text-[var(--muted)] hover:border-miku-400 hover:text-miku-600 dark:hover:text-miku-400'
+                        }`}
+                    >
+                        {item.label}
+                    </button>
+                ))}
+            </div>
+
+            {tab === 'classic' && classicPeriods.length > 0 && (
+                <div className="mb-8 flex flex-wrap gap-2" aria-label="명곡 랭킹 기간 선택">
+                    {classicPeriods.map((period) => {
+                        const active = selectedClassicPeriod?.key === period.key;
+                        return (
+                            <button
+                                key={period.key}
+                                type="button"
+                                aria-pressed={active}
+                                onClick={() => handleClassicPeriodChange(period)}
+                                className={`min-h-10 rounded-full border-[1.5px] px-4 py-1.5 text-[13px] font-semibold transition-colors ${
+                                    active
+                                        ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--bg)]'
+                                        : 'border-[var(--line)] text-[var(--muted)] hover:text-[var(--ink)]'
+                                }`}
+                            >
+                                {classicPeriodLabel(period)}
+                                {period.isFeatured ? ' · 메인' : ''}
+                            </button>
+                        );
+                    })}
+                </div>
+            )}
+
+            {isLoading ? (
                 <MusicSkeleton count={pageSize} />
-            ) : error ? (
+            ) : isError ? (
                 <div className="flex min-h-[240px] flex-col items-center justify-center rounded-2xl border-[1.5px] border-dashed border-[var(--line)] px-4 py-10 text-center">
                     <TriangleAlert className="mb-2 h-7 w-7 text-miku-pink" aria-hidden />
                     <p className="font-bold text-[var(--ink)]">랭킹을 불러오지 못했습니다</p>
                     <p className="mt-1 text-sm text-[var(--muted)]">
-                        VocaDB 응답이 지연되고 있어요. 잠시 후 다시 시도해주세요.
+                        {tab === 'classic'
+                            ? '명곡 랭킹 조회가 지연되고 있어요. 잠시 후 다시 시도해주세요.'
+                            : 'VocaDB 응답이 지연되고 있어요. 잠시 후 다시 시도해주세요.'}
                     </p>
                     <button
                         type="button"
-                        onClick={fetchSongs}
+                        onClick={tab === 'classic' ? fetchClassics : fetchSongs}
                         className="mt-4 min-h-11 rounded-full border-[1.5px] border-miku-400 px-5 py-2 text-sm font-bold text-miku-600 transition-colors hover:bg-miku-400 hover:text-neutral-900 dark:text-miku-400"
                     >
                         다시 시도
                     </button>
                 </div>
-            ) : songs.length === 0 ? (
+            ) : displaySongs.length === 0 ? (
                 <p className="rounded-2xl border-[1.5px] border-dashed border-[var(--line)] px-4 py-16 text-center text-sm text-[var(--muted)]">
-                    표시할 랭킹 곡이 없습니다.
+                    {tab === 'classic'
+                        ? '아직 등록된 명곡 랭킹이 없습니다.'
+                        : '표시할 랭킹 곡이 없습니다.'}
                 </p>
             ) : (
                 <>
-                    <ListTransition transitionKey={effectivePage} className="music-song-grid">
-                        {paginatedSongs.map((song) => (
-                            <SongCard key={song.rank} song={song} />
+                    <ListTransition
+                        transitionKey={`${tab}-${selectedClassicPeriod?.key ?? ''}-${effectivePage}`}
+                        className="music-song-grid"
+                    >
+                        {paginatedSongs.map((song, index) => (
+                            <SongCard
+                                key={`${tab}-${song.rank}-${song.platformId}`}
+                                song={song}
+                                metaText={
+                                    tab === 'classic'
+                                        ? classicSongs[
+                                              (effectivePage - 1) * pageSize + index
+                                          ]?.comment
+                                        : undefined
+                                }
+                            />
                         ))}
                     </ListTransition>
                     <Pagination

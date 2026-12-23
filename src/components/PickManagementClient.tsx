@@ -287,6 +287,7 @@ export default function PickManagementClient({
                   <td>
                     <div className="relative h-14 w-24 overflow-hidden rounded-lg border-[1.5px] border-[var(--line)] bg-black">
                       <Image
+                        unoptimized
                         src={`https://img.youtube.com/vi/${pick.video_id}/mqdefault.jpg`}
                         alt=""
                         fill
@@ -341,6 +342,7 @@ export default function PickManagementClient({
               media: (
                 <div className="relative h-[42px] w-[72px] flex-none overflow-hidden rounded-[8px] border-[1.5px] border-[var(--line)] bg-black">
                   <Image
+                    unoptimized
                     src={`https://img.youtube.com/vi/${pick.video_id}/mqdefault.jpg`}
                     alt=""
                     fill
@@ -432,6 +434,7 @@ export default function PickManagementClient({
             {formData.videoId && (
               <div className="mt-3 aspect-video w-full overflow-hidden rounded-[11px] border-[1.5px] border-[var(--line)] bg-black">
                 <Image
+                  unoptimized
                   src={`https://img.youtube.com/vi/${formData.videoId}/mqdefault.jpg`}
                   alt="미리보기"
                   onLoad={(e) => handleYouTubeThumbLoad(e, formData.videoId)}

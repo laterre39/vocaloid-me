@@ -61,7 +61,9 @@ export default function PlaylistCardFeatured({
     featuredTrackIndices,
   );
   const [activeIndex, setActiveIndex] = useState(0);
-  const [isPaused, setIsPaused] = useState(false);
+  const [isHovering, setIsHovering] = useState(false);
+  const [isFocused, setIsFocused] = useState(false);
+  const [isDocumentHidden, setIsDocumentHidden] = useState(false);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
   const [timerResetKey, setTimerResetKey] = useState(0);
   const hasAdvancedRef = useRef(false);
@@ -79,8 +81,30 @@ export default function PlaylistCardFeatured({
     return () => media.removeEventListener('change', handleChange);
   }, []);
 
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      setIsDocumentHidden(document.hidden);
+      // 탭을 떠난 사이 포인터가 카드 밖으로 이동해도 pointerleave가
+      // 오지 않을 수 있어 호버 일시정지가 남지 않게 한다.
+      if (document.hidden) setIsHovering(false);
+    };
+    const clearHover = () => setIsHovering(false);
+    handleVisibilityChange();
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    // 스크롤로 카드가 커서 아래를 오가도 실제 포인터 이동이 없으면
+    // 호버로 보지 않는다. 이동하면 pointermove가 다시 켠다.
+    window.addEventListener('scroll', clearHover, { passive: true });
+    window.addEventListener('blur', clearHover);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('scroll', clearHover);
+      window.removeEventListener('blur', clearHover);
+    };
+  }, []);
+
   // 카드별 독립 자동 전환: 4초 간격, 첫 전환만 카드 순서만큼 시차.
   // 호버/포커스 중인 카드만 멈추고, 수동 전환 시 타이머가 리셋된다.
+  const isPaused = isHovering || isFocused || isDocumentHidden;
   useEffect(() => {
     if (trackCount <= 1 || isPaused || prefersReducedMotion) return;
     const delay = hasAdvancedRef.current
@@ -129,17 +153,24 @@ export default function PlaylistCardFeatured({
   return (
     <article
       className={`${PLAYLIST_CARD_SHELL} mx-auto flex h-full w-full max-w-[28rem] flex-col gap-4 p-4 sm:max-w-none sm:flex-row sm:p-5 lg:flex-col`}
-      onMouseEnter={() => {
-        if (window.matchMedia('(hover: hover)').matches) setIsPaused(true);
-      }}
-      onMouseLeave={() => setIsPaused(false)}
-      onFocus={(event) => {
-        // 키보드 포커스일 때만 멈춘다 (마우스 클릭 후 자동 전환이 막히지 않게)
-        if ((event.target as HTMLElement).matches(':focus-visible')) {
-          setIsPaused(true);
+      // mouseenter로 켜면 스크롤·팝업 닫힘으로 카드가 커서 아래 드러날 때와
+      // 터치 탭의 합성 마우스 이벤트까지 호버로 잡혀, mouseleave가 오지
+      // 않으면 자동 전환이 영원히 멈춘다. 실제 포인터 이동으로만 켠다.
+      onPointerMove={(event) => {
+        if (event.pointerType === 'mouse' || event.pointerType === 'pen') {
+          setIsHovering(true);
         }
       }}
-      onBlur={() => setIsPaused(false)}
+      onPointerLeave={() => setIsHovering(false)}
+      onFocus={(event) => {
+        // 키보드 포커스일 때만 멈춘다 (마우스 클릭 후 자동 전환이 막히지 않게)
+        setIsFocused((event.target as HTMLElement).matches(':focus-visible'));
+      }}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node)) {
+          setIsFocused(false);
+        }
+      }}
     >
       {/* 대표 트랙 페이드 슬라이더 (16:9, 태블릿 가로 카드에서 폭 상한) */}
       <div
@@ -170,6 +201,7 @@ export default function PlaylistCardFeatured({
               >
                 {item.thumbnail ? (
                   <Image
+                    unoptimized
                     src={item.thumbnail}
                     alt=""
                     fill

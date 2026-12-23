@@ -261,6 +261,20 @@ export function YouTubeSlider({ picks }: { picks: VocaPick[] }) {
     return () => mq.removeEventListener('change', onChange);
   }, []);
 
+  useEffect(() => {
+    // 포인터 이동으로 켠 호버도 스크롤·창 전환 뒤에는 잔류할 수 있다.
+    // 실제 이동이 다시 있으면 pointermove가 켜므로 여기서 끄는 편이 안전하다.
+    const clearHover = () => {
+      isHoveringRef.current = false;
+    };
+    window.addEventListener('scroll', clearHover, { passive: true });
+    window.addEventListener('blur', clearHover);
+    return () => {
+      window.removeEventListener('scroll', clearHover);
+      window.removeEventListener('blur', clearHover);
+    };
+  }, []);
+
   // 썸네일 프리로드: 현재 곡과 양옆 곡만 미리 받아 초기 로딩을 가볍게 한다.
   // 전환할 때마다 다음 인접 곡이 새로 프리로드된다.
   useEffect(() => {
@@ -380,11 +394,18 @@ export function YouTubeSlider({ picks }: { picks: VocaPick[] }) {
 
   const onPlayerStateChange = useCallback(
     (event: { data: number }) => {
-      // 1: 재생 중, 2: 일시정지, 0: 종료. 재생 중에는 자동 전환을 멈춘다.
-      isPlayingRef.current = event.data === 1;
+      // -1: 시작 전, 1: 재생 중, 3: 버퍼링, 2: 일시정지, 0: 종료.
+      // 로딩·버퍼링 중 자동 전환이 재개돼 플레이어가 교체되지 않게 한다.
+      isPlayingRef.current = [-1, 1, 3].includes(event.data);
     },
     [],
   );
+  const onPlayerError = useCallback(() => {
+    // 재생 오류 뒤에도 isPlayingRef가 남아 자동 전환이 영원히 멈추지 않게
+    // 플레이어를 닫고 썸네일 상태로 되돌린다.
+    isPlayingRef.current = false;
+    setPlayingId(null);
+  }, []);
 
   const onSlideChange = useCallback((swiper: SwiperType) => {
     syncSlideFocusability(swiper);
@@ -431,14 +452,23 @@ export function YouTubeSlider({ picks }: { picks: VocaPick[] }) {
   return (
     <div
       className="relative isolate select-none"
-      onMouseEnter={() => {
-        isHoveringRef.current = true;
+      // 호버 일시정지는 실제 포인터 이동으로만 켠다. mouseenter로 켜면
+      // 스크롤로 슬라이더가 커서 아래로 들어오거나 팝업이 닫혀 커서 아래
+      // 드러날 때, 터치 탭의 합성 마우스 이벤트까지 호버로 잡혀
+      // mouseleave가 오지 않는 한 자동 전환이 영원히 멈춘다.
+      onPointerMove={(e) => {
+        if (e.pointerType === 'mouse' || e.pointerType === 'pen') {
+          isHoveringRef.current = true;
+        }
       }}
-      onMouseLeave={() => {
+      onPointerLeave={() => {
         isHoveringRef.current = false;
       }}
-      onFocus={() => {
-        isFocusedRef.current = true;
+      onFocus={(e) => {
+        // 키보드 포커스(:focus-visible)일 때만 일시정지한다. 클릭으로 생긴
+        // 포커스까지 잡으면 재생 종료 뒤에도 포커스가 버튼에 남아
+        // 자동 전환이 다시 시작되지 않는다.
+        isFocusedRef.current = e.target.matches(':focus-visible');
       }}
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node)) isFocusedRef.current = false;
@@ -571,6 +601,7 @@ export function YouTubeSlider({ picks }: { picks: VocaPick[] }) {
               opts={opts}
               iframeClassName="absolute inset-0 h-full w-full"
               onStateChange={onPlayerStateChange}
+              onError={onPlayerError}
             />
           </div>
         )}

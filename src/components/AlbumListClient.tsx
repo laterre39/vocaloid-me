@@ -143,6 +143,7 @@ export function AlbumListClient({ albums }: { albums: CuratedAlbum[] }) {
             >
               {album.coverUrl ? (
                 <Image
+                  unoptimized
                   src={album.coverUrl}
                   alt={`${album.name} 커버`}
                   width={280}

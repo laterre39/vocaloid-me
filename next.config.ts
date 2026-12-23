@@ -89,6 +89,12 @@ const nextConfig = {
     ];
   },
   images: {
+    // 외부 썸네일은 각 컴포넌트에서 unoptimized로 우회하고, 로컬 이미지만
+    // 최적화한다. 변환 종류와 재변환을 줄여 Vercel 한도를 아낀다.
+    minimumCacheTTL: 2678400, // 31일
+    deviceSizes: [640, 828, 1080, 1920],
+    imageSizes: [256, 384],
+    qualities: [75],
     remotePatterns: [
       // 유튜브 섬네일
       {

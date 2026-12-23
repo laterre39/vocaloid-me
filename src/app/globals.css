@@ -222,8 +222,11 @@
     animation: marquee-scroll 36s linear infinite;
   }
 
-  .marquee:hover .marquee-track {
-    animation-play-state: paused;
+  /* 터치 탭의 고정 :hover로 마퀴가 영원히 멈추지 않게 실제 호버 기기에서만 멈춘다. */
+  @media (hover: hover) and (pointer: fine) {
+    .marquee:hover .marquee-track {
+      animation-play-state: paused;
+    }
   }
 
   @keyframes marquee-scroll {

@@ -28,7 +28,9 @@ export function Reveal({
           }
         });
       },
-      { threshold: 0.08 },
+      // 섹션 전체를 감싸는 래퍼는 뷰포트보다 훨씬 길 수 있어 비율 임계값을
+      // 쓰면 영원히 도달하지 못할 수 있다. 하단 8% 지점을 지나면 표시한다.
+      { threshold: 0, rootMargin: '0px 0px -8% 0px' },
     );
     observer.observe(el);
     return () => observer.disconnect();

@@ -161,6 +161,7 @@ export default function PlaylistCard({
             >
               {item.thumbnail ? (
                 <Image
+                  unoptimized
                   src={item.thumbnail}
                   alt=""
                   fill

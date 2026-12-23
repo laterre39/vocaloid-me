@@ -47,6 +47,7 @@ export default async function AlbumsPage() {
               >
                 {featured[0].coverUrl ? (
                   <Image
+                    unoptimized
                     src={featured[0].coverUrl}
                     alt={`${featured[0].name} 커버`}
                     width={720}
@@ -81,6 +82,7 @@ export default async function AlbumsPage() {
                   <a href={`#album-${album.vocadbId}`} className="group block">
                     {album.coverUrl ? (
                       <Image
+                        unoptimized
                         src={album.coverUrl}
                         alt={`${album.name} 커버`}
                         width={360}

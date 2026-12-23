@@ -196,7 +196,8 @@ export function MikuBirthdayConfetti({
     let cancelled = false;
     // canvas-confetti는 생일 팝업이 실제로 뜰 때만 받는다 (감사 19).
     void import('canvas-confetti').then(({ default: confetti }) => {
-      if (cancelled) return;
+      // 동적 로딩이 늦어 표시 시간이 지난 뒤 도착하면 뒤늦게 터뜨리지 않는다.
+      if (cancelled || Date.now() > animationEnd) return;
 
       // 시작 버스트: 모달 등장 순간 중앙과 양쪽에서 크게 한 번 터진다.
       confetti({

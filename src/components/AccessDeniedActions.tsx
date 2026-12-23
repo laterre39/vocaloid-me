@@ -14,7 +14,9 @@ export function AccessDeniedActions({ loggedIn }: { loggedIn: boolean }) {
           onClick={() => {
             if (isSigningOut) return;
             setIsSigningOut(true);
-            void signOut({ callbackUrl: "/" });
+            void signOut({ callbackUrl: "/" }).catch(() => {
+              setIsSigningOut(false);
+            });
           }}
           disabled={isSigningOut}
           className="flex w-full items-center justify-center gap-2 rounded-xl border-[1.5px] border-[var(--danger)]/20 bg-[var(--danger)]/10 px-4 py-3.5 text-[15px] font-bold text-[var(--danger-ink)] transition-colors hover:bg-[var(--danger)]/20 active:scale-[0.99] disabled:opacity-50"

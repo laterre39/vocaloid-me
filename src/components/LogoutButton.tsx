@@ -30,7 +30,12 @@ export default function LogoutButton({ className, iconSize = 16, children }: Log
   const handleLogout = async () => {
     if (isSigningOut) return;
     setIsSigningOut(true);
-    await signOut({ callbackUrl: "/" });
+    try {
+      await signOut({ callbackUrl: "/" });
+    } catch {
+      // 실패해도 버튼이 "로그아웃 중..."으로 영원히 잠기지 않게 한다.
+      setIsSigningOut(false);
+    }
   };
 
   return (

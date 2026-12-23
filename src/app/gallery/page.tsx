@@ -36,9 +36,19 @@ function preloadRatios(items: GalleryItem[]): Promise<Record<number, number>> {
             return;
           }
           const img = new window.Image();
+          let settled = false;
+          const settle = (ratio: number) => {
+            if (settled) return;
+            settled = true;
+            window.clearTimeout(timer);
+            resolve([item.id, ratio]);
+          };
+          // 이미지 요청이 매달리면 갤러리 전체가 스켈레톤/로딩 상태에
+          // 영원히 갇히므로 제한 시간을 둔다.
+          const timer = window.setTimeout(() => settle(1), 8000);
           img.onload = () =>
-            resolve([item.id, img.naturalHeight > 0 ? img.naturalWidth / img.naturalHeight : 1]);
-          img.onerror = () => resolve([item.id, 1]);
+            settle(img.naturalHeight > 0 ? img.naturalWidth / img.naturalHeight : 1);
+          img.onerror = () => settle(1);
           img.src = item.imageUrl;
         }),
     ),
@@ -140,18 +150,21 @@ function GalleryContent() {
     if (loadingRef.current) return;
     loadingRef.current = true;
     setLoadingMore(true);
-    const nextItems = galleryItems.slice(visibleCount, visibleCount + PAGE_SIZE);
-    const loaded = await preloadRatios(nextItems);
-    setRatios((prev) => ({ ...prev, ...loaded }));
-    const nextCount = Math.min(visibleCount + PAGE_SIZE, total);
-    setVisibleCount(nextCount);
-    // 스크롤마다 히스토리를 쌓지 않게 replace로 반영한다.
-    updateParams(
-      { page: nextCount <= PAGE_SIZE ? null : String(Math.ceil(nextCount / PAGE_SIZE)) },
-      'replace',
-    );
-    setLoadingMore(false);
-    loadingRef.current = false;
+    try {
+      const nextItems = galleryItems.slice(visibleCount, visibleCount + PAGE_SIZE);
+      const loaded = await preloadRatios(nextItems);
+      setRatios((prev) => ({ ...prev, ...loaded }));
+      const nextCount = Math.min(visibleCount + PAGE_SIZE, total);
+      setVisibleCount(nextCount);
+      // 스크롤마다 히스토리를 쌓지 않게 replace로 반영한다.
+      updateParams(
+        { page: nextCount <= PAGE_SIZE ? null : String(Math.ceil(nextCount / PAGE_SIZE)) },
+        'replace',
+      );
+    } finally {
+      setLoadingMore(false);
+      loadingRef.current = false;
+    }
   }, [visibleCount, total, updateParams]);
 
   // 무한 스크롤 센티넬

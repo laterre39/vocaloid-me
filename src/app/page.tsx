@@ -139,6 +139,7 @@ export default async function Home() {
                     >
                       {album.coverUrl ? (
                         <Image
+                          unoptimized
                           src={album.coverUrl}
                           alt={`${album.name} 커버`}
                           width={480}

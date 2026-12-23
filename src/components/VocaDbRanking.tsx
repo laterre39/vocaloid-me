@@ -79,7 +79,7 @@ function RankingCard({ song }: { song: RankingSong }) {
             className="object-cover transition-transform duration-300 group-hover:scale-105"
             onError={handleImageError}
           onLoad={handleImageLoad}
-            unoptimized={imageUrl.includes('nicovideo') || imageUrl.includes('ytimg')}
+            unoptimized
           />
         ) : (
           <div className="absolute inset-0 flex items-center justify-center bg-neutral-200 dark:bg-[var(--surface)]">

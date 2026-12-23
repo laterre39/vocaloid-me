@@ -59,6 +59,7 @@ function BirthdayAvatar({
   return (
     <span className="block rounded-full p-[5px] shadow-md" style={ringStyle}>
       <Image
+        unoptimized
         src={profile.imageUrl}
         alt=""
         width={240}

@@ -411,6 +411,7 @@ function GalleryContent() {
                   alt={selectedItem.title}
                   width={selectedItem.width}
                   height={selectedItem.height}
+                  sizes="(max-width: 767px) 100vw, 896px"
                   className="h-auto max-h-[60vh] w-full rounded-xl object-contain"
                 />
               </div>

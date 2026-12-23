@@ -74,6 +74,7 @@ function UserAvatar({ user }: { user: AppUser }) {
   }
   return (
     <Image
+      unoptimized
       className="h-10 w-10 flex-none rounded-full object-cover"
       src={user.image}
       alt={user.name || "User"}

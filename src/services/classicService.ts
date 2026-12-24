@@ -148,11 +148,24 @@ async function loadClassicRankings(): Promise<ClassicRankingPeriod[]> {
 }
 
 /** 전체 기간 명곡 랭킹 (최신 기간 먼저). 6시간 캐시, 어드민 변경 시 태그 무효화. */
-export const getClassicRankings = unstable_cache(
-  loadClassicRankings,
-  ["voca-classics-list"],
+const loadClassicRankingsCached = unstable_cache(
+  async () => {
+    const periods = await loadClassicRankings();
+    // SQL로 직접 넣은 데이터가 빈 캐시에 가려지지 않게 빈 결과는 캐시하지 않는다.
+    if (periods.length === 0) throw new Error("empty classic rankings");
+    return periods;
+  },
+  ["voca-classics-list-v2"],
   { revalidate: 21600, tags: ["voca-classics"] },
 );
+
+export async function getClassicRankings(): Promise<ClassicRankingPeriod[]> {
+  try {
+    return await loadClassicRankingsCached();
+  } catch {
+    return [];
+  }
+}
 
 /**
  * 메인 노출 기간: 어드민이 지정한 기간이 있으면 그 기간,

@@ -79,6 +79,7 @@ export default function ClassicManagementClient({
   });
   const [loading, setLoading] = useState(false);
   const [featuredLoading, setFeaturedLoading] = useState(false);
+  const [featuredPick, setFeaturedPick] = useState<ClassicPeriod | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{
     ids: number[];
@@ -103,6 +104,19 @@ export default function ClassicManagementClient({
     return [...map.values()].sort(compareClassicPeriodsDesc);
   }, [classics]);
   const featuredPeriod = periods.find((period) => period.isFeatured) ?? null;
+  const featuredYears = [...new Set(periods.map((period) => period.year))];
+  const featuredSelection: ClassicPeriod | null =
+    featuredPick ?? featuredPeriod ?? periods[0] ?? null;
+  const featuredSelectionHasSongs =
+    featuredSelection !== null &&
+    periods.some(
+      (period) =>
+        classicPeriodKey(period) === classicPeriodKey(featuredSelection),
+    );
+  const featuredSelectionIsCurrent =
+    featuredSelection !== null &&
+    featuredPeriod !== null &&
+    classicPeriodKey(featuredSelection) === classicPeriodKey(featuredPeriod);
 
   const list = useAdminList(
     classics,
@@ -113,13 +127,6 @@ export default function ClassicManagementClient({
     () => setSelectedIds(new Set()),
   );
   const selectedPeriod = parseClassicPeriodKey(list.filter);
-  const selectedPeriodFeatured =
-    selectedPeriod !== null &&
-    periods.some(
-      (period) =>
-        period.isFeatured &&
-        classicPeriodKey(period) === classicPeriodKey(selectedPeriod),
-    );
 
   const isAllSelected =
     list.pageRows.length > 0 &&
@@ -247,13 +254,20 @@ export default function ClassicManagementClient({
   };
 
   const handleSetFeatured = async () => {
-    if (!selectedPeriod || featuredLoading) return;
+    if (
+      !featuredSelection ||
+      !featuredSelectionHasSongs ||
+      featuredSelectionIsCurrent ||
+      featuredLoading
+    )
+      return;
+    const targetPeriod = featuredSelection;
     setFeaturedLoading(true);
     try {
       const response = await fetch("/api/classics/featured", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(selectedPeriod),
+        body: JSON.stringify(targetPeriod),
       });
       if (!response.ok) {
         adminToast.error(
@@ -266,11 +280,11 @@ export default function ClassicManagementClient({
           ...classic,
           is_featured:
             classicPeriodKey(periodOf(classic)) ===
-            classicPeriodKey(selectedPeriod),
+            classicPeriodKey(targetPeriod),
         })),
       );
       adminToast.success(
-        `${classicPeriodLabel(selectedPeriod)} 명곡 랭킹을 메인에 노출합니다.`,
+        `${classicPeriodLabel(targetPeriod)} 명곡 랭킹을 메인에 노출합니다.`,
       );
       router.refresh();
     } catch {
@@ -331,23 +345,94 @@ export default function ClassicManagementClient({
     <div>
       <AdminPageHead
         title="명곡 랭킹"
-        description={`연도·상하반기별로 직접 등록하는 명곡 랭킹입니다. 메인에는 지정 기간 앞 8곡이 표시됩니다.${featuredPeriod ? ` 현재 메인 노출: ${classicPeriodLabel(featuredPeriod)}` : " 지정된 기간이 없으면 최신 기간이 표시됩니다."}`}
+        description="연도·상하반기별로 직접 등록하는 명곡 랭킹입니다."
         addLabel="곡 등록"
         onAdd={() => openModal()}
-      >
-        {selectedPeriod && (
-          <button
-            type="button"
-            onClick={handleSetFeatured}
-            disabled={featuredLoading || selectedPeriodFeatured}
-            className="admin-btn"
-          >
-            {selectedPeriodFeatured
-              ? "메인 노출 중"
-              : `${classicPeriodLabel(selectedPeriod)} 메인 노출`}
-          </button>
-        )}
-      </AdminPageHead>
+      />
+      {featuredSelection && (
+        <section
+          aria-label="메인 노출 기간 지정"
+          className="mb-3.5 rounded-[14px] border-[1.5px] border-[var(--line)] bg-[var(--card)] p-4"
+        >
+          <h2 className="flex items-center gap-2 text-[15px] font-extrabold text-[var(--ink)]">
+            <span className="h-2 w-2 flex-none rounded-full bg-miku-400" aria-hidden />
+            메인 노출 기간
+          </h2>
+          <p className="mt-1 text-[13px] text-[var(--muted)]">
+            메인 명곡 랭킹에는 지정한 기간의 앞 8곡이 표시됩니다.
+            {!featuredPeriod && " 지정된 기간이 없으면 최신 기간이 표시됩니다."}
+          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {featuredPeriod && (
+              <span className="rounded-full bg-[var(--mint-chip)] px-3 py-1.5 text-xs font-bold text-[var(--accent)]">
+                노출 중 · {classicPeriodLabel(featuredPeriod)}
+              </span>
+            )}
+            <select
+              aria-label="메인 노출 연도"
+              value={featuredSelection.year}
+              onChange={(e) =>
+                setFeaturedPick({
+                  year: Number(e.target.value),
+                  half: featuredSelection.half,
+                })
+              }
+              className="admin-input !h-10 w-auto !rounded-full font-bold"
+            >
+              {featuredYears.map((year) => (
+                <option key={year} value={year}>
+                  {year}년
+                </option>
+              ))}
+            </select>
+            <div
+              role="group"
+              aria-label="메인 노출 상하반기"
+              className="flex rounded-full border-[1.5px] border-[var(--line)] p-[3px]"
+            >
+              {([1, 2] as const).map((half) => (
+                <button
+                  key={half}
+                  type="button"
+                  aria-pressed={featuredSelection.half === half}
+                  onClick={() =>
+                    setFeaturedPick({ year: featuredSelection.year, half })
+                  }
+                  className={`min-h-8 rounded-full px-3.5 text-[13px] font-bold transition-colors ${
+                    featuredSelection.half === half
+                      ? "bg-[var(--ink)] text-[var(--bg)]"
+                      : "text-[var(--muted)] hover:text-[var(--ink)]"
+                  }`}
+                >
+                  {half === 1 ? "상반기" : "하반기"}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={handleSetFeatured}
+              disabled={
+                featuredLoading ||
+                featuredSelectionIsCurrent ||
+                !featuredSelectionHasSongs
+              }
+              className="admin-btn admin-btn-primary !rounded-full"
+            >
+              {featuredLoading
+                ? "지정 중..."
+                : featuredSelectionIsCurrent
+                  ? "노출 중"
+                  : `${classicPeriodLabel(featuredSelection)} 노출하기`}
+            </button>
+            {!featuredSelectionHasSongs && (
+              <span className="text-[13px] text-[var(--muted)]">
+                {classicPeriodLabel(featuredSelection)}에 등록된 곡이 없어
+                지정할 수 없습니다.
+              </span>
+            )}
+          </div>
+        </section>
+      )}
       <AdminToolbar
         query={list.query}
         onQueryChange={list.setQuery}
@@ -376,10 +461,18 @@ export default function ClassicManagementClient({
           <AdminEmpty message="등록된 명곡 랭킹 곡이 없습니다" searching={list.isFiltered} />
         ) : (
           <>
-            <table className="admin-table min-w-[760px]">
+            <table className="admin-table min-w-[720px] table-fixed">
+              <colgroup>
+                <col className="w-12" />
+                <col className="w-[148px]" />
+                <col className="w-32" />
+                <col />
+                <col className="w-40" />
+                <col className="w-[144px]" />
+              </colgroup>
               <thead>
                 <tr>
-                  <th className="w-12">
+                  <th>
                     <AdminSelectAllCheckbox
                       checked={isAllSelected}
                       indeterminate={isSomeSelected}
@@ -388,11 +481,11 @@ export default function ClassicManagementClient({
                       className={checkboxClass}
                     />
                   </th>
-                  <th className="w-36">기간 · 순위</th>
-                  <th className="w-36">썸네일</th>
+                  <th>기간 · 순위</th>
+                  <th>썸네일</th>
                   <th>곡 제목</th>
                   <th>설명</th>
-                  <th className="w-32 text-right">관리</th>
+                  <th className="text-right">관리</th>
                 </tr>
               </thead>
               <tbody>
@@ -409,10 +502,10 @@ export default function ClassicManagementClient({
                       />
                     </td>
                     <td>
-                      <span className="block font-medium">
+                      <span className="block whitespace-nowrap font-medium">
                         {classicPeriodLabel(periodOf(classic))}
                       </span>
-                      <span className="mt-1 flex items-center gap-1.5 text-xs text-[var(--muted)]">
+                      <span className="mt-1 flex flex-nowrap items-center gap-1.5 whitespace-nowrap text-xs text-[var(--muted)]">
                         {classic.rank}위
                         {classic.is_featured && <AdminBadge>메인 노출</AdminBadge>}
                       </span>
@@ -425,7 +518,7 @@ export default function ClassicManagementClient({
                         rel="noopener noreferrer"
                         className="group block min-w-0"
                       >
-                        <span className="line-clamp-2 font-medium leading-snug transition-colors group-hover:text-[var(--accent)] group-hover:underline">
+                        <span className="line-clamp-2 font-medium leading-snug [overflow-wrap:anywhere] transition-colors group-hover:text-[var(--accent)] group-hover:underline">
                           {classicLabel(classic)}
                           <ExternalLink className="ml-1 inline h-3.5 w-3.5 opacity-70" aria-hidden />
                         </span>
@@ -435,7 +528,7 @@ export default function ClassicManagementClient({
                       </a>
                     </td>
                     <td>
-                      <span className="line-clamp-2 text-sm text-[var(--muted)]">
+                      <span className="line-clamp-2 text-sm [overflow-wrap:anywhere] text-[var(--muted)]">
                         {classic.comment ?? "-"}
                       </span>
                     </td>

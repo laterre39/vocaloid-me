@@ -25,7 +25,7 @@ export default async function ClassicManagementPage() {
       });
     } catch (error) {
       // 테이블이 아직 없으면(SQL 미실행) 빈 목록으로 열어 등록 안내를 본다.
-      console.error("명곡 랭킹 어드민 조회 실패:", error);
+      console.error("시즌 랭킹 어드민 조회 실패:", error);
     }
   }
 

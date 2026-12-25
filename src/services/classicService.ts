@@ -8,7 +8,7 @@ import {
 } from "@/lib/classicPeriod";
 
 /**
- * 명곡 랭킹 큐레이션.
+ * 시즌 랭킹 큐레이션.
  * DB(voca_classic)에는 기간(연도·상하반기)·순위·유튜브 ID·설명과
  * 기간 단위 메인 노출 지정(is_featured, 같은 기간 행 전체에 동일하게
  * 유지)을 저장하고, 곡 제목·채널명은 유튜브 oEmbed로 조회한다.
@@ -103,7 +103,7 @@ async function loadClassicRankings(): Promise<ClassicRankingPeriod[]> {
     });
   } catch (error) {
     // 테이블이 아직 없으면(SQL 미실행) 빈 목록으로 둔다.
-    console.error("명곡 랭킹 조회 실패:", error);
+    console.error("시즌 랭킹 조회 실패:", error);
     return [];
   }
 
@@ -147,7 +147,7 @@ async function loadClassicRankings(): Promise<ClassicRankingPeriod[]> {
   return periods;
 }
 
-/** 전체 기간 명곡 랭킹 (최신 기간 먼저). 6시간 캐시, 어드민 변경 시 태그 무효화. */
+/** 전체 기간 시즌 랭킹 (최신 기간 먼저). 6시간 캐시, 어드민 변경 시 태그 무효화. */
 const loadClassicRankingsCached = unstable_cache(
   async () => {
     const periods = await loadClassicRankings();

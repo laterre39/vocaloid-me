@@ -18,7 +18,7 @@ export async function GET() {
   const delegate = getClassicDelegate();
   if (!delegate) {
     return NextResponse.json(
-      { message: "명곡 랭킹 테이블이 아직 없습니다. 마이그레이션 SQL을 실행해 주세요." },
+      { message: "시즌 랭킹 테이블이 아직 없습니다. 마이그레이션 SQL을 실행해 주세요." },
       { status: 500 },
     );
   }
@@ -30,7 +30,7 @@ export async function GET() {
   } catch (error) {
     console.error("Error fetching classics:", error);
     return NextResponse.json(
-      { message: "명곡 랭킹 조회에 실패했습니다. 마이그레이션 SQL 실행 여부를 확인해 주세요." },
+      { message: "시즌 랭킹 조회에 실패했습니다. 마이그레이션 SQL 실행 여부를 확인해 주세요." },
       { status: 500 },
     );
   }
@@ -46,7 +46,7 @@ export async function POST(request: NextRequest) {
   const baseDelegate = getClassicBaseDelegate();
   if (!delegate || !baseDelegate) {
     return NextResponse.json(
-      { message: "명곡 랭킹 테이블이 아직 없습니다. 마이그레이션 SQL을 실행해 주세요." },
+      { message: "시즌 랭킹 테이블이 아직 없습니다. 마이그레이션 SQL을 실행해 주세요." },
       { status: 500 },
     );
   }
@@ -141,7 +141,7 @@ export async function POST(request: NextRequest) {
       );
     }
     return NextResponse.json(
-      { message: "명곡 랭킹 등록에 실패했습니다. 마이그레이션 SQL 실행 여부를 확인해 주세요." },
+      { message: "시즌 랭킹 등록에 실패했습니다. 마이그레이션 SQL 실행 여부를 확인해 주세요." },
       { status: 500 },
     );
   }
@@ -170,11 +170,11 @@ export async function DELETE(request: NextRequest) {
       );
     }
     revalidateClassics();
-    return NextResponse.json({ message: "명곡 랭킹 삭제가 완료됐습니다." });
+    return NextResponse.json({ message: "시즌 랭킹 삭제가 완료됐습니다." });
   } catch (error) {
     console.error("Error deleting classics:", error);
     return NextResponse.json(
-      { message: "명곡 랭킹 삭제에 실패했습니다." },
+      { message: "시즌 랭킹 삭제에 실패했습니다." },
       { status: 500 },
     );
   }

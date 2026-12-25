@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
 
   try {
     const capturedAt = new Date();
-    // 명곡 랭킹은 어드민 등록 방식으로 바뀌어 전체 랭킹 스냅샷은 저장하지 않는다.
+    // 시즌 랭킹은 어드민 등록 방식으로 바뀌어 전체 랭킹 스냅샷은 저장하지 않는다.
     const recent = await fetchVocaDbRanking('recent');
     const recentCount = await saveRankingSnapshot(
       'recent',

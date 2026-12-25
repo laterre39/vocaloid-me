@@ -12,7 +12,7 @@ interface SongListProps {
   song: Song;
   /** 메타 줄 오른쪽 영역 (음악 페이지의 플랫폼 버튼 등) */
   metaTrailing?: React.ReactNode;
-  /** 메타 줄 왼쪽 문구 (명곡 랭킹 설명 등). 없으면 발표일을 표시한다. */
+  /** 메타 줄 왼쪽 문구 (시즌 랭킹 설명 등). 없으면 발표일을 표시한다. */
   metaText?: string | null;
 }
 

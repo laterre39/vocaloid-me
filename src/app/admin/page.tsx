@@ -292,7 +292,7 @@ export default async function AdminDashboard() {
       permission: "classics",
       href: "/admin/classics",
       icon: Trophy,
-      label: "명곡 랭킹",
+      label: "시즌 랭킹",
       value: classicCount,
       unit: "곡",
       description: "지정 기간 앞 8곡 메인 표시",
@@ -355,7 +355,7 @@ export default async function AdminDashboard() {
       { permission: "albums", href: "/admin/albums?new=1", label: "앨범 등록" },
       { permission: "events", href: "/admin/events?new=1", label: "이벤트 등록" },
       { permission: "picks", href: "/admin/picks?new=1", label: "추천곡 등록" },
-      { permission: "classics", href: "/admin/classics?new=1", label: "명곡 등록" },
+      { permission: "classics", href: "/admin/classics?new=1", label: "시즌 등록" },
       {
         permission: "playlists",
         href: "/admin/playlists?new=1",

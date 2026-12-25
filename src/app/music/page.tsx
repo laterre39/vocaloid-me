@@ -180,7 +180,7 @@ function MusicContent() {
         }
     }, []);
 
-    // 명곡 탭에 처음 들어갈 때만 조회한다.
+    // 시즌 탭에 처음 들어갈 때만 조회한다.
     useEffect(() => {
         if (tab === 'classic' && !classicAttemptedRef.current && !classicLoading) {
             fetchClassics();
@@ -290,14 +290,14 @@ function MusicContent() {
             <PageHeader
                 word="MUSIC"
                 title="보컬로이드 음악 랭킹"
-                description="최근 3개월 신곡 랭킹과 연도·상하반기별 명곡 랭킹을 확인하세요."
+                description="최근 3개월 신곡 랭킹과 연도·상하반기별 시즌 랭킹을 확인하세요."
             />
 
             <div className="mb-6 flex flex-wrap items-center gap-2" role="tablist" aria-label="랭킹 종류">
                 {(
                     [
                         { value: 'new', label: '신곡 랭킹' },
-                        { value: 'classic', label: '명곡 랭킹' },
+                        { value: 'classic', label: '시즌 랭킹' },
                     ] as Array<{ value: MusicTab; label: string }>
                 ).map((item) => (
                     <button
@@ -318,7 +318,7 @@ function MusicContent() {
             </div>
 
             {tab === 'classic' && classicPeriods.length > 0 && (
-                <div className="mb-8 flex flex-wrap gap-2" aria-label="명곡 랭킹 기간 선택">
+                <div className="mb-8 flex flex-wrap gap-2" aria-label="시즌 랭킹 기간 선택">
                     {classicPeriods.map((period) => {
                         const active = selectedClassicPeriod?.key === period.key;
                         return (
@@ -349,7 +349,7 @@ function MusicContent() {
                     <p className="font-bold text-[var(--ink)]">랭킹을 불러오지 못했습니다</p>
                     <p className="mt-1 text-sm text-[var(--muted)]">
                         {tab === 'classic'
-                            ? '명곡 랭킹 조회가 지연되고 있어요. 잠시 후 다시 시도해주세요.'
+                            ? '시즌 랭킹 조회가 지연되고 있어요. 잠시 후 다시 시도해주세요.'
                             : 'VocaDB 응답이 지연되고 있어요. 잠시 후 다시 시도해주세요.'}
                     </p>
                     <button
@@ -363,7 +363,7 @@ function MusicContent() {
             ) : displaySongs.length === 0 ? (
                 <p className="rounded-2xl border-[1.5px] border-dashed border-[var(--line)] px-4 py-16 text-center text-sm text-[var(--muted)]">
                     {tab === 'classic'
-                        ? '아직 등록된 명곡 랭킹이 없습니다.'
+                        ? '아직 등록된 시즌 랭킹이 없습니다.'
                         : '표시할 랭킹 곡이 없습니다.'}
                 </p>
             ) : (

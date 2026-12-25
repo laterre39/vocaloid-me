@@ -39,7 +39,7 @@ const themeCriticalStyle = `html{background-color:#ffffff}html.dark{background-c
 const siteConfig = {
   title: SITE_NAME,
   description:
-    "하츠네 미쿠와 보컬로이드 팬들을 위한 비공식 팬 사이트입니다. 오늘의 추천곡, 신곡·명곡 랭킹, 추천 앨범과 플레이리스트, 이벤트 일정을 확인하세요.",
+    "하츠네 미쿠와 보컬로이드 팬들을 위한 비공식 팬 사이트입니다. 오늘의 추천곡, 신곡·시즌 랭킹, 추천 앨범과 플레이리스트, 이벤트 일정을 확인하세요.",
   url: SITE_URL,
   keywords: [
     "보컬로이드",
@@ -47,7 +47,7 @@ const siteConfig = {
     "보컬로이드 추천곡",
     "보컬로이드 랭킹",
     "신곡 랭킹",
-    "명곡 랭킹",
+    "시즌 랭킹",
     "보카로 플리",
     "Vocaloid",
     "Hatsune Miku",

@@ -21,7 +21,7 @@ export async function PATCH(
   const baseDelegate = getClassicBaseDelegate();
   if (!delegate || !baseDelegate) {
     return NextResponse.json(
-      { message: "명곡 랭킹 테이블이 아직 없습니다. 마이그레이션 SQL을 실행해 주세요." },
+      { message: "시즌 랭킹 테이블이 아직 없습니다. 마이그레이션 SQL을 실행해 주세요." },
       { status: 500 },
     );
   }
@@ -94,7 +94,7 @@ export async function PATCH(
       return NextResponse.json({ message: prismaErrorMessage(status) }, { status });
     }
     return NextResponse.json(
-      { message: "명곡 랭킹 수정에 실패했습니다." },
+      { message: "시즌 랭킹 수정에 실패했습니다." },
       { status: 500 },
     );
   }
@@ -127,11 +127,11 @@ export async function DELETE(
       );
     }
     revalidateClassics();
-    return NextResponse.json({ message: "명곡 랭킹 삭제가 완료됐습니다." });
+    return NextResponse.json({ message: "시즌 랭킹 삭제가 완료됐습니다." });
   } catch (error) {
     console.error("Error deleting classic:", error);
     return NextResponse.json(
-      { message: "명곡 랭킹 삭제에 실패했습니다." },
+      { message: "시즌 랭킹 삭제에 실패했습니다." },
       { status: 500 },
     );
   }

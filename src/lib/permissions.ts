@@ -22,7 +22,7 @@ export type AdminPermission = (typeof ADMIN_PERMISSIONS)[number];
 
 export const PERMISSION_LABELS: Record<AdminPermission, string> = {
   picks: "추천곡",
-  classics: "명곡 랭킹",
+  classics: "시즌 랭킹",
   playlists: "플레이리스트",
   albums: "앨범",
   events: "이벤트",

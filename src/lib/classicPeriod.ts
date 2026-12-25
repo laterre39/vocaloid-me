@@ -1,4 +1,4 @@
-/** 명곡 랭킹 기간(연도·상반기/하반기) 순수 헬퍼. 테스트에서 직접 import한다. */
+/** 시즌 랭킹 기간(연도·상반기/하반기) 순수 헬퍼. 테스트에서 직접 import한다. */
 
 export interface ClassicPeriod {
   year: number;

@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
   }
   if (!getClassicDelegate()) {
     return NextResponse.json(
-      { message: "명곡 랭킹 테이블이 아직 없습니다. 마이그레이션 SQL을 실행해 주세요." },
+      { message: "시즌 랭킹 테이블이 아직 없습니다. 마이그레이션 SQL을 실행해 주세요." },
       { status: 500 },
     );
   }
@@ -78,7 +78,7 @@ export async function POST(request: NextRequest) {
     }
     revalidateClassics();
     return NextResponse.json({
-      message: `${label} 명곡 랭킹을 메인에 노출합니다.`,
+      message: `${label} 시즌 랭킹을 메인에 노출합니다.`,
       year,
       half,
     });

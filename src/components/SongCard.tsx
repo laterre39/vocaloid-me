@@ -8,7 +8,7 @@ import { SongList } from './SongList';
 
 interface SongCardProps {
   song: Song;
-  /** 메타 줄 왼쪽 문구 (명곡 랭킹 설명 등) */
+  /** 메타 줄 왼쪽 문구 (시즌 랭킹 설명 등) */
   metaText?: string | null;
 }
 

@@ -10,8 +10,8 @@ export const metadata: Metadata = createPageMetadata({
   title: `메인 | ${SITE_TITLE_NAME}`,
   absoluteTitle: true,
   description:
-    '하츠네 미쿠와 보컬로이드 팬들을 위한 비공식 팬 사이트입니다. 오늘의 추천곡, 신곡·명곡 랭킹, 추천 앨범과 플레이리스트, 이벤트 일정을 확인하세요.',
-  keywords: ['보컬로이드 추천곡', '보컬로이드 랭킹', '신곡 랭킹', '명곡 랭킹', '하츠네 미쿠', '보컬로이드'],
+    '하츠네 미쿠와 보컬로이드 팬들을 위한 비공식 팬 사이트입니다. 오늘의 추천곡, 신곡·시즌 랭킹, 추천 앨범과 플레이리스트, 이벤트 일정을 확인하세요.',
+  keywords: ['보컬로이드 추천곡', '보컬로이드 랭킹', '신곡 랭킹', '시즌 랭킹', '하츠네 미쿠', '보컬로이드'],
 });
 
 import dynamic from 'next/dynamic';
@@ -61,9 +61,9 @@ export default async function Home() {
       withFallback('생일 목록', getVocaBirthdays(), []),
       withFallback('앨범 목록', getVocaAlbums(), []),
       withFallback('플레이리스트 목록', getVocaPlaylists(), []),
-      withFallback('명곡 랭킹 목록', getClassicRankings(), []),
+      withFallback('시즌 랭킹 목록', getClassicRankings(), []),
     ]);
-  // 메인 명곡 랭킹: 어드민 지정 기간(없으면 최신 기간) 앞 8곡.
+  // 메인 시즌 랭킹: 어드민 지정 기간(없으면 최신 기간) 앞 8곡.
   const featuredClassicPeriod = pickFeaturedClassicPeriod(classicPeriods);
   const featuredAlbums = albums
     .filter((album) => album.isFeatured)
@@ -100,7 +100,7 @@ export default async function Home() {
         </div>
       </section>
 
-      {/* 명곡 랭킹: 어드민 등록 기간 중 지정 기간(없으면 최신) 앞 8곡.
+      {/* 시즌 랭킹: 어드민 등록 기간 중 지정 기간(없으면 최신) 앞 8곡.
           등록된 곡이 없으면 섹션 자체를 숨긴다. */}
       {featuredClassicPeriod && (
         <section className="bg-[var(--mint-band)]">
@@ -108,8 +108,8 @@ export default async function Home() {
             <Reveal>
               <SectionHeader
                 word="RANKING"
-                title="명곡 랭킹"
-                description={`${classicPeriodLabel(featuredClassicPeriod)} 명곡 랭킹을 들어보세요`}
+                title="시즌 랭킹"
+                description={`${classicPeriodLabel(featuredClassicPeriod)} 시즌 랭킹을 들어보세요`}
               />
               <ClassicRankingGrid
                 songs={featuredClassicPeriod.songs.slice(0, 8)}
@@ -119,7 +119,7 @@ export default async function Home() {
                   href="/music?tab=classic"
                   className="inline-flex min-h-11 items-center gap-2 rounded-full border-[1.5px] border-neutral-300 px-5 py-2.5 text-sm font-bold text-neutral-800 transition-colors hover:border-miku-400 hover:text-miku-600 dark:border-[var(--line)] dark:text-neutral-100 dark:hover:text-miku-400"
                 >
-                  명곡 랭킹 보기
+                  시즌 랭킹 보기
                   <ArrowRight className="h-4 w-4" aria-hidden />
                 </Link>
               </div>

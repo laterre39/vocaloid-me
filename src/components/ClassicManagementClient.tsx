@@ -243,7 +243,7 @@ export default function ClassicManagementClient({
       );
       closeModal();
       adminToast.success(
-        `${adminToastTarget(merged.title, "명곡 랭킹 곡")}을(를) ${currentClassic ? "수정" : "등록"}했습니다.`,
+        `${adminToastTarget(merged.title, "시즌 랭킹 곡")}을(를) ${currentClassic ? "수정" : "등록"}했습니다.`,
       );
       router.refresh();
     } catch {
@@ -284,7 +284,7 @@ export default function ClassicManagementClient({
         })),
       );
       adminToast.success(
-        `${classicPeriodLabel(targetPeriod)} 명곡 랭킹을 메인에 노출합니다.`,
+        `${classicPeriodLabel(targetPeriod)} 시즌 랭킹을 메인에 노출합니다.`,
       );
       router.refresh();
     } catch {
@@ -317,7 +317,7 @@ export default function ClassicManagementClient({
       });
       setDeleteTarget(null);
       adminToast.success(
-        `${adminToastTarget(deleteTarget.name, "명곡 랭킹 곡")}을(를) 삭제했습니다. 휴지통에서 복구할 수 있습니다.`,
+        `${adminToastTarget(deleteTarget.name, "시즌 랭킹 곡")}을(를) 삭제했습니다. 휴지통에서 복구할 수 있습니다.`,
       );
       router.refresh();
     } catch {
@@ -344,8 +344,8 @@ export default function ClassicManagementClient({
   return (
     <div>
       <AdminPageHead
-        title="명곡 랭킹"
-        description="연도·상하반기별로 직접 등록하는 명곡 랭킹입니다."
+        title="시즌 랭킹"
+        description="연도·상하반기별로 직접 등록하는 시즌 랭킹입니다."
         addLabel="곡 등록"
         onAdd={() => openModal()}
       />
@@ -359,7 +359,7 @@ export default function ClassicManagementClient({
             메인 노출 기간
           </h2>
           <p className="mt-1 text-[13px] text-[var(--muted)]">
-            메인 명곡 랭킹에는 지정한 기간의 앞 8곡이 표시됩니다.
+            메인 시즌 랭킹에는 지정한 기간의 앞 8곡이 표시됩니다.
             {!featuredPeriod && " 지정된 기간이 없으면 최신 기간이 표시됩니다."}
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -458,7 +458,7 @@ export default function ClassicManagementClient({
       />
       <AdminPanel>
         {list.pageRows.length === 0 ? (
-          <AdminEmpty message="등록된 명곡 랭킹 곡이 없습니다" searching={list.isFiltered} />
+          <AdminEmpty message="등록된 시즌 랭킹 곡이 없습니다" searching={list.isFiltered} />
         ) : (
           <>
             <table className="admin-table min-w-[720px] table-fixed">
@@ -610,7 +610,7 @@ export default function ClassicManagementClient({
 
       <AdminFormModal
         open={isModalOpen}
-        title={currentClassic ? "명곡 랭킹 곡 수정" : "명곡 랭킹 곡 등록"}
+        title={currentClassic ? "시즌 랭킹 곡 수정" : "시즌 랭킹 곡 등록"}
         onClose={closeModal}
       >
         <form onSubmit={handleSubmit}>
@@ -707,9 +707,9 @@ export default function ClassicManagementClient({
 
       <AdminConfirmModal
         open={deleteTarget !== null}
-        title="명곡 랭킹 곡 삭제"
+        title="시즌 랭킹 곡 삭제"
         targetName={deleteTarget?.name}
-        description="삭제하시겠습니까? 명곡 랭킹에서 제외되며, 휴지통으로 이동해 관리자가 복구할 수 있습니다."
+        description="삭제하시겠습니까? 시즌 랭킹에서 제외되며, 휴지통으로 이동해 관리자가 복구할 수 있습니다."
         loading={deleteLoading}
         error={deleteError}
         onCancel={() => setDeleteTarget(null)}

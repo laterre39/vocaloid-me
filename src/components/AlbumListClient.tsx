@@ -15,6 +15,7 @@ import {
 
 
 const ITEMS_PER_PAGE = 10;
+const VISIBLE_LINK_COUNT = 4;
 
 /** 발매일 '2009-10-11' → '2009. 10. 11.', 없으면 연도만. */
 function releaseLabel(album: CuratedAlbum): string {
@@ -40,6 +41,9 @@ export function AlbumListClient({ albums }: { albums: CuratedAlbum[] }) {
   );
   useUrlChangeEffect(onUrlChange, (params) =>
     setCurrentPage(parsePageParam(params.get('page'))),
+  );
+  const [expandedLinkIds, setExpandedLinkIds] = useState<Set<number>>(
+    () => new Set(),
   );
   const listTopRef = useRef<HTMLDivElement>(null);
   const pendingScrollIdRef = useRef<string | null>(null);
@@ -154,7 +158,7 @@ export function AlbumListClient({ albums }: { albums: CuratedAlbum[] }) {
             <li
               key={album.id}
               id={album.anchorId}
-              className="grid scroll-mt-24 grid-cols-[96px_minmax(0,1fr)] gap-4 border-t border-[var(--line)] py-6 first:border-t-0 first:pt-0 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6"
+              className="grid scroll-mt-24 grid-cols-[80px_minmax(0,1fr)] gap-3.5 border-t border-[var(--line)] py-5 first:border-t-0 first:pt-0 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6 sm:py-6"
             >
               {album.coverUrl ? (
                 <Image
@@ -174,10 +178,10 @@ export function AlbumListClient({ albums }: { albums: CuratedAlbum[] }) {
                 </div>
               )}
               <div className="min-w-0">
-                <h2 className="text-lg font-extrabold tracking-tight text-[var(--ink)] sm:text-xl">
+                <h2 className="text-base leading-snug font-extrabold tracking-tight break-keep text-[var(--ink)] sm:text-xl">
                   {album.name}
                 </h2>
-                <p className="mt-1 text-sm text-[var(--muted)]">
+                <p className="mt-1 text-[13px] leading-relaxed break-keep text-[var(--muted)] sm:text-sm">
                   {album.artistString}
                   {releaseLabel(album) ? ` · ${releaseLabel(album)}` : ''}
                 </p>
@@ -196,7 +200,7 @@ export function AlbumListClient({ albums }: { albums: CuratedAlbum[] }) {
                     ...vocalists,
                   ].filter(Boolean);
                   return meta.length > 0 ? (
-                    <p className="mt-0.5 text-[13px] text-[var(--muted)]">
+                    <p className="mt-0.5 line-clamp-2 text-[13px] leading-relaxed break-keep text-[var(--muted)] sm:line-clamp-none">
                       {meta.join(' · ')}
                     </p>
                   ) : null;
@@ -204,49 +208,80 @@ export function AlbumListClient({ albums }: { albums: CuratedAlbum[] }) {
                 {album.producers.length > 1 &&
                   formatProducerLine(album.producers) !==
                     album.artistString && (
-                    <p className="mt-0.5 text-[13px] text-[var(--muted)]">
+                    <p className="mt-0.5 line-clamp-2 text-[13px] leading-relaxed break-keep text-[var(--muted)] sm:line-clamp-none">
                       참여 프로듀서 {formatProducerLine(album.producers)}
                     </p>
                   )}
                 {album.comment && (
-                  <p className="mt-3 max-w-2xl text-sm leading-[1.75] break-keep text-[var(--ink)]">
+                  <p className="mt-2.5 max-w-2xl text-sm leading-[1.7] break-keep text-[var(--ink)] sm:mt-3 sm:leading-[1.75]">
                     {album.comment}
                   </p>
                 )}
                 {album.tracks.length > 0 && (
                   <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                    <span className="mr-1 text-[13px] font-bold text-[var(--ink)]">
+                    <span className="w-full text-[13px] font-bold text-[var(--ink)] sm:mr-1 sm:w-auto">
                       추천 트랙
                     </span>
                     {album.tracks.map((track, index) => (
                       <span
                         key={`${track.name}-${index}`}
-                        className="inline-flex items-center rounded-full bg-[var(--surface)] px-2.5 py-1 text-xs font-bold text-[var(--muted)]"
+                        className="inline-flex max-w-full items-center rounded-full bg-[var(--surface)] px-2.5 py-1 text-xs font-bold break-keep text-[var(--muted)]"
                       >
                         {track.name}
                       </span>
                     ))}
                   </div>
                 )}
-                {album.purchaseLinks.length > 0 && (
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    {album.purchaseLinks.map(
-                      (link, index) => (
-                        <a
-                          key={`${link.description}-${index}`}
-                          href={link.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          aria-label={`${album.name} ${link.description} (새 창)`}
-                          className="inline-flex min-h-11 items-center gap-1.5 rounded-full border-[1.5px] border-[var(--line)] px-3 text-[13px] font-bold text-[var(--ink)] transition-colors hover:border-miku-400 hover:text-[var(--accent)]"
-                        >
-                          {link.description}
-                          <ExternalLink size={13} aria-hidden />
-                        </a>
-                      ),
-                    )}
-                  </div>
-                )}
+                {album.purchaseLinks.length > 0 &&
+                  (() => {
+                    const expanded = expandedLinkIds.has(album.id);
+                    const visibleLinks = expanded
+                      ? album.purchaseLinks
+                      : album.purchaseLinks.slice(0, VISIBLE_LINK_COUNT);
+                    const hiddenCount =
+                      album.purchaseLinks.length - VISIBLE_LINK_COUNT;
+                    return (
+                      <div className="mt-3.5 flex flex-wrap gap-1.5 sm:mt-4 sm:gap-2">
+                        {visibleLinks.map((link, index) => (
+                          <a
+                            key={`${link.description}-${index}`}
+                            href={link.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={`${album.name} ${link.description} (새 창)`}
+                            className="inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full border-[1.5px] border-[var(--line)] px-2.5 text-[13px] font-bold text-[var(--ink)] transition-colors hover:border-miku-400 hover:text-[var(--accent)] sm:px-3"
+                          >
+                            <span className="truncate">{link.description}</span>
+                            <ExternalLink
+                              size={13}
+                              aria-hidden
+                              className="shrink-0"
+                            />
+                          </a>
+                        ))}
+                        {hiddenCount > 0 && (
+                          <button
+                            type="button"
+                            aria-expanded={expanded}
+                            onClick={() =>
+                              setExpandedLinkIds((prev) => {
+                                const next = new Set(prev);
+                                if (next.has(album.id)) {
+                                  next.delete(album.id);
+                                } else {
+                                  next.add(album.id);
+                                }
+                                return next;
+                              })
+                            }
+                            className="inline-flex min-h-11 items-center rounded-full border-[1.5px] border-dashed border-[var(--line)] px-2.5 text-[13px] font-bold text-[var(--muted)] transition-colors hover:border-miku-400 hover:text-[var(--accent)] sm:px-3"
+                          >
+                            {expanded ? '접기' : `+${hiddenCount}개 더 보기`}
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })()}
               </div>
             </li>
           ))}

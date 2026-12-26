@@ -21,11 +21,31 @@ export interface VocaAlbumRow {
   comment: string | null;
   is_featured: boolean;
   order: number;
+  // 어드민 수정본 (마이그레이션 전 행 조회에서는 없을 수 있다)
+  title?: string | null;
+  artist?: string | null;
+  release_year?: number | null;
+  release_date?: Date | string | null;
+  cover_url?: string | null;
+  tracks?: unknown;
+  purchase_links?: unknown;
+}
+
+/** 어드민 수정본 저장 데이터. undefined인 필드는 건드리지 않는다. */
+export interface AlbumEditData {
+  title?: string | null;
+  artist?: string | null;
+  release_year?: number | null;
+  release_date?: Date | null;
+  cover_url?: string | null;
+  tracks?: AlbumTrack[] | null;
+  purchase_links?: AlbumLink[] | null;
 }
 
 export interface AlbumDelegate {
   findMany: (args: {
     orderBy: Array<{ order: 'asc' } | { id: 'desc' }>;
+    select?: Record<string, boolean>;
   }) => Promise<VocaAlbumRow[]>;
   findFirst: (args: {
     orderBy: { order: 'desc' };
@@ -36,7 +56,7 @@ export interface AlbumDelegate {
       comment: string | null;
       is_featured: boolean;
       order: number;
-    };
+    } & AlbumEditData;
   }) => Promise<VocaAlbumRow>;
   update: (args: {
     where: { id: number };
@@ -45,9 +65,47 @@ export interface AlbumDelegate {
       comment?: string | null;
       is_featured?: boolean;
       order?: number;
-    };
+    } & AlbumEditData;
   }) => Promise<VocaAlbumRow>;
   delete: (args: { where: { id: number } }) => Promise<VocaAlbumRow>;
+}
+
+/** 수정본 컬럼이 아직 없는 DB인지 판정한다 (Prisma P2022). */
+export function isMissingAlbumColumnError(error: unknown): boolean {
+  const code = (error as { code?: unknown })?.code;
+  if (code === 'P2022') return true;
+  const message = error instanceof Error ? error.message : '';
+  return /column .* does not exist|does not exist in the current database/i.test(
+    message,
+  );
+}
+
+const LEGACY_ALBUM_SELECT = {
+  id: true,
+  vocadb_id: true,
+  comment: true,
+  is_featured: true,
+  order: true,
+};
+
+/**
+ * 앨범 행 전체 조회. 수정본 컬럼 마이그레이션 전이면 기존 컬럼만
+ * 조회해 페이지·어드민이 깨지지 않게 한다.
+ */
+export async function findAlbumRows(
+  delegate: AlbumDelegate,
+): Promise<VocaAlbumRow[]> {
+  try {
+    return await delegate.findMany({
+      orderBy: [{ order: 'asc' }, { id: 'desc' }],
+    });
+  } catch (error) {
+    if (!isMissingAlbumColumnError(error)) throw error;
+    return delegate.findMany({
+      orderBy: [{ order: 'asc' }, { id: 'desc' }],
+      select: LEGACY_ALBUM_SELECT,
+    });
+  }
 }
 
 export function getAlbumDelegate(): AlbumDelegate | null {
@@ -75,6 +133,7 @@ export interface CuratedAlbum {
   artistString: string;
   coverUrl: string | null;
   releaseYear: number | null;
+  releaseDate: string | null;
   discType: string;
   ratingAverage: number | null;
   comment: string | null;
@@ -82,6 +141,19 @@ export interface CuratedAlbum {
   order: number;
   tracks: AlbumTrack[];
   links: AlbumLink[];
+  purchaseLinks: AlbumLink[];
+}
+
+/** 어드민 폼 채우기용 VocaDB 앨범 상세. */
+export interface AlbumDetail {
+  vocadbId: number;
+  name: string;
+  artistString: string;
+  coverUrl: string | null;
+  releaseYear: number | null;
+  releaseDate: string | null;
+  tracks: AlbumTrack[];
+  purchaseLinks: AlbumLink[];
 }
 
 interface VocaDbAlbumResponse {
@@ -90,7 +162,7 @@ interface VocaDbAlbumResponse {
   artistString?: string;
   discType?: string;
   ratingAverage?: number;
-  releaseDate?: { year?: number; isEmpty?: boolean } | null;
+  releaseDate?: { year?: number; month?: number; day?: number; isEmpty?: boolean } | null;
   mainPicture?: { urlOriginal?: string } | null;
   tracks?: Array<{
     name: string;
@@ -198,10 +270,116 @@ export async function getVocaDbAlbumName(
   }
 }
 
+function parseStoredTracks(value: unknown): AlbumTrack[] | null {
+  if (!Array.isArray(value)) return null;
+  const tracks: AlbumTrack[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== 'object') continue;
+    const track = item as Record<string, unknown>;
+    if (typeof track.name !== 'string' || !track.name) continue;
+    tracks.push({
+      name: track.name,
+      artistString:
+        typeof track.artistString === 'string' ? track.artistString : '',
+      lengthSeconds:
+        typeof track.lengthSeconds === 'number' ? track.lengthSeconds : null,
+    });
+  }
+  return tracks;
+}
+
+function parseStoredLinks(value: unknown): AlbumLink[] {
+  if (!Array.isArray(value)) return [];
+  const links: AlbumLink[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== 'object') continue;
+    const link = item as Record<string, unknown>;
+    if (
+      typeof link.description === 'string' &&
+      link.description &&
+      typeof link.url === 'string' &&
+      link.url.startsWith('https://')
+    ) {
+      links.push({ description: link.description, url: link.url });
+    }
+  }
+  return links.slice(0, 3);
+}
+
+function formatReleaseDate(
+  value: { year?: number; month?: number; day?: number; isEmpty?: boolean } | null | undefined,
+): string | null {
+  if (!value || value.isEmpty || !value.year || !value.month || !value.day) {
+    return null;
+  }
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${value.year}-${pad(value.month)}-${pad(value.day)}`;
+}
+
+function storedReleaseDate(value: Date | string | null | undefined): string | null {
+  if (!value) return null;
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString().slice(0, 10);
+}
+
+function vocaDbTracks(data: VocaDbAlbumResponse): AlbumTrack[] {
+  return (Array.isArray(data.tracks) ? data.tracks : []).map((track) => ({
+    name: track.name,
+    artistString: track.song?.artistString ?? '',
+    lengthSeconds: track.song?.lengthSeconds ?? null,
+  }));
+}
+
+/** VocaDB 구매(Commercial) 링크 후보. 어드민 폼 구매 사이트 초기값으로 쓴다. */
+function vocaDbPurchaseLinks(data: VocaDbAlbumResponse): AlbumLink[] {
+  const links: AlbumLink[] = [];
+  const seen = new Set<string>();
+  for (const link of Array.isArray(data.webLinks) ? data.webLinks : []) {
+    if (link.disabled || link.category !== 'Commercial') continue;
+    if (seen.has(link.description)) continue;
+    seen.add(link.description);
+    links.push({ description: link.description, url: link.url });
+    if (links.length >= 3) break;
+  }
+  return links;
+}
+
+/**
+ * 어드민 폼 채우기용 VocaDB 앨범 상세 조회.
+ * 없거나(404) 조회 실패면 null을 돌려 폼이 기존 값으로 열리게 한다.
+ */
+export async function getVocaDbAlbumDetail(
+  vocadbId: number,
+): Promise<AlbumDetail | null> {
+  try {
+    const data = await getVocaDbAlbumData(vocadbId);
+    if (!data) return null;
+    return {
+      vocadbId,
+      name: data.name,
+      artistString: data.artistString ?? '',
+      coverUrl: data.mainPicture?.urlOriginal ?? null,
+      releaseYear:
+        data.releaseDate && !data.releaseDate.isEmpty
+          ? (data.releaseDate.year ?? null)
+          : null,
+      releaseDate: formatReleaseDate(data.releaseDate),
+      tracks: vocaDbTracks(data),
+      purchaseLinks: vocaDbPurchaseLinks(data),
+    };
+  } catch {
+    return null;
+  }
+}
+
 function mapAlbum(
   row: VocaAlbumRow,
-  data: VocaDbAlbumResponse,
-): CuratedAlbum {
+  data: VocaDbAlbumResponse | null,
+): CuratedAlbum | null {
+  // 수정본 제목이 있으면 VocaDB 조회가 실패해도 저장된 값으로 표시한다.
+  const name = row.title?.trim() || data?.name;
+  if (!name) return null;
+
   const seen = new Set<string>();
   const linkRank = (link: { description: string; url: string }) => {
     const text = `${link.description} ${link.url}`.toLowerCase();
@@ -211,9 +389,9 @@ function mapAlbum(
     if (/itunes|mora|amazon|recochoku|ototoy/.test(text)) return 3;
     return 4;
   };
-  const sortedLinks = [...(Array.isArray(data.webLinks) ? data.webLinks : [])].sort(
-    (a, b) => linkRank(a) - linkRank(b),
-  );
+  const sortedLinks = [
+    ...(data && Array.isArray(data.webLinks) ? data.webLinks : []),
+  ].sort((a, b) => linkRank(a) - linkRank(b));
   const links: AlbumLink[] = [];
   for (const link of sortedLinks) {
     // 위키 등 참조 링크는 듣기 링크가 아니므로 제외한다.
@@ -224,27 +402,30 @@ function mapAlbum(
     if (links.length >= 4) break;
   }
 
+  const storedTracks = parseStoredTracks(row.tracks);
   return {
     id: row.id,
     vocadbId: row.vocadb_id,
-    name: data.name,
-    artistString: data.artistString ?? '',
-    coverUrl: data.mainPicture?.urlOriginal ?? null,
+    name,
+    artistString: row.artist?.trim() || data?.artistString || '',
+    coverUrl: row.cover_url?.trim() || data?.mainPicture?.urlOriginal || null,
     releaseYear:
-      data.releaseDate && !data.releaseDate.isEmpty
+      row.release_year ??
+      (data?.releaseDate && !data.releaseDate.isEmpty
         ? (data.releaseDate.year ?? null)
-        : null,
-    discType: data.discType ?? 'Album',
-    ratingAverage: data.ratingAverage ?? null,
+        : null),
+    releaseDate:
+      storedReleaseDate(row.release_date) ??
+      formatReleaseDate(data?.releaseDate),
+    discType: data?.discType ?? 'Album',
+    ratingAverage: data?.ratingAverage ?? null,
     comment: row.comment,
     isFeatured: row.is_featured,
     order: row.order,
-    tracks: (Array.isArray(data.tracks) ? data.tracks : []).map((track) => ({
-      name: track.name,
-      artistString: track.song?.artistString ?? '',
-      lengthSeconds: track.song?.lengthSeconds ?? null,
-    })),
+    // 선택 저장된 추천 트랙이 있으면 그대로, 없으면 기존처럼 앞 3곡.
+    tracks: storedTracks ?? (data ? vocaDbTracks(data).slice(0, 3) : []),
     links,
+    purchaseLinks: parseStoredLinks(row.purchase_links),
   };
 }
 
@@ -254,12 +435,10 @@ const getVocaAlbumRows = unstable_cache(
   async (): Promise<VocaAlbumRow[]> => {
     const delegate = getAlbumDelegate();
     if (!delegate) return [];
-    return delegate.findMany({
-      orderBy: [{ order: 'asc' }, { id: 'desc' }],
-    });
+    return findAlbumRows(delegate);
   },
   // v5: 프로덕션에서 빈 목록이 캐시된 v4를 버린다.
-  ['voca-album-rows-v5'],
+  ['voca-album-rows-v6'],
   { revalidate: 21600, tags: ['voca-albums'] },
 );
 
@@ -274,30 +453,59 @@ export async function getVocaAlbums(): Promise<CuratedAlbum[]> {
   }
   if (rows.length === 0) return [];
 
-  // 동시 조회를 3개로 제한한다. 캐시가 비었을 때 전체 앨범을 한꺼번에
-  // 병렬 조회하면 VocaDB 앞단 챌린지에 걸려 대부분 실패할 수 있다.
-  const results: Array<PromiseSettledResult<CuratedAlbum | null>> = [];
-  const concurrency = 3;
-  for (let i = 0; i < rows.length; i += concurrency) {
-    const chunk = rows.slice(i, i + concurrency);
-    results.push(
-      ...(await Promise.allSettled(
-        chunk.map(async (row) => {
-          const data = await getVocaDbAlbumData(row.vocadb_id);
-          // VocaDB에 없는 앨범(404)은 건너뛴다 (페이지 전체를 깨지 않음).
-          return data ? mapAlbum(row, data) : null;
-        }),
-      )),
-    );
-  }
-  const albums: CuratedAlbum[] = [];
-  for (const result of results) {
-    if (result.status === 'fulfilled') {
-      if (result.value) albums.push(result.value);
-    } else {
-      // 일시 실패한 앨범만 빠지고, 캐시에 남지 않아 다음 요청에서 복구된다.
-      console.error('앨범 메타데이터 조회 실패 (해당 앨범만 제외):', result.reason);
+  const collect = async (): Promise<CuratedAlbum[]> => {
+    // 동시 조회를 3개로 제한한다. 캐시가 비었을 때 전체 앨범을 한꺼번에
+    // 병렬 조회하면 VocaDB 앞단 챌린지에 걸려 대부분 실패할 수 있다.
+    const results: Array<PromiseSettledResult<CuratedAlbum | null>> = [];
+    const concurrency = 3;
+    for (let i = 0; i < rows.length; i += concurrency) {
+      const chunk = rows.slice(i, i + concurrency);
+      results.push(
+        ...(await Promise.allSettled(
+          chunk.map(async (row) => {
+            let data: VocaDbAlbumResponse | null = null;
+            try {
+              data = await getVocaDbAlbumData(row.vocadb_id);
+            } catch (error) {
+              // 일시 실패한 앨범은 수정본이 있으면 그 값으로 표시한다.
+              console.error(
+                '앨범 메타데이터 조회 실패 (수정본 폴백):',
+                error,
+              );
+            }
+            return mapAlbum(row, data);
+          }),
+        )),
+      );
     }
+    const albums: CuratedAlbum[] = [];
+    for (const result of results) {
+      if (result.status === 'fulfilled' && result.value) {
+        albums.push(result.value);
+      }
+    }
+    return albums;
+  };
+
+  // VocaDB 장애 시 빌드·페이지가 매달리지 않게 20초 예산을 둔다.
+  // 예산을 넘기면 수정본이 저장된 앨범만으로 표시하고, 진행 중인
+  // 조회는 뒤에서 계속돼 성공분은 앨범별 캐시에 남는다.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      collect(),
+      new Promise<CuratedAlbum[]>((resolve) => {
+        timer = setTimeout(() => {
+          console.error('앨범 메타데이터 조회 시간 초과 (수정본만 표시)');
+          resolve(
+            rows
+              .map((row) => mapAlbum(row, null))
+              .filter((album): album is CuratedAlbum => album !== null),
+          );
+        }, 20_000);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
   }
-  return albums;
 }

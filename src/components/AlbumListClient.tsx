@@ -176,13 +176,33 @@ export function AlbumListClient({ albums }: { albums: CuratedAlbum[] }) {
                     <span className="mr-1 text-[13px] font-bold text-[var(--ink)]">
                       추천 트랙
                     </span>
-                    {album.tracks.slice(0, 3).map((track) => (
+                    {album.tracks.map((track) => (
                       <span
                         key={track.name}
                         className="inline-flex items-center rounded-full bg-[var(--surface)] px-2.5 py-1 text-xs font-bold text-[var(--muted)]"
                       >
                         {track.name}
                       </span>
+                    ))}
+                  </div>
+                )}
+                {album.purchaseLinks.length > 0 && (
+                  <div className="mt-4 flex flex-wrap items-center gap-2">
+                    <span className="mr-1 text-[13px] font-bold text-[var(--ink)]">
+                      구매
+                    </span>
+                    {album.purchaseLinks.map((link) => (
+                      <a
+                        key={link.description}
+                        href={link.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`${album.name} ${link.description}에서 구매 (새 창)`}
+                        className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[var(--mint-chip)] px-3 text-[13px] font-bold text-[var(--accent)] transition-colors hover:underline"
+                      >
+                        {link.description}
+                        <ExternalLink size={13} aria-hidden />
+                      </a>
                     ))}
                   </div>
                 )}

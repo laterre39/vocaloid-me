@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { revalidateTag, revalidatePath } from "next/cache";
-import { getAlbumDelegate, getVocaAlbums } from "@/services/albumService";
+import {
+  findAlbumRows,
+  getAlbumDelegate,
+  getVocaAlbums,
+  isMissingAlbumColumnError,
+} from "@/services/albumService";
+import { hasAlbumEditValues, parseAlbumEditBody } from "@/lib/albumEdit";
 import { requirePermission } from "@/lib/adminAuth";
 import {
   isOptionalBoundedString,
@@ -59,9 +65,7 @@ export async function GET() {
     );
   }
   try {
-    const albums = await delegate.findMany({
-      orderBy: [{ order: "asc" }, { id: "desc" }],
-    });
+    const albums = await findAlbumRows(delegate);
     // 어드민 목록에 앨범명·아티스트·커버를 함께 보여주기 위해 메타데이터를 합친다.
     const metaById = new Map(
       (await getVocaAlbums()).map((album) => [album.id, album]),
@@ -101,7 +105,15 @@ export async function POST(request: NextRequest) {
     );
   }
   try {
-    const parsed = parseAlbumBody(await request.json());
+    const body = await request.json();
+    const parsed = parseAlbumBody(body);
+    const edit = parseAlbumEditBody(body);
+    if (edit === "invalid") {
+      return NextResponse.json(
+        { message: "앨범 정보 입력값이 올바르지 않습니다." },
+        { status: 400 },
+      );
+    }
     if (!parsed) {
       return NextResponse.json(
         { message: "VocaDB 앨범 ID는 양의 정수여야 합니다." },
@@ -113,14 +125,32 @@ export async function POST(request: NextRequest) {
       const last = await delegate.findFirst({ orderBy: { order: "desc" } });
       order = (last?.order ?? 0) + 1;
     }
-    const album = await delegate.create({
-      data: {
-        vocadb_id: parsed.vocadbId,
-        comment: parsed.comment,
-        is_featured: parsed.isFeatured,
-        order,
-      },
-    });
+    const baseData = {
+      vocadb_id: parsed.vocadbId,
+      comment: parsed.comment,
+      is_featured: parsed.isFeatured,
+      order,
+    };
+    let album;
+    try {
+      album = await delegate.create({
+        data: { ...baseData, ...(edit ?? {}) },
+      });
+    } catch (error) {
+      // 수정본 컬럼 마이그레이션 전: 값이 있으면 SQL 실행을 안내하고,
+      // 값이 없으면 기존 컬럼만으로 등록한다.
+      if (!isMissingAlbumColumnError(error)) throw error;
+      if (edit && hasAlbumEditValues(edit)) {
+        return NextResponse.json(
+          {
+            message:
+              "앨범 수정본 컬럼이 없습니다. DB 마이그레이션 SQL을 먼저 실행해 주세요.",
+          },
+          { status: 500 },
+        );
+      }
+      album = await delegate.create({ data: baseData });
+    }
     revalidateAlbums();
     return NextResponse.json(album);
   } catch (error) {
@@ -174,9 +204,7 @@ export async function PATCH(request: NextRequest) {
 
     // 추천 노출 앨범 전체와 정확히 일치할 때만 저장한다.
     // 조정 중에 추천 노출이 바뀌면 부분 순서가 섞이는 것을 막는다.
-    const rows = await delegate.findMany({
-      orderBy: [{ order: "asc" }, { id: "desc" }],
-    });
+    const rows = await findAlbumRows(delegate);
     const featuredIds = new Set(
       rows.filter((row) => row.is_featured).map((row) => row.id),
     );

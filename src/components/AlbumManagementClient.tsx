@@ -32,10 +32,37 @@ export interface AlbumRow {
   comment: string | null;
   is_featured: boolean;
   order: number;
+  // 어드민 수정본 (마이그레이션 전에는 없을 수 있다)
+  title?: string | null;
+  artist?: string | null;
+  release_year?: number | null;
+  release_date?: string | null;
+  cover_url?: string | null;
+  tracks?: Array<{
+    name: string;
+    artistString: string;
+    lengthSeconds: number | null;
+  }> | null;
+  purchase_links?: Array<{ description: string; url: string }> | null;
   // 순서 조정 화면 표시용 메타데이터 (VocaDB 조회 실패 시 없음)
   name?: string;
   artistString?: string;
   coverUrl?: string | null;
+}
+
+interface AlbumDetail {
+  vocadbId: number;
+  name: string;
+  artistString: string;
+  coverUrl: string | null;
+  releaseYear: number | null;
+  releaseDate: string | null;
+  tracks: Array<{
+    name: string;
+    artistString: string;
+    lengthSeconds: number | null;
+  }>;
+  purchaseLinks: Array<{ description: string; url: string }>;
 }
 
 interface SearchResult {
@@ -75,7 +102,23 @@ export default function AlbumManagementClient({
     comment: "",
     isFeatured: false,
     order: "",
+    title: "",
+    artist: "",
+    releaseYear: "",
+    releaseDate: "",
+    coverUrl: "",
   });
+  const [allTracks, setAllTracks] = useState<AlbumDetail["tracks"]>([]);
+  const [selectedTracks, setSelectedTracks] = useState<Set<number>>(new Set());
+  const [purchaseLinks, setPurchaseLinks] = useState<
+    Array<{ description: string; url: string }>
+  >([
+    { description: "", url: "" },
+    { description: "", url: "" },
+    { description: "", url: "" },
+  ]);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [reloadConfirm, setReloadConfirm] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [togglingId, setTogglingId] = useState<number | null>(null);
@@ -138,9 +181,89 @@ export default function AlbumManagementClient({
     router.refresh();
   };
 
+  const padPurchaseLinks = (
+    links: Array<{ description: string; url: string }>,
+  ) => {
+    const padded = links.slice(0, 3).map((link) => ({ ...link }));
+    while (padded.length < 3) padded.push({ description: "", url: "" });
+    return padded;
+  };
+
+  /**
+   * VocaDB 상세를 불러와 폼을 채운다.
+   * overwrite=false면 비어 있는 칸만 채우고(수정본 유지),
+   * true면 전부 덮어쓴다(다시 불러오기).
+   */
+  const loadDetail = async (
+    vocadbId: number,
+    overwrite: boolean,
+    storedTrackNames?: string[] | null,
+  ) => {
+    setDetailLoading(true);
+    try {
+      const res = await fetch(`/api/albums/detail?vocadbId=${vocadbId}`);
+      if (!res.ok) {
+        setError("VocaDB에서 앨범 정보를 불러오지 못했습니다. 직접 입력해 주세요.");
+        return;
+      }
+      const detail = (await res.json()) as AlbumDetail;
+      setAllTracks(detail.tracks);
+      setSelectedTracks(() => {
+        if (!overwrite && storedTrackNames) {
+          const names = new Set(storedTrackNames);
+          return new Set(
+            detail.tracks
+              .map((track, index) => (names.has(track.name) ? index : -1))
+              .filter((index) => index >= 0),
+          );
+        }
+        return new Set(detail.tracks.slice(0, 3).map((_, index) => index));
+      });
+      setForm((f) => ({
+        ...f,
+        label: `${detail.name} — ${detail.artistString}`,
+        title: overwrite || !f.title ? detail.name : f.title,
+        artist: overwrite || !f.artist ? detail.artistString : f.artist,
+        releaseYear:
+          overwrite || !f.releaseYear
+            ? detail.releaseYear
+              ? String(detail.releaseYear)
+              : ""
+            : f.releaseYear,
+        releaseDate:
+          overwrite || !f.releaseDate ? (detail.releaseDate ?? "") : f.releaseDate,
+        coverUrl:
+          overwrite || !f.coverUrl ? (detail.coverUrl ?? "") : f.coverUrl,
+      }));
+      setPurchaseLinks((prev) =>
+        overwrite || prev.every((link) => !link.description && !link.url)
+          ? padPurchaseLinks(detail.purchaseLinks)
+          : prev,
+      );
+    } catch {
+      setError("VocaDB에서 앨범 정보를 불러오지 못했습니다. 직접 입력해 주세요.");
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
   const openCreate = () => {
     setEditing(null);
-    setForm({ vocadbId: "", label: "", comment: "", isFeatured: false, order: "" });
+    setForm({
+      vocadbId: "",
+      label: "",
+      comment: "",
+      isFeatured: false,
+      order: "",
+      title: "",
+      artist: "",
+      releaseYear: "",
+      releaseDate: "",
+      coverUrl: "",
+    });
+    setAllTracks([]);
+    setSelectedTracks(new Set());
+    setPurchaseLinks(padPurchaseLinks([]));
     setResults([]);
     setQuery("");
     setError(null);
@@ -159,7 +282,22 @@ export default function AlbumManagementClient({
       comment: album.comment ?? "",
       isFeatured: album.is_featured,
       order: String(album.order),
+      title: album.title ?? album.name ?? "",
+      artist: album.artist ?? album.artistString ?? "",
+      releaseYear: album.release_year ? String(album.release_year) : "",
+      releaseDate: album.release_date
+        ? String(album.release_date).slice(0, 10)
+        : "",
+      coverUrl: album.cover_url ?? album.coverUrl ?? "",
     });
+    setAllTracks([]);
+    setSelectedTracks(new Set());
+    setPurchaseLinks(padPurchaseLinks(album.purchase_links ?? []));
+    void loadDetail(
+      album.vocadb_id,
+      false,
+      album.tracks ? album.tracks.map((track) => track.name) : null,
+    );
     setResults([]);
     setQuery("");
     setError(null);
@@ -199,11 +337,29 @@ export default function AlbumManagementClient({
     setSaving(true);
     setError(null);
     try {
+      const filledPurchaseLinks = purchaseLinks.filter(
+        (link) => link.description.trim() || link.url.trim(),
+      );
+      if (
+        filledPurchaseLinks.some(
+          (link) => !link.description.trim() || !link.url.trim(),
+        )
+      ) {
+        setError("구매 사이트는 이름과 URL을 모두 입력해 주세요.");
+        return;
+      }
       const body = {
         vocadbId,
         comment: form.comment,
         isFeatured: form.isFeatured,
         order: form.order === "" ? undefined : Number(form.order),
+        title: form.title,
+        artist: form.artist,
+        releaseYear: form.releaseYear === "" ? null : Number(form.releaseYear),
+        releaseDate: form.releaseDate || null,
+        coverUrl: form.coverUrl,
+        tracks: allTracks.filter((_, index) => selectedTracks.has(index)),
+        purchaseLinks: filledPurchaseLinks,
       };
       const res = editing
         ? await fetch(`/api/albums/${editing.id}`, {
@@ -231,7 +387,7 @@ export default function AlbumManagementClient({
       );
       setIsModalOpen(false);
       adminToast.success(
-        `${adminToastTarget(editing?.name ?? form.label.split(" — ")[0], "앨범")}을(를) ${editing ? "수정" : "등록"}했습니다.`,
+        `${adminToastTarget(form.title || editing?.name, "앨범")}을(를) ${editing ? "수정" : "등록"}했습니다.`,
       );
       await refresh();
     } catch {
@@ -618,8 +774,9 @@ export default function AlbumManagementClient({
       <AdminFormModal
         open={isModalOpen}
         title={editing ? "앨범 수정" : "앨범 등록"}
-        description="메타데이터는 VocaDB에서 가져옵니다. 여기서는 앨범 ID·추천 코멘트·추천 노출·순서를 관리합니다. 존재하지 않는 ID는 공개 화면에 표시되지 않습니다."
+        description="VocaDB에서 불러온 정보를 수정해 저장할 수 있습니다. 저장한 수정본은 VocaDB 원본이 바뀌어도 유지됩니다."
         onClose={() => setIsModalOpen(false)}
+        wide
       >
         <AdminField label="VocaDB 앨범 검색" hint="검색 결과가 없으면 ID를 직접 입력하세요" htmlFor="album-search-query">
           <div className="flex gap-2">
@@ -657,13 +814,14 @@ export default function AlbumManagementClient({
                 <li key={result.vocadbId}>
                   <button
                     type="button"
-                    onClick={() =>
+                    onClick={() => {
                       setForm((f) => ({
                         ...f,
                         vocadbId: String(result.vocadbId),
                         label: `${result.name} — ${result.artistString}`,
-                      }))
-                    }
+                      }));
+                      void loadDetail(result.vocadbId, true);
+                    }}
                     className={`flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-[var(--hover-surface)] ${
                       form.vocadbId === String(result.vocadbId)
                         ? "bg-[var(--mint-chip)]"
@@ -710,6 +868,152 @@ export default function AlbumManagementClient({
           />
         </AdminField>
 
+
+        <div className="flex items-start gap-3">
+          {form.coverUrl && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={form.coverUrl}
+              alt=""
+              className="h-20 w-20 flex-none rounded-[11px] object-cover"
+            />
+          )}
+          <div className="min-w-0 flex-1">
+            <AdminField label="앨범 제목">
+              <input
+                value={form.title}
+                onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
+                placeholder="VocaDB에서 불러온 제목"
+                className="admin-input"
+              />
+            </AdminField>
+            <AdminField label="아티스트">
+              <input
+                value={form.artist}
+                onChange={(e) => setForm((f) => ({ ...f, artist: e.target.value }))}
+                placeholder="아티스트명"
+                className="admin-input"
+              />
+            </AdminField>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <AdminField label="발매 연도">
+            <input
+              value={form.releaseYear}
+              onChange={(e) =>
+                setForm((f) => ({ ...f, releaseYear: e.target.value }))
+              }
+              placeholder="예: 2025"
+              inputMode="numeric"
+              className="admin-input"
+            />
+          </AdminField>
+          <AdminField label="발매일" hint="(선택)">
+            <input
+              type="date"
+              value={form.releaseDate}
+              onChange={(e) =>
+                setForm((f) => ({ ...f, releaseDate: e.target.value }))
+              }
+              className="admin-input"
+            />
+          </AdminField>
+        </div>
+
+        <AdminField label="표지 이미지 URL" hint="(https 주소)">
+          <input
+            value={form.coverUrl}
+            onChange={(e) => setForm((f) => ({ ...f, coverUrl: e.target.value }))}
+            placeholder="https://…"
+            className="admin-input"
+          />
+        </AdminField>
+
+        <AdminField
+          label="추천 트랙 선택"
+          hint={detailLoading ? "(불러오는 중…)" : "(체크한 곡만 앨범 페이지에 표시)"}
+        >
+          {allTracks.length === 0 ? (
+            <p className="text-sm text-[var(--muted)]">
+              앨범을 선택하면 VocaDB 트랙 목록이 표시됩니다.
+            </p>
+          ) : (
+            <ul className="max-h-56 divide-y divide-[var(--line)] overflow-y-auto rounded-[11px] border-[1.5px] border-[var(--line)]">
+              {allTracks.map((track, index) => (
+                <li key={`${track.name}-${index}`}>
+                  <label className="flex cursor-pointer items-center gap-3 px-3 py-2.5 text-sm hover:bg-[var(--hover-surface)]">
+                    <input
+                      type="checkbox"
+                      checked={selectedTracks.has(index)}
+                      onChange={() =>
+                        setSelectedTracks((prev) => {
+                          const next = new Set(prev);
+                          if (next.has(index)) next.delete(index);
+                          else next.add(index);
+                          return next;
+                        })
+                      }
+                      className="h-5 w-5 flex-none"
+                      style={{ accentColor: "var(--accent)" }}
+                    />
+                    <span className="w-6 flex-none text-right font-mono text-xs text-[var(--muted)]">
+                      {index + 1}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate font-medium text-[var(--ink)]">
+                      {track.name}
+                    </span>
+                    {track.lengthSeconds !== null && (
+                      <span className="flex-none text-xs text-[var(--muted)]">
+                        {Math.floor(track.lengthSeconds / 60)}:
+                        {String(track.lengthSeconds % 60).padStart(2, "0")}
+                      </span>
+                    )}
+                  </label>
+                </li>
+              ))}
+            </ul>
+          )}
+        </AdminField>
+
+        <AdminField label="구매 사이트" hint="(최대 3개, 앨범 페이지에 버튼 표시)">
+          <div className="grid gap-2">
+            {purchaseLinks.map((link, index) => (
+              <div key={index} className="flex gap-2">
+                <input
+                  value={link.description}
+                  onChange={(e) =>
+                    setPurchaseLinks((prev) =>
+                      prev.map((item, i) =>
+                        i === index
+                          ? { ...item, description: e.target.value }
+                          : item,
+                      ),
+                    )
+                  }
+                  placeholder="이름 (예: BOOTH)"
+                  aria-label={`구매 사이트 ${index + 1} 이름`}
+                  className="admin-input w-36 flex-none"
+                />
+                <input
+                  value={link.url}
+                  onChange={(e) =>
+                    setPurchaseLinks((prev) =>
+                      prev.map((item, i) =>
+                        i === index ? { ...item, url: e.target.value } : item,
+                      ),
+                    )
+                  }
+                  placeholder="https://…"
+                  aria-label={`구매 사이트 ${index + 1} URL`}
+                  className="admin-input min-w-0 flex-1"
+                />
+              </div>
+            ))}
+          </div>
+        </AdminField>
+
         <AdminField label="추천 코멘트" hint="(선택) 앨범 페이지에 공개 표시">
           <textarea
             value={form.comment}
@@ -741,7 +1045,15 @@ export default function AlbumManagementClient({
         </AdminField>
 
         <AdminError error={error} />
-        <div className="mt-6 flex justify-end gap-2">
+        <div className="mt-6 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setReloadConfirm(true)}
+            disabled={detailLoading || !form.vocadbId}
+            className="admin-btn mr-auto"
+          >
+            {detailLoading ? "불러오는 중…" : "VocaDB에서 다시 불러오기"}
+          </button>
           <button
             type="button"
             onClick={() => setIsModalOpen(false)}
@@ -759,6 +1071,24 @@ export default function AlbumManagementClient({
           </button>
         </div>
       </AdminFormModal>
+
+      <AdminConfirmModal
+        open={reloadConfirm}
+        title="VocaDB에서 다시 불러오기"
+        description="제목·아티스트·발매연도·표지·추천 트랙·구매 사이트를 VocaDB 값으로 덮어씁니다. 저장하기 전까지는 DB에 반영되지 않습니다."
+        confirmLabel="다시 불러오기"
+        loadingLabel="불러오는 중…"
+        confirmTone="primary"
+        loading={detailLoading}
+        onCancel={() => setReloadConfirm(false)}
+        onConfirm={() => {
+          setReloadConfirm(false);
+          const vocadbId = Number(form.vocadbId);
+          if (Number.isInteger(vocadbId) && vocadbId > 0) {
+            void loadDetail(vocadbId, true);
+          }
+        }}
+      />
 
       <AdminConfirmModal
         open={deleteTarget !== null}

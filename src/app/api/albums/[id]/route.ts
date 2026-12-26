@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { revalidateTag, revalidatePath } from "next/cache";
-import { getAlbumDelegate } from "@/services/albumService";
+import {
+  getAlbumDelegate,
+  isMissingAlbumColumnError,
+} from "@/services/albumService";
+import { hasAlbumEditValues, parseAlbumEditBody } from "@/lib/albumEdit";
 import { requirePermission } from "@/lib/adminAuth";
 import {
   isOptionalBoundedString,
@@ -70,18 +74,42 @@ export async function PUT(
         { status: 400 },
       );
     }
-    const album = await delegate.update({
-      where: { id: albumId },
-      data: {
-        vocadb_id: vocadbId,
-        comment:
-          typeof body.comment === "string" && body.comment.trim()
-            ? body.comment.trim()
-            : null,
-        is_featured: Boolean(body.isFeatured),
-        ...(order !== undefined ? { order } : {}),
-      },
-    });
+    const edit = parseAlbumEditBody(body);
+    if (edit === "invalid") {
+      return NextResponse.json(
+        { message: "앨범 정보 입력값이 올바르지 않습니다." },
+        { status: 400 },
+      );
+    }
+    const baseData = {
+      vocadb_id: vocadbId,
+      comment:
+        typeof body.comment === "string" && body.comment.trim()
+          ? body.comment.trim()
+          : null,
+      is_featured: Boolean(body.isFeatured),
+      ...(order !== undefined ? { order } : {}),
+    };
+    let album;
+    try {
+      // 수정본 키가 없으면(edit=null) 기존 수정본을 건드리지 않는다.
+      album = await delegate.update({
+        where: { id: albumId },
+        data: { ...baseData, ...(edit ?? {}) },
+      });
+    } catch (error) {
+      if (!isMissingAlbumColumnError(error)) throw error;
+      if (edit && hasAlbumEditValues(edit)) {
+        return NextResponse.json(
+          {
+            message:
+              "앨범 수정본 컬럼이 없습니다. DB 마이그레이션 SQL을 먼저 실행해 주세요.",
+          },
+          { status: 500 },
+        );
+      }
+      album = await delegate.update({ where: { id: albumId }, data: baseData });
+    }
     revalidateAlbums();
     return NextResponse.json(album);
   } catch (error) {

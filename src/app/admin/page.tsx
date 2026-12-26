@@ -508,7 +508,6 @@ export default async function AdminDashboard() {
             </DashCard>
           )}
 
-          {session.user.role === "ADMIN" && <CacheClearCard />}
 
           {can("birthdays") && (
             <DashCard title="가까운 생일" description="푸터 생일 카드와 생일 당일 팝업에 표시됩니다.">
@@ -542,6 +541,8 @@ export default async function AdminDashboard() {
           )}
         </div>
       </div>
+
+      {session.user.role === "ADMIN" && <CacheClearCard />}
     </div>
   );
 }

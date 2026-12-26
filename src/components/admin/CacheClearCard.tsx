@@ -39,22 +39,24 @@ export default function CacheClearCard() {
   };
 
   return (
-    <section className="rounded-[14px] border-[1.5px] border-[var(--line)] bg-[var(--card)] p-5">
-      <h2 className="flex items-center gap-2 text-base font-bold tracking-[-0.02em] text-[var(--ink)]">
-        <span className="h-[7px] w-[7px] flex-none rounded-full bg-miku-400" aria-hidden />
-        캐시 관리
-      </h2>
-      <p className="mb-4 ml-[15px] mt-1 text-[13px] leading-relaxed text-[var(--muted)]">
-        평소에는 기능별로 캐시가 자동 갱신됩니다. 표시가 꼬였을 때만 전체를
-        비우세요.
-      </p>
+    <section className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-[14px] border-[1.5px] border-[var(--line)] bg-[var(--card)] px-5 py-4">
+      <div className="min-w-0">
+        <h2 className="flex items-center gap-2 text-sm font-bold tracking-[-0.02em] text-[var(--ink)]">
+          <span className="h-[7px] w-[7px] flex-none rounded-full bg-miku-400" aria-hidden />
+          캐시 관리
+        </h2>
+        <p className="ml-[15px] mt-0.5 text-[13px] leading-relaxed text-[var(--muted)]">
+          평소에는 기능별로 캐시가 자동 갱신됩니다. 표시가 꼬였을 때만 전체를
+          비우세요.
+        </p>
+      </div>
       <button
         type="button"
         onClick={() => {
           setError(null);
           setOpen(true);
         }}
-        className="admin-btn ml-[15px]"
+        className="admin-btn flex-none"
       >
         <RefreshCw className="h-4 w-4" aria-hidden />
         전체 캐시 비우기

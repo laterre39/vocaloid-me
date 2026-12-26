@@ -128,7 +128,10 @@ export default async function Home() {
         </section>
       )}
 
-      <div className="overflow-x-clip py-3">
+      {/* 핑크 전광판이 추천 앨범 섹션의 상단 여백을 대신한다.
+          시즌 랭킹 밴드와 앨범 헤더 사이에서 위아래 흰 여백이 같도록
+          래퍼 패딩을 대칭으로 두고, 앨범 섹션 상단 패딩은 없앤다. */}
+      <div className="overflow-x-clip py-10 md:py-12">
         <Marquee
           variant="pink"
           tilt="rotate-[1deg]"
@@ -146,7 +149,8 @@ export default async function Home() {
       {/* 큐레이터 앨범: 추천 노출 앨범이 있을 때만 표시 */}
       {featuredAlbums.length > 0 && (
         <section>
-          <div className="site-container py-12 md:py-16">
+          {/* 상단 여백은 위 핑크 전광판 래퍼 패딩이 대신한다. */}
+          <div className="site-container pb-12 md:pb-16">
             <Reveal>
               <SectionHeader
                 word="ALBUMS"

@@ -6,7 +6,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
  * 콘텐츠 9개 모델 전역 소프트 삭제.
  *
  * - 조회/집계/수정: where에 deleted_at이 없으면 deleted_at: null을 주입해
- *   소프트 삭제된 행을 기본적으로 숨긴다. 삭제 관리·복구처럼 삭제된 행을
+ *   소프트 삭제된 행을 기본적으로 숨긴다. 복구 관리·복구처럼 삭제된 행을
  *   다뤄야 하면 where에 deleted_at을 명시하면 주입을 건너뛴다.
  * - delete/deleteMany: 실제 삭제 대신 deleted_at = now() 업데이트로 변환한다
  *   (누락 호출 안전망). 영구 삭제는 확장 전 클라이언트인 prismaBase를 쓴다.
@@ -63,7 +63,7 @@ interface OperationParams {
 }
 
 /**
- * create 충돌로 삭제 관리 행이 되살아난 반환 객체 표시.
+ * create 충돌로 복구 관리 행이 되살아난 반환 객체 표시.
  * 호출부(API 라우트)가 생성 기록 대신 복구 기록을 행위자와 함께 남길 때 쓴다.
  */
 const revivedRows = new WeakSet<object>();

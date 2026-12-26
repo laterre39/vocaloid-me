@@ -49,7 +49,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   const segment = pathname.replace(/^\/admin\/?/, "").split("/")[0];
   const isDashboard = segment === "";
   const requiredPermission = ROUTE_PERMISSIONS[segment];
-  // 삭제 관리·감사 로그는 특정 기능 권한이 아니라 권한 1개 이상이면 볼 수 있다.
+  // 복구 관리·감사 로그는 특정 기능 권한이 아니라 권한 1개 이상이면 볼 수 있다.
   const isKnownRoute =
     isDashboard ||
     requiredPermission !== undefined ||

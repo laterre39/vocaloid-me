@@ -273,7 +273,7 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
       setSelectedIds((prev) => new Set([...prev].filter((id) => !removed.has(id))));
       setDeleteTarget(null);
       adminToast.success(
-        `${adminToastTarget(deleteTarget.name, "사이트")}을(를) 삭제했습니다. 삭제 관리에서 복구할 수 있습니다.`,
+        `${adminToastTarget(deleteTarget.name, "사이트")}을(를) 삭제했습니다. 복구 관리에서 복구할 수 있습니다.`,
       );
       router.refresh();
     } catch (error) {
@@ -535,7 +535,7 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
         open={deleteTarget !== null}
         title="사이트 삭제"
         targetName={deleteTarget?.name}
-        description="삭제하시겠습니까? 푸터와 전체 보기 모달에서 사라지며, 삭제 관리로 이동해 관리자가 복구할 수 있습니다."
+        description="삭제하시겠습니까? 푸터와 전체 보기 모달에서 사라지며, 복구 관리로 이동해 관리자가 복구할 수 있습니다."
         loading={deleting}
         error={deleteError}
         onCancel={() => setDeleteTarget(null)}

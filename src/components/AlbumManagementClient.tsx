@@ -287,7 +287,7 @@ export default function AlbumManagementClient({
     } else {
       setDeleteTarget(null);
       adminToast.success(
-        `${adminToastTarget(deleteTarget.name, "앨범")}을(를) 삭제했습니다. 삭제 관리에서 복구할 수 있습니다.`,
+        `${adminToastTarget(deleteTarget.name, "앨범")}을(를) 삭제했습니다. 복구 관리에서 복구할 수 있습니다.`,
       );
     }
     setDeleteLoading(false);
@@ -764,7 +764,7 @@ export default function AlbumManagementClient({
         open={deleteTarget !== null}
         title="앨범 삭제"
         targetName={deleteTarget?.name}
-        description="삭제하시겠습니까? 앨범 목록에서 사라지며, 삭제 관리로 이동해 관리자가 복구할 수 있습니다."
+        description="삭제하시겠습니까? 앨범 목록에서 사라지며, 복구 관리로 이동해 관리자가 복구할 수 있습니다."
         loading={deleteLoading}
         error={deleteError}
         onCancel={() => setDeleteTarget(null)}

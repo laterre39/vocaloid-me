@@ -185,7 +185,7 @@ const getVocaDbAlbumData = unstable_cache(
 );
 
 /**
- * VocaDB 앨범명·아티스트만 조회한다 (삭제 관리·감사 로그 라벨용).
+ * VocaDB 앨범명·아티스트만 조회한다 (복구 관리·감사 로그 라벨용).
  * 실패하면 null을 돌려 호출부가 ID 표기로 폴백하게 한다.
  */
 export async function getVocaDbAlbumName(

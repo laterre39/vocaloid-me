@@ -36,7 +36,7 @@ function itemKey(item: TrashItem): string {
 
 interface TrashManagementClientProps {
   initialItems: TrashItem[];
-  /** 삭제 일시 컬럼 마이그레이션이 아직 적용되지 않아 삭제 관리를 쓸 수 없는 상태 */
+  /** 삭제 일시 컬럼 마이그레이션이 아직 적용되지 않아 복구 관리를 쓸 수 없는 상태 */
   unavailable: boolean;
   /** 영구 삭제 가능 여부 (ADMIN 전용). 에디터에게는 버튼을 숨긴다. */
   canPurge: boolean;
@@ -140,6 +140,15 @@ export default function TrashManagementClient({
       );
       return next;
     });
+  };
+
+  // 선택·복구할 수 없는 항목을 누르면 이유를 토스트로 알린다.
+  const notifyCannotRestore = (item: TrashItem) => {
+    adminToast.error(
+      item.deletedBy
+        ? "본인이 삭제한 항목만 복구할 수 있습니다."
+        : "삭제한 사람을 알 수 없어 관리자만 복구할 수 있습니다.",
+    );
   };
 
   const handleSelectOne = (item: TrashItem) => {
@@ -289,7 +298,7 @@ export default function TrashManagementClient({
   return (
     <div>
       <AdminPageHead
-        title="삭제 관리"
+        title="복구 관리"
         description={
           canPurge
             ? "삭제한 항목을 복구하거나 영구 삭제합니다. 삭제·복구·영구 삭제 기록은 감사 로그 메뉴에서 확인할 수 있습니다."
@@ -299,7 +308,7 @@ export default function TrashManagementClient({
 
       {unavailable && (
         <p className="mb-3.5 rounded-[10px] bg-amber-500/15 px-3.5 py-2.5 text-sm font-medium text-amber-700 dark:text-amber-400">
-          삭제 관리 기능을 사용하려면 DB 마이그레이션 SQL을 먼저 실행해야
+          복구 관리 기능을 사용하려면 DB 마이그레이션 SQL을 먼저 실행해야
           합니다. SQL 적용 전에는 삭제 항목 조회·복구·영구 삭제를 사용할 수
           없습니다.
         </p>
@@ -412,10 +421,28 @@ export default function TrashManagementClient({
                       <input
                         type="checkbox"
                         checked={selectedKeys.has(itemKey(item))}
-                        disabled={!canPurge && !item.canRestore}
-                        onChange={() => handleSelectOne(item)}
+                        onChange={
+                          !canPurge && !item.canRestore
+                            ? () => {}
+                            : () => handleSelectOne(item)
+                        }
+                        onClick={
+                          !canPurge && !item.canRestore
+                            ? (event) => {
+                                event.preventDefault();
+                                notifyCannotRestore(item);
+                              }
+                            : undefined
+                        }
+                        aria-disabled={
+                          (!canPurge && !item.canRestore) || undefined
+                        }
                         aria-label={`${item.label} 선택`}
-                        className="h-6 w-6 cursor-pointer accent-miku-400 disabled:cursor-not-allowed disabled:opacity-40"
+                        className={`h-6 w-6 accent-miku-400 ${
+                          !canPurge && !item.canRestore
+                            ? "cursor-not-allowed opacity-40"
+                            : "cursor-pointer"
+                        }`}
                       />
                     </td>
                     <td>
@@ -436,15 +463,24 @@ export default function TrashManagementClient({
                       <div className="flex justify-end gap-1.5">
                         <button
                           type="button"
-                          disabled={busy || !item.canRestore}
+                          disabled={busy}
+                          aria-disabled={!item.canRestore || undefined}
                           title={
                             item.canRestore
                               ? undefined
                               : "자기가 삭제한 항목만 복구할 수 있습니다"
                           }
-                          onClick={() => requestRestore([item], item.label)}
+                          onClick={() =>
+                            item.canRestore
+                              ? requestRestore([item], item.label)
+                              : notifyCannotRestore(item)
+                          }
                           aria-label={`${item.label} 복구`}
-                          className="admin-small-btn"
+                          className={`admin-small-btn ${
+                            item.canRestore
+                              ? ""
+                              : "cursor-not-allowed opacity-40"
+                          }`}
                         >
                           복구
                         </button>
@@ -487,10 +523,10 @@ export default function TrashManagementClient({
                 checkDisabled: !canPurge && !item.canRestore,
                 onCheck: () => handleSelectOne(item),
                 checkLabel: `${item.label} 선택`,
-                onEdit: item.canRestore
-                  ? () => requestRestore([item], item.label)
-                  : undefined,
+                onDisabledAction: () => notifyCannotRestore(item),
+                onEdit: () => requestRestore([item], item.label),
                 editLabel: "복구",
+                editDisabled: !item.canRestore,
                 onDelete: canPurge ? () => requestPurge([item], item.label) : undefined,
                 deleteLabel: "영구 삭제",
                 details: [

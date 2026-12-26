@@ -121,6 +121,11 @@ export default function UserManagementClient({
   // 본인과 관리자 계정은 일괄 삭제 대상으로 선택할 수 없다.
   const isUnselectable = (user: AppUser) =>
     user.id === currentUserId || user.role === "ADMIN";
+  // 개별 삭제 가능 기준은 API와 동일하다: 본인은 누구도, 관리자 계정은
+  // 관리자만 삭제할 수 있다. 삭제할 수 없는 대상은 버튼을 숨긴다.
+  const canDeleteUser = (user: AppUser) =>
+    user.id !== currentUserId &&
+    (currentUserRole === "ADMIN" || user.role !== "ADMIN");
   const selectablePageRows = list.pageRows.filter(
     (user) => !isUnselectable(user),
   );
@@ -358,13 +363,17 @@ export default function UserManagementClient({
                       itemName={user.name ?? user.email ?? "유저"}
                       editLabel="권한 수정"
                       onEdit={() => openRoleModal(user)}
-                      onDelete={() => {
-                        setDeleteError(null);
-                        setDeleteTarget({
-                          ids: [user.id],
-                          name: user.name ?? user.email ?? "유저",
-                        });
-                      }}
+                      onDelete={
+                        canDeleteUser(user)
+                          ? () => {
+                              setDeleteError(null);
+                              setDeleteTarget({
+                                ids: [user.id],
+                                name: user.name ?? user.email ?? "유저",
+                              });
+                            }
+                          : undefined
+                      }
                     />
                   </td>
                 </tr>
@@ -417,13 +426,15 @@ export default function UserManagementClient({
                   : `${user.name ?? user.email ?? "유저"} 선택`,
                 onEdit: () => openRoleModal(user),
                 editLabel: "권한 수정",
-                onDelete: () => {
-                  setDeleteError(null);
-                  setDeleteTarget({
-                    ids: [user.id],
-                    name: user.name ?? user.email ?? "유저",
-                  });
-                },
+                onDelete: canDeleteUser(user)
+                  ? () => {
+                      setDeleteError(null);
+                      setDeleteTarget({
+                        ids: [user.id],
+                        name: user.name ?? user.email ?? "유저",
+                      });
+                    }
+                  : undefined,
                 details: [
                   { label: "이메일", value: user.email ?? "—" },
                   { label: "역할", value: roleLabel(user.role) },

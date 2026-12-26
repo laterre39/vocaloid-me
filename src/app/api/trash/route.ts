@@ -73,7 +73,7 @@ function revalidateResource(resource: SoftDeleteResource) {
   }
 }
 
-// 삭제 관리 복구는 ADMIN 전부·에디터는 자기가 삭제한 것만, 영구 삭제는 ADMIN 전용
+// 복구 관리 복구는 ADMIN 전부·에디터는 자기가 삭제한 것만, 영구 삭제는 ADMIN 전용
 export async function POST(request: NextRequest) {
   const session = await getCachedSession();
   if (!session || !hasAnyPermission(session.user)) {

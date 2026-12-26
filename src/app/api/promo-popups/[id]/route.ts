@@ -3,6 +3,7 @@ import prisma from "@/lib/prisma";
 import { revalidateTag, revalidatePath } from "next/cache";
 import { parsePromoPopupInput } from "@/lib/promoPopup";
 import { requirePermission } from "@/lib/adminAuth";
+import { recordAudit } from "@/lib/auditLog";
 import {
   parseIntId,
   prismaErrorMessage,
@@ -40,6 +41,7 @@ export async function PATCH(
     revalidateTag("voca-promo-popups");
     revalidatePath("/", "layout");
 
+    await recordAudit(session.user, "update", "promoPopups", updatedPopup.id, updatedPopup.title);
     return NextResponse.json(updatedPopup);
   } catch (error) {
     console.error("Error updating promo popup:", error);

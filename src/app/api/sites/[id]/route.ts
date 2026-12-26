@@ -11,6 +11,7 @@ import {
   TEXT_LIMITS,
 } from "@/lib/validation";
 import { softDeleteResources } from "@/lib/softDelete";
+import { recordAudit } from "@/lib/auditLog";
 
 // 사이트 수정
 export async function PATCH(
@@ -54,6 +55,7 @@ export async function PATCH(
     revalidateTag("voca-sites");
     revalidatePath("/", "layout"); // 모든 페이지의 푸터 갱신
 
+    await recordAudit(session.user, "update", "sites", updatedSite.id, updatedSite.name);
     return NextResponse.json(updatedSite);
   } catch (error) {
     console.error("Error updating site:", error);

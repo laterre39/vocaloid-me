@@ -10,6 +10,7 @@ import {
 } from "@/lib/validation";
 import { requirePermission } from "@/lib/adminAuth";
 import { softDeleteResources } from "@/lib/softDelete";
+import { recordAudit } from "@/lib/auditLog";
 import { getYouTubeVideoMeta } from "@/services/pickService";
 
 // 목록 조회
@@ -64,6 +65,7 @@ export async function POST(request: NextRequest) {
     revalidatePath("/");
 
     const meta = await getYouTubeVideoMeta(newPick.video_id);
+    await recordAudit(session.user, "create", "picks", newPick.id, meta?.title ?? newPick.video_id);
     return NextResponse.json({
       ...newPick,
       title: meta?.title ?? null,

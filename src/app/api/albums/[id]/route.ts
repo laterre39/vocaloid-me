@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { revalidateTag, revalidatePath } from "next/cache";
-import { getAlbumDelegate } from "@/services/albumService";
+import { getAlbumDelegate, getVocaDbAlbumName } from "@/services/albumService";
 import { requirePermission } from "@/lib/adminAuth";
+import { recordAudit } from "@/lib/auditLog";
 import {
   isOptionalBoundedString,
   parseIntId,
@@ -12,7 +13,7 @@ import {
 import { softDeleteResources } from "@/lib/softDelete";
 
 async function requireAdmin() {
-  return (await requirePermission("albums")) !== null;
+  return requirePermission("albums");
 }
 
 function revalidateAlbums() {
@@ -26,7 +27,8 @@ export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  if (!(await requireAdmin())) {
+  const session = await requireAdmin();
+  if (!session) {
     return NextResponse.json({ message: "권한이 없습니다." }, { status: 403 });
   }
   const delegate = getAlbumDelegate();
@@ -83,6 +85,8 @@ export async function PUT(
       },
     });
     revalidateAlbums();
+    const albumMeta = await getVocaDbAlbumName(album.vocadb_id);
+    await recordAudit(session.user, "update", "albums", album.id, albumMeta?.name ?? `VocaDB 앨범 #${album.vocadb_id}`);
     return NextResponse.json(album);
   } catch (error) {
     console.error("앨범 수정 실패:", error);

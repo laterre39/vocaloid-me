@@ -10,6 +10,7 @@ import {
 } from "@/lib/validation";
 import { requirePermission } from "@/lib/adminAuth";
 import { softDeleteResources } from "@/lib/softDelete";
+import { recordAudit } from "@/lib/auditLog";
 
 // 목록 조회
 export async function GET() {
@@ -65,6 +66,7 @@ export async function POST(request: NextRequest) {
     revalidateTag("voca-birthdays");
     revalidatePath("/", "layout"); // 모든 페이지의 푸터 갱신
 
+    await recordAudit(session.user, "create", "birthdays", newBirthday.id, newBirthday.name);
     return NextResponse.json(newBirthday);
   } catch (error) {
     console.error("Error creating birthday:", error);

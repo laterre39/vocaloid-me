@@ -12,6 +12,7 @@ import {
   TEXT_LIMITS,
 } from "@/lib/validation";
 import { softDeleteResources } from "@/lib/softDelete";
+import { recordAudit } from "@/lib/auditLog";
 
 // 커뮤니티 수정
 export async function PATCH(
@@ -56,6 +57,7 @@ export async function PATCH(
     revalidateTag("voca-communities");
     revalidatePath("/");
 
+    await recordAudit(session.user, "update", "communities", updatedCommunity.id, updatedCommunity.name);
     return NextResponse.json(updatedCommunity);
   } catch (error) {
     console.error("Error updating community:", error);

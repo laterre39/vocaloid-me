@@ -13,6 +13,7 @@ import {
 } from "@/lib/validation";
 import { requirePermission } from "@/lib/adminAuth";
 import { softDeleteResources } from "@/lib/softDelete";
+import { recordAudit } from "@/lib/auditLog";
 
 // 이벤트 수정
 export async function PATCH(
@@ -64,6 +65,7 @@ export async function PATCH(
     revalidateTag("voca-events");
     revalidatePath("/");
 
+    await recordAudit(session.user, "update", "events", updatedEvent.id, updatedEvent.name);
     return NextResponse.json(updatedEvent);
   } catch (error) {
     console.error("Error updating event:", error);

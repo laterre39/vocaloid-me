@@ -15,7 +15,7 @@ export default async function AuditLogManagementPage() {
     return <AccessDenied />;
   }
 
-  const auditLogs = await listAuditLogs(100);
+  const auditLogs = await listAuditLogs(500);
 
   return <AuditLogManagementClient initialAuditLogs={auditLogs} />;
 }

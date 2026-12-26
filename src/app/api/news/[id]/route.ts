@@ -3,6 +3,7 @@ import prisma from "@/lib/prisma";
 import { revalidateTag, revalidatePath } from "next/cache";
 import { requirePermission } from "@/lib/adminAuth";
 import { softDeleteResources } from "@/lib/softDelete";
+import { recordAudit } from "@/lib/auditLog";
 
 // 뉴스 수정
 export async function PATCH(
@@ -33,6 +34,7 @@ export async function PATCH(
     revalidateTag("voca-news");
     revalidatePath("/news");
 
+    await recordAudit(session.user, "update", "news", updatedNews.id, updatedNews.title_kr || updatedNews.title_jp);
     return NextResponse.json(updatedNews);
   } catch (error) {
     console.error("Error updating news:", error);

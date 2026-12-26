@@ -1,7 +1,7 @@
 import { prismaBase } from "./prisma";
 
 /**
- * 콘텐츠 삭제/복구/영구 삭제 감사 로그 (voca_audit_log).
+ * 콘텐츠 생성/수정/삭제/복구/영구 삭제 감사 로그 (voca_audit_log).
  *
  * 테이블이 아직 DB에 없는 상태(마이그레이션 SQL 실행 전)에서도
  * 본 작업이 깨지지 않도록, 기록 실패는 조용히 무시하고 조회 실패는
@@ -14,7 +14,12 @@ export interface AuditActor {
   email?: string | null;
 }
 
-export type AuditAction = "delete" | "restore" | "purge";
+export type AuditAction =
+  | "create"
+  | "update"
+  | "delete"
+  | "restore"
+  | "purge";
 
 export interface AuditLogEntry {
   id: number;

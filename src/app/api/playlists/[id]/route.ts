@@ -12,6 +12,7 @@ import {
 } from "@/lib/validation";
 import { requirePermission } from "@/lib/adminAuth";
 import { softDeleteResources } from "@/lib/softDelete";
+import { recordAudit } from "@/lib/auditLog";
 
 // 플레이리스트 수정
 export async function PATCH(
@@ -85,6 +86,7 @@ export async function PATCH(
     revalidateTag("playlist-tracks");
     revalidatePath("/playlists");
 
+    await recordAudit(session.user, "update", "playlists", updatedPlaylist.id, updatedPlaylist.name);
     return NextResponse.json(updatedPlaylist);
   } catch (error) {
     console.error("Error updating playlist:", error);

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { revalidateTag } from "next/cache";
 import { requirePermission } from "@/lib/adminAuth";
+import { recordAudit } from "@/lib/auditLog";
 import { sanitizePermissions } from "@/lib/permissions";
 import {
   prismaErrorMessage,
@@ -109,6 +110,7 @@ export async function PATCH(
 
     revalidateTag("users");
 
+    await recordAudit(session.user, "update", "users", null, `${updatedUser.name || updatedUser.email} · 역할 ${updatedUser.role}`);
     return NextResponse.json(updatedUser);
   } catch (error) {
     console.error("Failed to update user role:", error);

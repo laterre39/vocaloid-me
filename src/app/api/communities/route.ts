@@ -13,6 +13,7 @@ import {
 } from "@/lib/validation";
 import { requirePermission } from "@/lib/adminAuth";
 import { softDeleteResources } from "@/lib/softDelete";
+import { recordAudit } from "@/lib/auditLog";
 
 // 목록 조회
 export async function GET() {
@@ -77,6 +78,7 @@ export async function POST(request: NextRequest) {
     revalidateTag("voca-communities");
     revalidatePath("/");
 
+    await recordAudit(session.user, "create", "communities", newCommunity.id, newCommunity.name);
     return NextResponse.json(newCommunity);
   } catch (error) {
     console.error("Error creating community:", error);
@@ -113,6 +115,7 @@ export async function PATCH(request: NextRequest) {
     revalidateTag("voca-communities");
     revalidatePath("/");
 
+    await recordAudit(session.user, "update", "communities", null, `순서 변경 (${items.length}건)`);
     return NextResponse.json({ message: "순서 저장이 완료됐습니다." });
   } catch (error) {
     console.error("Error updating order:", error);

@@ -13,6 +13,7 @@ import {
 } from "@/lib/validation";
 import { requirePermission } from "@/lib/adminAuth";
 import { softDeleteResources } from "@/lib/softDelete";
+import { recordAudit } from "@/lib/auditLog";
 
 // 목록 조회
 export async function GET() {
@@ -70,6 +71,7 @@ export async function POST(request: NextRequest) {
     revalidateTag("voca-events");
     revalidatePath("/"); // 메인 페이지 갱신
 
+    await recordAudit(session.user, "create", "events", newEvent.id, newEvent.name);
     return NextResponse.json(newEvent);
   } catch (error) {
     console.error("Error creating event:", error);

@@ -8,6 +8,7 @@ import {
   TEXT_LIMITS,
 } from "@/lib/validation";
 import { requirePermission } from "@/lib/adminAuth";
+import { recordAudit } from "@/lib/auditLog";
 
 // 목록 조회
 export async function GET() {
@@ -69,6 +70,7 @@ export async function POST(request: NextRequest) {
 
     revalidateTag("whitelist");
 
+    await recordAudit(session.user, "create", "whitelist", newEntry.id, newEntry.email);
     return NextResponse.json(newEntry);
   } catch (error) {
     console.error("Error creating whitelist entry:", error);

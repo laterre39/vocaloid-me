@@ -12,6 +12,7 @@ import {
 } from "@/lib/validation";
 import { requirePermission } from "@/lib/adminAuth";
 import { softDeleteResources } from "@/lib/softDelete";
+import { recordAudit } from "@/lib/auditLog";
 
 // 목록 조회
 export async function GET() {
@@ -76,6 +77,7 @@ export async function POST(request: NextRequest) {
     revalidateTag("voca-sites");
     revalidatePath("/", "layout");
 
+    await recordAudit(session.user, "create", "sites", newSite.id, newSite.name);
     return NextResponse.json(newSite);
   } catch (error) {
     console.error("Error creating site:", error);
@@ -112,6 +114,7 @@ export async function PATCH(request: NextRequest) {
     revalidateTag("voca-sites");
     revalidatePath("/", "layout");
 
+    await recordAudit(session.user, "update", "sites", null, `순서 변경 (${items.length}건)`);
     return NextResponse.json({ message: "순서 저장이 완료됐습니다." });
   } catch (error) {
     console.error("Error updating order:", error);

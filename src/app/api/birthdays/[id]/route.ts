@@ -12,6 +12,7 @@ import {
   TEXT_LIMITS,
 } from "@/lib/validation";
 import { softDeleteResources } from "@/lib/softDelete";
+import { recordAudit } from "@/lib/auditLog";
 
 // 생일 정보 수정
 export async function PATCH(
@@ -55,6 +56,7 @@ export async function PATCH(
     revalidateTag("voca-birthdays");
     revalidatePath("/", "layout"); // 모든 페이지의 푸터 갱신
 
+    await recordAudit(session.user, "update", "birthdays", updatedBirthday.id, updatedBirthday.name);
     return NextResponse.json(updatedBirthday);
   } catch (error) {
     console.error("Error updating birthday:", error);

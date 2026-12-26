@@ -10,6 +10,8 @@ export const RESOURCE_LABELS: Record<string, string> = {
   promoPopups: "홍보 팝업",
   communities: "커뮤니티",
   sites: "사이트",
+  users: "유저",
+  whitelist: "화이트리스트",
 };
 
 export function formatAdminDateTime(value: string): string {

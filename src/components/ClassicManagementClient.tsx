@@ -351,12 +351,12 @@ export default function ClassicManagementClient({
       />
       {featuredSelection && (
         <section
-          aria-label="메인 노출 기간 지정"
+          aria-label="메인 노출 선택"
           className="mb-3.5 rounded-[14px] border-[1.5px] border-[var(--line)] bg-[var(--card)] p-4"
         >
           <h2 className="flex items-center gap-2 text-[15px] font-extrabold text-[var(--ink)]">
             <span className="h-2 w-2 flex-none rounded-full bg-miku-400" aria-hidden />
-            메인 노출 기간
+            메인 노출 선택
           </h2>
           <p className="mt-1 text-[13px] text-[var(--muted)]">
             메인 시즌 랭킹에는 지정한 기간의 앞 8곡이 표시됩니다.
@@ -441,7 +441,7 @@ export default function ClassicManagementClient({
           { value: "전체", label: "전체 기간" },
           ...periods.map((period) => ({
             value: classicPeriodKey(period),
-            label: `${classicPeriodLabel(period)}${period.isFeatured ? " · 메인" : ""}`,
+            label: classicPeriodLabel(period),
           })),
         ]}
         filter={list.filter}

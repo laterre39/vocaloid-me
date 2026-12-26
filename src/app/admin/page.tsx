@@ -13,6 +13,7 @@ import {
   PlayCircle,
   Plus,
   ShieldCheck,
+  TriangleAlert,
   Users,
 } from "lucide-react";
 import { getCachedSession } from "@/lib/session";
@@ -93,6 +94,34 @@ function DashCard({
 
 function DashEmpty({ children }: { children: ReactNode }) {
   return <p className="flex flex-1 items-center py-3 text-sm text-[var(--muted)]">{children}</p>;
+}
+
+/** 최근 뉴스 보드 전용 빈 상태: 점선 박스가 남은 높이를 채운다. */
+function NewsBoardEmpty({ failed }: { failed: boolean }) {
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center rounded-[11px] border-[1.5px] border-dashed border-[var(--line)] px-4 py-6 text-center">
+      <span
+        className="mb-2.5 grid h-[38px] w-[38px] place-items-center rounded-full bg-[var(--mint-chip)] text-[var(--accent)]"
+        aria-hidden
+      >
+        <TriangleAlert className="h-[19px] w-[19px]" />
+      </span>
+      <p className="text-sm font-bold text-[var(--ink)]">
+        {failed ? "뉴스 서비스 점검 중입니다" : "표시할 뉴스가 없습니다"}
+      </p>
+      <p className="mt-1 text-[12.5px] leading-[1.5] text-[var(--muted)]">
+        {failed ? (
+          <>
+            점검 중이라 최근 뉴스 목록을 불러오지 못했습니다.
+            <br />
+            점검 완료 후 자동으로 표시됩니다.
+          </>
+        ) : (
+          "등록된 뉴스가 생기면 여기에 표시됩니다."
+        )}
+      </p>
+    </div>
+  );
 }
 
 /**
@@ -407,11 +436,7 @@ export default async function AdminDashboard() {
                 </div>
               ))
             ) : (
-              <DashEmpty>
-                {recentNews === null
-                  ? "뉴스 서비스 점검 중이라 목록을 불러오지 못했습니다."
-                  : "표시할 뉴스가 없습니다. 뉴스 서비스 점검 중입니다."}
-              </DashEmpty>
+              <NewsBoardEmpty failed={recentNews === null} />
             )}
           </DashCard>
         ) : null,

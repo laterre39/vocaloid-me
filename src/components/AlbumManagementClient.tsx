@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowUpDown, ChevronDown, ChevronUp, Plus, Search, Trash2 } from "lucide-react";
 import { AdminOrderMode } from "@/components/admin/AdminOrderMode";
@@ -79,6 +79,55 @@ const checkboxClass = "h-6 w-6 cursor-pointer";
 const albumLabel = (album: Pick<AlbumRow, "name" | "vocadb_id">) =>
   album.name?.trim() || `VocaDB #${album.vocadb_id}`;
 
+/**
+ * 스크롤 가능한 선택 목록. 아래에 더 있으면 하단 페이드로 알리고,
+ * 끝까지 스크롤하면 페이드가 사라진다.
+ */
+function ScrollableList({
+  children,
+  maxHeightClass = "max-h-64",
+}: {
+  children: ReactNode;
+  maxHeightClass?: string;
+}) {
+  const listRef = useRef<HTMLUListElement>(null);
+  const [canScrollDown, setCanScrollDown] = useState(false);
+
+  const updateFade = () => {
+    const el = listRef.current;
+    if (!el) return;
+    setCanScrollDown(el.scrollTop + el.clientHeight < el.scrollHeight - 4);
+  };
+
+  useEffect(updateFade, [children]);
+
+  return (
+    <div className="relative">
+      <ul
+        ref={listRef}
+        onScroll={updateFade}
+        className={`${maxHeightClass} divide-y divide-[var(--line)] overflow-y-auto overscroll-contain rounded-[11px] border-[1.5px] border-[var(--line)] [scrollbar-width:thin]`}
+      >
+        {children}
+      </ul>
+      <div
+        aria-hidden
+        className={`pointer-events-none absolute inset-x-[1.5px] bottom-[1.5px] h-10 rounded-b-[10px] bg-gradient-to-t from-[var(--card)] to-transparent transition-opacity duration-200 ${
+          canScrollDown ? "opacity-100" : "opacity-0"
+        }`}
+      />
+    </div>
+  );
+}
+
+const linkDomain = (url: string) => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+};
+
 export default function AlbumManagementClient({
   initialAlbums,
 }: {
@@ -113,9 +162,11 @@ export default function AlbumManagementClient({
   const [customTracks, setCustomTracks] = useState<
     Array<{ name: string; length: string }>
   >([]);
-  const [purchaseLinks, setPurchaseLinks] = useState<
+  const [allLinks, setAllLinks] = useState<AlbumDetail["purchaseLinks"]>([]);
+  const [selectedLinks, setSelectedLinks] = useState<Set<number>>(new Set());
+  const [customLinks, setCustomLinks] = useState<
     Array<{ description: string; url: string }>
-  >([{ description: "", url: "" }]);
+  >([]);
   const [detailLoading, setDetailLoading] = useState(false);
   const [reloadConfirm, setReloadConfirm] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -180,14 +231,6 @@ export default function AlbumManagementClient({
     router.refresh();
   };
 
-  const padPurchaseLinks = (
-    links: Array<{ description: string; url: string }>,
-  ) => {
-    const rows = links.slice(0, 10).map((link) => ({ ...link }));
-    if (rows.length === 0) rows.push({ description: "", url: "" });
-    return rows;
-  };
-
   const formatTrackLength = (seconds: number | null) =>
     seconds === null
       ? ""
@@ -212,20 +255,30 @@ export default function AlbumManagementClient({
     vocadbId: number,
     overwrite: boolean,
     storedTracks?: AlbumDetail["tracks"] | null,
+    storedLinks?: AlbumDetail["purchaseLinks"] | null,
   ) => {
     setDetailLoading(true);
+    // 불러오지 못하면 저장된 트랙·링크를 직접 추가 행으로 옮겨 보존한다.
+    const preserveStored = () => {
+      if (overwrite) return;
+      if (storedTracks) {
+        setCustomTracks(
+          storedTracks.map((track) => ({
+            name: track.name,
+            length: formatTrackLength(track.lengthSeconds),
+          })),
+        );
+      }
+      if (storedLinks) {
+        setAllLinks([]);
+        setSelectedLinks(new Set());
+        setCustomLinks(storedLinks.map((link) => ({ ...link })));
+      }
+    };
     try {
       const res = await fetch(`/api/albums/detail?vocadbId=${vocadbId}`);
       if (!res.ok) {
-        // 불러오지 못하면 저장된 트랙을 직접 추가 행으로 옮겨 보존한다.
-        if (!overwrite && storedTracks) {
-          setCustomTracks(
-            storedTracks.map((track) => ({
-              name: track.name,
-              length: formatTrackLength(track.lengthSeconds),
-            })),
-          );
-        }
+        preserveStored();
         setError("VocaDB에서 앨범 정보를 불러오지 못했습니다. 직접 입력해 주세요.");
         return;
       }
@@ -271,20 +324,30 @@ export default function AlbumManagementClient({
         coverUrl:
           overwrite || !f.coverUrl ? (detail.coverUrl ?? "") : f.coverUrl,
       }));
-      setPurchaseLinks((prev) =>
-        overwrite || prev.every((link) => !link.description && !link.url)
-          ? padPurchaseLinks(detail.purchaseLinks)
-          : prev,
-      );
-    } catch {
-      if (!overwrite && storedTracks) {
-        setCustomTracks(
-          storedTracks.map((track) => ({
-            name: track.name,
-            length: formatTrackLength(track.lengthSeconds),
-          })),
+      setAllLinks(detail.purchaseLinks);
+      if (!overwrite && storedLinks) {
+        // 저장된 링크 중 VocaDB 목록에 있는 것은 체크로, 없는 것은 직접 추가 행으로.
+        const remaining = [...storedLinks];
+        const selected = new Set<number>();
+        detail.purchaseLinks.forEach((link, index) => {
+          const found = remaining.findIndex((item) => item.url === link.url);
+          if (found >= 0) {
+            selected.add(index);
+            remaining.splice(found, 1);
+          }
+        });
+        setSelectedLinks(selected);
+        setCustomLinks(remaining.map((link) => ({ ...link })));
+      } else {
+        setSelectedLinks(
+          new Set(
+            detail.purchaseLinks.slice(0, 10).map((_, index) => index),
+          ),
         );
+        if (overwrite) setCustomLinks([]);
       }
+    } catch {
+      preserveStored();
       setError("VocaDB에서 앨범 정보를 불러오지 못했습니다. 직접 입력해 주세요.");
     } finally {
       setDetailLoading(false);
@@ -308,7 +371,9 @@ export default function AlbumManagementClient({
     setAllTracks([]);
     setSelectedTracks(new Set());
     setCustomTracks([]);
-    setPurchaseLinks(padPurchaseLinks([]));
+    setAllLinks([]);
+    setSelectedLinks(new Set());
+    setCustomLinks([]);
     setResults([]);
     setQuery("");
     setError(null);
@@ -338,11 +403,14 @@ export default function AlbumManagementClient({
     setAllTracks([]);
     setSelectedTracks(new Set());
     setCustomTracks([]);
-    setPurchaseLinks(padPurchaseLinks(album.purchase_links ?? []));
+    setAllLinks([]);
+    setSelectedLinks(new Set());
+    setCustomLinks((album.purchase_links ?? []).map((link) => ({ ...link })));
     void loadDetail(
       album.vocadb_id,
       false,
       album.tracks ?? null,
+      album.purchase_links ?? null,
     );
     setResults([]);
     setQuery("");
@@ -383,15 +451,19 @@ export default function AlbumManagementClient({
     setSaving(true);
     setError(null);
     try {
-      const filledPurchaseLinks = purchaseLinks.filter(
+      const filledCustomLinks = customLinks.filter(
         (link) => link.description.trim() || link.url.trim(),
       );
       if (
-        filledPurchaseLinks.some(
+        filledCustomLinks.some(
           (link) => !link.description.trim() || !link.url.trim(),
         )
       ) {
-        setError("구매·스트리밍 링크는 이름과 URL을 모두 입력해 주세요.");
+        setError("직접 추가한 링크는 이름과 URL을 모두 입력해 주세요.");
+        return;
+      }
+      if (selectedLinks.size + filledCustomLinks.length > 10) {
+        setError("구매·스트리밍 링크는 최대 10개까지 선택할 수 있습니다.");
         return;
       }
       const filledCustomTracks = customTracks.filter(
@@ -424,7 +496,10 @@ export default function AlbumManagementClient({
           ...allTracks.filter((_, index) => selectedTracks.has(index)),
           ...parsedCustomTracks,
         ],
-        purchaseLinks: filledPurchaseLinks,
+        purchaseLinks: [
+          ...allLinks.filter((_, index) => selectedLinks.has(index)),
+          ...filledCustomLinks,
+        ],
       };
       const res = editing
         ? await fetch(`/api/albums/${editing.id}`, {
@@ -972,29 +1047,28 @@ export default function AlbumManagementClient({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 [&>*]:min-w-0">
-          <AdminField label="발매 연도">
-            <input
-              value={form.releaseYear}
-              onChange={(e) =>
-                setForm((f) => ({ ...f, releaseYear: e.target.value }))
-              }
-              placeholder="예: 2025"
-              inputMode="numeric"
-              className="admin-input"
-            />
-          </AdminField>
-          <AdminField label="발매일" hint="(선택)">
-            <input
-              type="date"
-              value={form.releaseDate}
-              onChange={(e) =>
-                setForm((f) => ({ ...f, releaseDate: e.target.value }))
-              }
-              className="admin-input min-w-0 max-w-full"
-            />
-          </AdminField>
-        </div>
+        <AdminField label="발매 연도">
+          <input
+            value={form.releaseYear}
+            onChange={(e) =>
+              setForm((f) => ({ ...f, releaseYear: e.target.value }))
+            }
+            placeholder="예: 2025"
+            inputMode="numeric"
+            className="admin-input"
+          />
+        </AdminField>
+
+        <AdminField label="발매일" hint="(선택)">
+          <input
+            type="date"
+            value={form.releaseDate}
+            onChange={(e) =>
+              setForm((f) => ({ ...f, releaseDate: e.target.value }))
+            }
+            className="admin-input min-w-0 max-w-full"
+          />
+        </AdminField>
 
         <AdminField label="표지 이미지 URL" hint="(https 주소)">
           <input
@@ -1014,7 +1088,7 @@ export default function AlbumManagementClient({
               앨범을 선택하면 VocaDB 트랙 목록이 표시됩니다.
             </p>
           ) : (
-            <ul className="max-h-64 divide-y divide-[var(--line)] overflow-y-auto overscroll-contain rounded-[11px] border-[1.5px] border-[var(--line)]">
+            <ScrollableList>
               {allTracks.map((track, index) => (
                 <li key={`${track.name}-${index}`}>
                   <label className="flex cursor-pointer items-center gap-3 px-3 py-2.5 text-sm hover:bg-[var(--hover-surface)]">
@@ -1047,7 +1121,7 @@ export default function AlbumManagementClient({
                   </label>
                 </li>
               ))}
-            </ul>
+            </ScrollableList>
           )}
           <div className="mt-3 grid gap-2">
             <p className="text-[13px] font-bold text-[var(--muted)]">
@@ -1136,14 +1210,68 @@ export default function AlbumManagementClient({
           </div>
         </AdminField>
 
-        <AdminField label="구매·스트리밍 링크" hint="(최대 10개, 앨범 페이지에 버튼 표시)">
-          <div className="grid gap-2">
-            {purchaseLinks.map((link, index) => (
-              <div key={index} className="flex gap-2">
+        <AdminField
+          label="구매·스트리밍 링크 선택"
+          hint={
+            detailLoading
+              ? "(불러오는 중…)"
+              : "(체크한 링크만 앨범 페이지에 버튼 표시, 최대 10개)"
+          }
+        >
+          {allLinks.length === 0 ? (
+            <p className="text-sm text-[var(--muted)]">
+              앨범을 선택하면 VocaDB 링크 목록이 표시됩니다.
+            </p>
+          ) : (
+            <ScrollableList maxHeightClass="max-h-48">
+              {allLinks.map((link, index) => {
+                const checked = selectedLinks.has(index);
+                const filledCustomCount = customLinks.filter(
+                  (item) => item.description.trim() || item.url.trim(),
+                ).length;
+                return (
+                  <li key={`${link.url}-${index}`}>
+                    <label className="flex cursor-pointer items-center gap-3 px-3 py-2.5 text-sm hover:bg-[var(--hover-surface)]">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        disabled={
+                          !checked &&
+                          selectedLinks.size + filledCustomCount >= 10
+                        }
+                        onChange={() =>
+                          setSelectedLinks((prev) => {
+                            const next = new Set(prev);
+                            if (next.has(index)) next.delete(index);
+                            else next.add(index);
+                            return next;
+                          })
+                        }
+                        className="h-5 w-5 flex-none disabled:opacity-40"
+                        style={{ accentColor: "var(--accent)" }}
+                      />
+                      <span className="min-w-0 flex-1 truncate font-medium text-[var(--ink)]">
+                        {link.description}
+                      </span>
+                      <span className="max-w-[45%] flex-none truncate text-xs text-[var(--muted)]">
+                        {linkDomain(link.url)}
+                      </span>
+                    </label>
+                  </li>
+                );
+              })}
+            </ScrollableList>
+          )}
+          <div className="mt-3 grid gap-2">
+            <p className="text-[13px] font-bold text-[var(--muted)]">
+              목록에 없는 링크 직접 추가
+            </p>
+            {customLinks.map((link, index) => (
+              <div key={index} className="flex min-w-0 gap-2">
                 <input
                   value={link.description}
                   onChange={(e) =>
-                    setPurchaseLinks((prev) =>
+                    setCustomLinks((prev) =>
                       prev.map((item, i) =>
                         i === index
                           ? { ...item, description: e.target.value }
@@ -1152,30 +1280,28 @@ export default function AlbumManagementClient({
                     )
                   }
                   placeholder="이름 (예: BOOTH)"
-                  aria-label={`구매·스트리밍 링크 ${index + 1} 이름`}
+                  aria-label={`직접 추가 링크 ${index + 1} 이름`}
                   className="admin-input w-28 flex-none sm:w-36"
                 />
                 <input
                   value={link.url}
                   onChange={(e) =>
-                    setPurchaseLinks((prev) =>
+                    setCustomLinks((prev) =>
                       prev.map((item, i) =>
                         i === index ? { ...item, url: e.target.value } : item,
                       ),
                     )
                   }
                   placeholder="https://…"
-                  aria-label={`구매·스트리밍 링크 ${index + 1} URL`}
+                  aria-label={`직접 추가 링크 ${index + 1} URL`}
                   className="admin-input min-w-0 flex-1"
                 />
                 <button
                   type="button"
-                  aria-label={`구매·스트리밍 링크 ${index + 1} 삭제`}
+                  aria-label={`직접 추가 링크 ${index + 1} 삭제`}
                   onClick={() =>
-                    setPurchaseLinks((prev) =>
-                      prev.length <= 1
-                        ? [{ description: "", url: "" }]
-                        : prev.filter((_, i) => i !== index),
+                    setCustomLinks((prev) =>
+                      prev.filter((_, i) => i !== index),
                     )
                   }
                   className="admin-btn flex-none px-2"
@@ -1187,9 +1313,9 @@ export default function AlbumManagementClient({
             <button
               type="button"
               onClick={() =>
-                setPurchaseLinks((prev) => [...prev, { description: "", url: "" }])
+                setCustomLinks((prev) => [...prev, { description: "", url: "" }])
               }
-              disabled={purchaseLinks.length >= 10}
+              disabled={selectedLinks.size + customLinks.length >= 10}
               className="admin-btn justify-self-start disabled:opacity-40"
             >
               <Plus className="h-4 w-4" aria-hidden /> 링크 추가

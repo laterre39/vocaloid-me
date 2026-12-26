@@ -1,6 +1,13 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from "react";
 import { useRouter } from "next/navigation";
 import { ArrowUpDown, ChevronDown, ChevronUp, Plus, Search, Trash2 } from "lucide-react";
 import { AdminOrderMode } from "@/components/admin/AdminOrderMode";
@@ -81,22 +88,133 @@ const albumLabel = (album: Pick<AlbumRow, "name" | "vocadb_id">) =>
   album.name?.trim() || `VocaDB #${album.vocadb_id}`;
 
 /**
- * 스크롤 가능한 선택 목록. 넘칠 때만 얇은 스크롤바가 보인다
- * (overflow-y-auto라 스크롤이 필요 없으면 스크롤바도 없다).
+ * 스크롤 가능한 선택 목록.
+ * 오버레이 스크롤바 환경(아이패드·맥)에서는 기본 스크롤바가 스크롤할 때만
+ * 나타나 더 있는지 알 수 없어, 내용이 넘칠 때만 track/thumb를 직접 그려
+ * 항상 보이게 한다. 넘치지 않으면 스크롤바도 없다.
+ * 기본 스크롤바는 .admin-scroll-list에서 숨겨 이중 표시를 막는다.
  */
 function ScrollableList({
   children,
   maxHeightClass = "max-h-64",
+  className = "",
 }: {
   children: ReactNode;
   maxHeightClass?: string;
+  className?: string;
 }) {
+  const listRef = useRef<HTMLUListElement>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+  // thumb 높이·위치 (%). null이면 스크롤이 필요 없는 상태.
+  const [thumb, setThumb] = useState<{ height: number; top: number } | null>(
+    null,
+  );
+
+  const updateThumb = useCallback(() => {
+    const el = listRef.current;
+    if (!el) return;
+    const { scrollHeight, clientHeight, scrollTop } = el;
+    if (scrollHeight <= clientHeight + 1) {
+      setThumb(null);
+      return;
+    }
+    const height = Math.max((clientHeight / scrollHeight) * 100, 12);
+    const top =
+      ((100 - height) * scrollTop) / (scrollHeight - clientHeight);
+    setThumb((prev) =>
+      prev &&
+      Math.abs(prev.height - height) < 0.1 &&
+      Math.abs(prev.top - top) < 0.1
+        ? prev
+        : { height, top },
+    );
+  }, []);
+
+  useEffect(() => {
+    const el = listRef.current;
+    if (!el) return;
+    updateThumb();
+    const resizeObserver = new ResizeObserver(updateThumb);
+    resizeObserver.observe(el);
+    // 항목이 늘거나 줄면 넘침 여부가 바뀌므로 내용 변화도 감시한다.
+    const mutationObserver = new MutationObserver(updateThumb);
+    mutationObserver.observe(el, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+    window.addEventListener("resize", updateThumb);
+    return () => {
+      resizeObserver.disconnect();
+      mutationObserver.disconnect();
+      window.removeEventListener("resize", updateThumb);
+    };
+  }, [updateThumb]);
+
+  // thumb 드래그와 track 클릭 이동.
+  const onTrackPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const el = listRef.current;
+    const track = trackRef.current;
+    if (!el || !track || !thumb) return;
+    event.preventDefault();
+    const trackRect = track.getBoundingClientRect();
+    const thumbHeightPx = (thumb.height / 100) * trackRect.height;
+    const maxScroll = el.scrollHeight - el.clientHeight;
+    const scrollToPointer = (clientY: number) => {
+      const ratio =
+        (clientY - trackRect.top - thumbHeightPx / 2) /
+        Math.max(trackRect.height - thumbHeightPx, 1);
+      el.scrollTop = Math.min(Math.max(ratio, 0), 1) * maxScroll;
+    };
+    // thumb를 직접 잡은 경우엔 튀지 않게 잡은 지점 기준 오프셋으로 드래그한다.
+    const thumbTopPx = trackRect.top + (thumb.top / 100) * trackRect.height;
+    const grabOffset = event.clientY - thumbTopPx;
+    const draggingThumb =
+      grabOffset >= 0 && grabOffset <= thumbHeightPx;
+    if (!draggingThumb) scrollToPointer(event.clientY);
+    const onMove = (moveEvent: PointerEvent) => {
+      if (draggingThumb) {
+        const ratio =
+          (moveEvent.clientY - grabOffset - trackRect.top) /
+          Math.max(trackRect.height - thumbHeightPx, 1);
+        el.scrollTop = Math.min(Math.max(ratio, 0), 1) * maxScroll;
+      } else {
+        scrollToPointer(moveEvent.clientY);
+      }
+    };
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+  };
+
   return (
-    <ul
-      className={`${maxHeightClass} admin-scroll-list divide-y divide-[var(--line)] overflow-y-auto overscroll-contain rounded-[11px] border-[1.5px] border-[var(--line)]`}
-    >
-      {children}
-    </ul>
+    <div className={`relative ${className}`}>
+      <ul
+        ref={listRef}
+        onScroll={updateThumb}
+        className={`${maxHeightClass} admin-scroll-list divide-y divide-[var(--line)] overflow-y-auto overscroll-contain rounded-[11px] border-[1.5px] border-[var(--line)] ${
+          thumb ? "pr-3" : ""
+        }`}
+      >
+        {children}
+      </ul>
+      {thumb && (
+        <div
+          ref={trackRef}
+          aria-hidden
+          onPointerDown={onTrackPointerDown}
+          className="absolute top-1.5 right-[3px] bottom-1.5 w-1.5 cursor-pointer touch-none rounded-full bg-[var(--hover-surface)]"
+        >
+          <div
+            className="absolute w-full rounded-full bg-[color-mix(in_srgb,var(--muted)_45%,transparent)] hover:bg-[color-mix(in_srgb,var(--muted)_65%,transparent)]"
+            style={{ height: `${thumb.height}%`, top: `${thumb.top}%` }}
+          />
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -949,7 +1067,7 @@ export default function AlbumManagementClient({
             </p>
           )}
           {results.length > 0 && (
-            <ul className="admin-scroll-list mt-3 max-h-56 divide-y divide-[var(--line)] overflow-y-auto overscroll-contain rounded-[11px] border-[1.5px] border-[var(--line)]">
+            <ScrollableList maxHeightClass="max-h-56" className="mt-3">
               {results.map((result) => (
                 <li key={result.vocadbId}>
                   <button
@@ -989,7 +1107,7 @@ export default function AlbumManagementClient({
                   </button>
                 </li>
               ))}
-            </ul>
+            </ScrollableList>
           )}
         </AdminField>
 

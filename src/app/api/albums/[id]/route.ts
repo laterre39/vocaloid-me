@@ -75,11 +75,8 @@ export async function PUT(
       );
     }
     const edit = parseAlbumEditBody(body);
-    if (edit === "invalid") {
-      return NextResponse.json(
-        { message: "앨범 정보 입력값이 올바르지 않습니다." },
-        { status: 400 },
-      );
+    if (edit && "error" in edit) {
+      return NextResponse.json({ message: edit.error }, { status: 400 });
     }
     const baseData = {
       vocadb_id: vocadbId,

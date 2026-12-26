@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowUpDown, ChevronDown, ChevronUp, Plus, Search, Trash2 } from "lucide-react";
 import { AdminOrderMode } from "@/components/admin/AdminOrderMode";
@@ -80,8 +80,8 @@ const albumLabel = (album: Pick<AlbumRow, "name" | "vocadb_id">) =>
   album.name?.trim() || `VocaDB #${album.vocadb_id}`;
 
 /**
- * 스크롤 가능한 선택 목록. 아래에 더 있으면 하단 페이드로 알리고,
- * 끝까지 스크롤하면 페이드가 사라진다.
+ * 스크롤 가능한 선택 목록. 넘칠 때만 얇은 스크롤바가 보인다
+ * (overflow-y-auto라 스크롤이 필요 없으면 스크롤바도 없다).
  */
 function ScrollableList({
   children,
@@ -90,33 +90,12 @@ function ScrollableList({
   children: ReactNode;
   maxHeightClass?: string;
 }) {
-  const listRef = useRef<HTMLUListElement>(null);
-  const [canScrollDown, setCanScrollDown] = useState(false);
-
-  const updateFade = () => {
-    const el = listRef.current;
-    if (!el) return;
-    setCanScrollDown(el.scrollTop + el.clientHeight < el.scrollHeight - 4);
-  };
-
-  useEffect(updateFade, [children]);
-
   return (
-    <div className="relative">
-      <ul
-        ref={listRef}
-        onScroll={updateFade}
-        className={`${maxHeightClass} divide-y divide-[var(--line)] overflow-y-auto overscroll-contain rounded-[11px] border-[1.5px] border-[var(--line)] [scrollbar-width:thin]`}
-      >
-        {children}
-      </ul>
-      <div
-        aria-hidden
-        className={`pointer-events-none absolute inset-x-[1.5px] bottom-[1.5px] h-10 rounded-b-[10px] bg-gradient-to-t from-[var(--card)] to-transparent transition-opacity duration-200 ${
-          canScrollDown ? "opacity-100" : "opacity-0"
-        }`}
-      />
-    </div>
+    <ul
+      className={`${maxHeightClass} admin-scroll-list divide-y divide-[var(--line)] overflow-y-auto overscroll-contain rounded-[11px] border-[1.5px] border-[var(--line)]`}
+    >
+      {children}
+    </ul>
   );
 }
 
@@ -240,8 +219,16 @@ export default function AlbumManagementClient({
   const parseTrackLength = (value: string): number | null => {
     const text = value.trim();
     if (!text) return null;
-    const match = /^(\d+):([0-5]\d)$/.exec(text);
+    const match = /^(\d+):([0-5]?\d)$/.exec(text);
     if (match) return Number(match[1]) * 60 + Number(match[2]);
+    const hourMatch = /^(\d+):([0-5]\d):([0-5]\d)$/.exec(text);
+    if (hourMatch) {
+      return (
+        Number(hourMatch[1]) * 3600 +
+        Number(hourMatch[2]) * 60 +
+        Number(hourMatch[3])
+      );
+    }
     if (/^\d+$/.test(text)) return Number(text);
     return -1;
   };
@@ -478,8 +465,13 @@ export default function AlbumManagementClient({
         artistString: "",
         lengthSeconds: parseTrackLength(track.length),
       }));
-      if (parsedCustomTracks.some((track) => track.lengthSeconds === -1)) {
-        setError("트랙 길이는 3:24 같은 형식으로 입력해 주세요.");
+      const badLengthIndex = parsedCustomTracks.findIndex(
+        (track) => track.lengthSeconds === -1,
+      );
+      if (badLengthIndex >= 0) {
+        setError(
+          `직접 추가한 트랙 ${badLengthIndex + 1}번 길이는 3:24 같은 형식으로 입력해 주세요.`,
+        );
         return;
       }
       const body = {

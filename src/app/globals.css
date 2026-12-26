@@ -331,3 +331,19 @@
     }
   }
 }
+
+/* 어드민 선택 목록 스크롤바: 얇고 토큰 색상이라 라이트·다크 모두 대응 */
+.admin-scroll-list {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+.admin-scroll-list::-webkit-scrollbar {
+  width: 6px;
+}
+.admin-scroll-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+.admin-scroll-list::-webkit-scrollbar-thumb {
+  background: var(--line);
+  border-radius: 999px;
+}

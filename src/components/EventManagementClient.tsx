@@ -452,44 +452,44 @@ export default function EventManagementClient({
               required
             />
           </AdminField>
-          <div className="grid grid-cols-2 gap-3">
-            <AdminField label="시작일">
-              <input
-                type="date"
-                value={formData.startDate}
-                onChange={(e) => {
-                  const startDate = e.target.value;
-                  setFormData((prev) => ({
-                    ...prev,
-                    startDate,
-                    // 종료일이 비어 있거나 시작일보다 빠르면 같은 날짜로 맞춘다.
-                    // 종료일을 직접 바꾼 뒤에는 덮지 않는다.
-                    endDate:
-                      startDate &&
-                      !endDateTouchedRef.current &&
-                      (!prev.endDate || prev.endDate < startDate)
-                        ? startDate
-                        : prev.endDate,
-                  }));
-                }}
-                className="admin-input"
-                required
-              />
-            </AdminField>
-            <AdminField label="종료일" hint="시작일을 정하면 같은 날짜로 자동 입력">
-              <input
-                type="date"
-                value={formData.endDate}
-                min={formData.startDate || undefined}
-                onChange={(e) => {
-                  endDateTouchedRef.current = true;
-                  setFormData({ ...formData, endDate: e.target.value });
-                }}
-                className="admin-input"
-                required
-              />
-            </AdminField>
-          </div>
+          {/* 날짜 입력은 기기(특히 iPad Safari)별 고유 최소 너비가 커서
+            두 칸 배치 시 옆 칸과 겹친다. 홍보 팝업처럼 한 줄씩 쌓는다. */}
+          <AdminField label="시작일">
+            <input
+              type="date"
+              value={formData.startDate}
+              onChange={(e) => {
+                const startDate = e.target.value;
+                setFormData((prev) => ({
+                  ...prev,
+                  startDate,
+                  // 종료일이 비어 있거나 시작일보다 빠르면 같은 날짜로 맞춘다.
+                  // 종료일을 직접 바꾼 뒤에는 덮지 않는다.
+                  endDate:
+                    startDate &&
+                    !endDateTouchedRef.current &&
+                    (!prev.endDate || prev.endDate < startDate)
+                      ? startDate
+                      : prev.endDate,
+                }));
+              }}
+              className="admin-input"
+              required
+            />
+          </AdminField>
+          <AdminField label="종료일" hint="시작일을 정하면 같은 날짜로 자동 입력">
+            <input
+              type="date"
+              value={formData.endDate}
+              min={formData.startDate || undefined}
+              onChange={(e) => {
+                endDateTouchedRef.current = true;
+                setFormData({ ...formData, endDate: e.target.value });
+              }}
+              className="admin-input"
+              required
+            />
+          </AdminField>
           <AdminField label="URL" hint="https 주소만 허용">
             <input
               type="url"

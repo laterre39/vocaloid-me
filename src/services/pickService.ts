@@ -34,7 +34,7 @@ const getYouTubeVideoMetaCached = unstable_cache(
     };
   },
   ["youtube-video-meta"],
-  { revalidate: 21600 },
+  { revalidate: 21600, tags: ["youtube-video-meta"] },
 );
 
 export async function getYouTubeVideoMeta(

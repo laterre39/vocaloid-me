@@ -305,6 +305,14 @@
   input[type="datetime-local"].admin-input {
     min-width: 0;
     max-width: 100%;
+    /* iOS Safari는 기본 외형이면 w-full을 무시하고 고유 너비로 렌더링해
+       다른 입력 칸과 폭이 달라진다. 외형을 풀어 칸 폭에 맞춘다. */
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  input[type="date"].admin-input::-webkit-date-and-time-value,
+  input[type="datetime-local"].admin-input::-webkit-date-and-time-value {
+    text-align: left;
   }
   textarea.admin-input {
     @apply h-auto px-[13px] py-[11px] leading-[1.55];

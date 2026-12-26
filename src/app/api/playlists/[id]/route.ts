@@ -12,7 +12,7 @@ import {
 } from "@/lib/validation";
 import { requirePermission } from "@/lib/adminAuth";
 import { softDeleteResources } from "@/lib/softDelete";
-import { recordAudit } from "@/lib/auditLog";
+import { changedFieldsDetail, recordAudit } from "@/lib/auditLog";
 
 // 플레이리스트 수정
 export async function PATCH(
@@ -70,6 +70,7 @@ export async function PATCH(
       normalizedId = parsed;
     }
 
+    const beforePlaylist = await prisma.vocaPlaylist.findUnique({ where: { id: playlistDbId } });
     const updatedPlaylist = await prisma.vocaPlaylist.update({
       where: { id: playlistDbId },
       data: {
@@ -86,7 +87,7 @@ export async function PATCH(
     revalidateTag("playlist-tracks");
     revalidatePath("/playlists");
 
-    await recordAudit(session.user, "update", "playlists", updatedPlaylist.id, updatedPlaylist.name);
+    await recordAudit(session.user, "update", "playlists", updatedPlaylist.id, updatedPlaylist.name, changedFieldsDetail(beforePlaylist, updatedPlaylist, { playlist_id: "플레이리스트 ID", platform: "플랫폼", name: "이름", description: "설명", creator: "큐레이터", is_slider: { label: "슬라이더 노출", toggle: true } }));
     return NextResponse.json(updatedPlaylist);
   } catch (error) {
     console.error("Error updating playlist:", error);

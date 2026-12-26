@@ -3,7 +3,7 @@ import prisma from "@/lib/prisma";
 import { revalidateTag, revalidatePath } from "next/cache";
 import { parsePromoPopupInput } from "@/lib/promoPopup";
 import { requirePermission } from "@/lib/adminAuth";
-import { recordAudit } from "@/lib/auditLog";
+import { changedFieldsDetail, recordAudit } from "@/lib/auditLog";
 import {
   parseIntId,
   prismaErrorMessage,
@@ -33,6 +33,7 @@ export async function PATCH(
       return NextResponse.json({ message: parsed.error }, { status: 400 });
     }
 
+    const beforePopup = await prisma.vocaPromoPopup.findUnique({ where: { id: popupId } });
     const updatedPopup = await prisma.vocaPromoPopup.update({
       where: { id: popupId },
       data: parsed.data,
@@ -41,7 +42,7 @@ export async function PATCH(
     revalidateTag("voca-promo-popups");
     revalidatePath("/", "layout");
 
-    await recordAudit(session.user, "update", "promoPopups", updatedPopup.id, updatedPopup.title);
+    await recordAudit(session.user, "update", "promoPopups", updatedPopup.id, updatedPopup.title, changedFieldsDetail(beforePopup, updatedPopup, { title: "제목", description: "설명", image_url: "이미지", link_url: "링크", button_label: "버튼 문구", is_active: { label: "노출", toggle: true }, display_scope: "노출 페이지", priority: "우선순위", starts_at: "시작 일시", ends_at: "종료 일시" }));
     return NextResponse.json(updatedPopup);
   } catch (error) {
     console.error("Error updating promo popup:", error);

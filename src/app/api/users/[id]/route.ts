@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { revalidateTag } from "next/cache";
 import { requirePermission } from "@/lib/adminAuth";
-import { recordAudit } from "@/lib/auditLog";
+import { changedFieldsDetail, recordAudit } from "@/lib/auditLog";
 import { sanitizePermissions } from "@/lib/permissions";
 import {
   prismaErrorMessage,
@@ -89,6 +89,10 @@ export async function PATCH(
       permissions: role === "USER" ? [] : permissions,
     };
 
+    const beforeUser = await prisma.user
+      .findUnique({ where: { id }, select: { role: true, permissions: true } })
+      .catch(() => null);
+
     let updatedUser;
     try {
       updatedUser = await prisma.user.update({
@@ -110,7 +114,7 @@ export async function PATCH(
 
     revalidateTag("users");
 
-    await recordAudit(session.user, "update", "users", null, `${updatedUser.name || updatedUser.email} · 역할 ${updatedUser.role}`);
+    await recordAudit(session.user, "update", "users", null, `${updatedUser.name || updatedUser.email} · 역할 ${updatedUser.role}`, changedFieldsDetail(beforeUser, updatedUser, { role: "역할", permissions: "권한" }));
     return NextResponse.json(updatedUser);
   } catch (error) {
     console.error("Failed to update user role:", error);

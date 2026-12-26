@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { revalidateTag, revalidatePath } from "next/cache";
 import { getAlbumDelegate, getVocaDbAlbumName } from "@/services/albumService";
 import { requirePermission } from "@/lib/adminAuth";
-import { recordAudit } from "@/lib/auditLog";
+import { changedFieldsDetail, recordAudit } from "@/lib/auditLog";
 import {
   isOptionalBoundedString,
   parseIntId,
@@ -72,6 +72,7 @@ export async function PUT(
         { status: 400 },
       );
     }
+    const beforeAlbum = await delegate.findUnique({ where: { id: albumId } });
     const album = await delegate.update({
       where: { id: albumId },
       data: {
@@ -86,7 +87,7 @@ export async function PUT(
     });
     revalidateAlbums();
     const albumMeta = await getVocaDbAlbumName(album.vocadb_id);
-    await recordAudit(session.user, "update", "albums", album.id, albumMeta?.name ?? `VocaDB 앨범 #${album.vocadb_id}`);
+    await recordAudit(session.user, "update", "albums", album.id, albumMeta?.name ?? `VocaDB 앨범 #${album.vocadb_id}`, changedFieldsDetail(beforeAlbum, album, { vocadb_id: "앨범", comment: "코멘트", is_featured: { label: "추천 노출", toggle: true }, order: "순서" }));
     return NextResponse.json(album);
   } catch (error) {
     console.error("앨범 수정 실패:", error);

@@ -3,7 +3,7 @@ import prisma from "@/lib/prisma";
 import { revalidateTag, revalidatePath } from "next/cache";
 import { requirePermission } from "@/lib/adminAuth";
 import { softDeleteResources } from "@/lib/softDelete";
-import { recordAudit } from "@/lib/auditLog";
+import { changedFieldsDetail, recordAudit } from "@/lib/auditLog";
 
 // 뉴스 수정
 export async function PATCH(
@@ -20,6 +20,7 @@ export async function PATCH(
     const body = await request.json();
     const { category, date, url, title_jp, title_kr } = body;
 
+    const beforeNews = await prisma.vocaNews.findUnique({ where: { id: Number(id) } });
     const updatedNews = await prisma.vocaNews.update({
       where: { id: Number(id) },
       data: {
@@ -34,7 +35,7 @@ export async function PATCH(
     revalidateTag("voca-news");
     revalidatePath("/news");
 
-    await recordAudit(session.user, "update", "news", updatedNews.id, updatedNews.title_kr || updatedNews.title_jp);
+    await recordAudit(session.user, "update", "news", updatedNews.id, updatedNews.title_kr || updatedNews.title_jp, changedFieldsDetail(beforeNews, updatedNews, { category: "카테고리", date: "날짜", url: "URL", title_jp: "일본어 제목", title_kr: "한국어 제목" }));
     return NextResponse.json(updatedNews);
   } catch (error) {
     console.error("Error updating news:", error);

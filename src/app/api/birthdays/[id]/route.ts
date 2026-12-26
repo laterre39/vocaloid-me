@@ -12,7 +12,7 @@ import {
   TEXT_LIMITS,
 } from "@/lib/validation";
 import { softDeleteResources } from "@/lib/softDelete";
-import { recordAudit } from "@/lib/auditLog";
+import { changedFieldsDetail, recordAudit } from "@/lib/auditLog";
 
 // 생일 정보 수정
 export async function PATCH(
@@ -44,6 +44,7 @@ export async function PATCH(
       );
     }
 
+    const beforeBirthday = await prisma.vocaBirthday.findUnique({ where: { id: birthdayId } });
     const updatedBirthday = await prisma.vocaBirthday.update({
       where: { id: birthdayId },
       data: {
@@ -56,7 +57,7 @@ export async function PATCH(
     revalidateTag("voca-birthdays");
     revalidatePath("/", "layout"); // 모든 페이지의 푸터 갱신
 
-    await recordAudit(session.user, "update", "birthdays", updatedBirthday.id, updatedBirthday.name);
+    await recordAudit(session.user, "update", "birthdays", updatedBirthday.id, updatedBirthday.name, changedFieldsDetail(beforeBirthday, updatedBirthday, { name: "이름", date: "날짜", color: "색상" }));
     return NextResponse.json(updatedBirthday);
   } catch (error) {
     console.error("Error updating birthday:", error);

@@ -216,10 +216,11 @@ model VocaAuditLog {
   actor_id    String? // 행위자 유저 ID (auth_user.id)
   actor_name  String? // 행위자 이름 스냅샷
   actor_email String? // 행위자 이메일 스냅샷
-  action      String // delete | restore | purge
+  action      String // create | update | delete | restore | purge
   resource    String // picks | playlists | albums | events | news | birthdays | promoPopups | communities | sites
   resource_id Int? // 대상 행 ID
   label       String? // 대상 행 라벨 스냅샷
+  details     String? // 수정된 항목 이름·토글 상태 (값 전체는 저장하지 않음)
   created_at  DateTime @default(now()) // 기록 시각
 
   @@index([created_at])

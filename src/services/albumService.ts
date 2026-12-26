@@ -30,6 +30,9 @@ export interface AlbumDelegate {
   findFirst: (args: {
     orderBy: { order: 'desc' };
   }) => Promise<VocaAlbumRow | null>;
+  findUnique: (args: {
+    where: { id: number };
+  }) => Promise<VocaAlbumRow | null>;
   create: (args: {
     data: {
       vocadb_id: number;

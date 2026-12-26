@@ -67,7 +67,7 @@ export default function AuditLogManagementClient({
         return false;
       }
       if (!keyword) return true;
-      return [log.label, log.actorName, log.actorEmail]
+      return [log.label, log.details, log.actorName, log.actorEmail]
         .filter(Boolean)
         .some((value) => value!.toLowerCase().includes(keyword));
     });
@@ -166,7 +166,14 @@ export default function AuditLogManagementClient({
                         {RESOURCE_LABELS[log.resource] ?? log.resource}
                       </AdminBadge>
                     </td>
-                    <td>{log.label}</td>
+                    <td>
+                      {log.label}
+                      {log.details && (
+                        <span className="block text-[12.5px] text-[var(--muted)]">
+                          {log.details}
+                        </span>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -185,6 +192,9 @@ export default function AuditLogManagementClient({
                     </AdminBadge>
                   </>
                 ),
+                details: log.details
+                  ? [{ label: "변경 항목", value: log.details }]
+                  : undefined,
                 meta2: (
                   <span className="min-w-0 truncate">
                     {formatAdminDateTime(log.createdAt)}

@@ -11,7 +11,7 @@ import {
 } from "@/lib/validation";
 import { requirePermission } from "@/lib/adminAuth";
 import { softDeleteResources } from "@/lib/softDelete";
-import { recordAudit } from "@/lib/auditLog";
+import { changedFieldsDetail, recordAudit } from "@/lib/auditLog";
 import { getYouTubeVideoMeta } from "@/services/pickService";
 
 // 영상 수정
@@ -42,6 +42,7 @@ export async function PATCH(
       return NextResponse.json({ message: "코멘트가 너무 깁니다." }, { status: 400 });
     }
 
+    const beforePick = await prisma.vocaPick.findUnique({ where: { id: pickId } });
     const updatedPick = await prisma.vocaPick.update({
       where: { id: pickId },
       data: {
@@ -55,7 +56,7 @@ export async function PATCH(
     revalidatePath("/");
 
     const meta = await getYouTubeVideoMeta(updatedPick.video_id);
-    await recordAudit(session.user, "update", "picks", updatedPick.id, meta?.title ?? updatedPick.video_id);
+    await recordAudit(session.user, "update", "picks", updatedPick.id, meta?.title ?? updatedPick.video_id, changedFieldsDetail(beforePick, updatedPick, { video_id: "영상", comment: "코멘트" }));
     return NextResponse.json({
       ...updatedPick,
       title: meta?.title ?? null,

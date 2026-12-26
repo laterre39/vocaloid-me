@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ExternalLink } from "lucide-react";
 import Image from "next/image";
@@ -115,8 +115,32 @@ export default function ClassicManagementClient({
   }, [classics]);
   const featuredPeriod = periods.find((period) => period.isFeatured) ?? null;
   const featuredYears = [...new Set(periods.map((period) => period.year))];
+  // 선택했던 연도의 곡이 전부 삭제·이동하면 선택 상태가 사라진 기간을
+  // 가리킨 채 남아 연도 select·버튼·경고가 옛 값을 표시한다. 그런 선택은
+  // 버리고 현재 노출 기간(없으면 최신 기간)으로 되돌린다. 연도는 남아 있고
+  // 반대 반기만 비어 있는 경우는 사용자가 직접 고른 상태라 유지한다.
+  const validFeaturedPick =
+    featuredPick && featuredYears.includes(featuredPick.year)
+      ? featuredPick
+      : null;
   const featuredSelection: ClassicPeriod | null =
-    featuredPick ?? featuredPeriod ?? periods[0] ?? null;
+    validFeaturedPick ?? featuredPeriod ?? periods[0] ?? null;
+
+  // 곡이 있던 기간이 삭제·이동으로 사라졌는데 그 기간을 선택 중이었다면
+  // 선택을 초기화한다. (연도가 남아 있어 위 검사만으로는 걸러지지 않는 경우)
+  const prevPeriodKeysRef = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    const keys = new Set(periods.map((period) => classicPeriodKey(period)));
+    const prevKeys = prevPeriodKeysRef.current;
+    if (
+      featuredPick &&
+      prevKeys?.has(classicPeriodKey(featuredPick)) &&
+      !keys.has(classicPeriodKey(featuredPick))
+    ) {
+      setFeaturedPick(null);
+    }
+    prevPeriodKeysRef.current = keys;
+  }, [periods, featuredPick]);
   const featuredSelectionHasSongs =
     featuredSelection !== null &&
     periods.some(
@@ -144,6 +168,21 @@ export default function ClassicManagementClient({
     () => setSelectedIds(new Set()),
   );
   const selectedPeriod = parseClassicPeriodKey(list.filter);
+
+  // 필터로 고른 기간의 곡이 전부 사라지면 전체 기간으로 되돌린다.
+  // 그러지 않으면 필터 버튼에 없는 기간이 선택된 채 빈 목록만 남는다.
+  const listFilter = list.filter;
+  const setListFilter = list.setFilter;
+  useEffect(() => {
+    if (
+      listFilter !== "전체" &&
+      !periods.some((period) => classicPeriodKey(period) === listFilter)
+    ) {
+      setListFilter("전체");
+    }
+    // setListFilter는 렌더마다 새로 만들어져 의존성에서 제외한다.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [listFilter, periods]);
 
   const isAllSelected =
     list.pageRows.length > 0 &&

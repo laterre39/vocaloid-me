@@ -210,9 +210,11 @@ export default async function Home() {
         </section>
       )}
 
-      {/* 추천 플레이리스트: 추천(isSlider) 플레이리스트가 있을 때만 표시 */}
+      {/* 추천 플레이리스트: 추천(isSlider) 플레이리스트가 있을 때만 표시.
+          시즌·소개 민트 밴드 사이 리듬을 위해 옅은 민트 틴트 밴드를 깐다.
+          카드 배경(--bg)이 틴트 위에서 구분된다. */}
       {featuredPlaylists.length > 0 && (
-        <section className="border-t border-[var(--line)]">
+        <section className="bg-[var(--panel-soft)]">
           <div className="site-container py-12 md:py-16">
             <Reveal>
               <SectionHeader

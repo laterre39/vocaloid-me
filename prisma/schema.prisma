@@ -177,7 +177,7 @@ model VocaRankingSnapshot {
 
 model VocaAlbum {
   id             Int       @id @default(autoincrement()) // 큐레이션 식별자 (PK)
-  vocadb_id      Int       @unique // VocaDB 앨범 ID
+  vocadb_id      Int?      @unique // VocaDB 앨범 ID (null이면 직접 등록)
   comment        String? // 큐레이터 추천 코멘트 (한국어)
   is_featured    Boolean   @default(false) // 메인 위젯 노출 여부
   order          Int       @default(0) // 표시 순서

@@ -367,3 +367,15 @@ describe('selectAlbumLinkCandidates', () => {
     assert.equal(albumLinkCategoryLabel('Other'), '기타');
   });
 });
+
+import { albumAnchorId } from '../src/lib/albumAnchor.ts';
+
+describe('albumAnchorId', () => {
+  it('VocaDB 앨범은 기존 앵커를 유지한다', () => {
+    assert.equal(albumAnchorId(3, 132), 'album-132');
+  });
+  it('직접 등록 앨범은 내부 id 앵커로 충돌을 피한다', () => {
+    assert.equal(albumAnchorId(132, null), 'album-manual-132');
+    assert.notEqual(albumAnchorId(132, null), albumAnchorId(1, 132));
+  });
+});

@@ -5,6 +5,7 @@ import {
   getAlbumDelegate,
   getVocaAlbums,
   isMissingAlbumColumnError,
+  isVocadbIdNotNullError,
 } from "@/services/albumService";
 import { hasAlbumEditValues, parseAlbumEditBody } from "@/lib/albumEdit";
 import { requirePermission } from "@/lib/adminAuth";
@@ -20,11 +21,16 @@ async function requireAdmin() {
 }
 
 function parseAlbumBody(body: Record<string, unknown>) {
-  const vocadbId = Number(body.vocadbId);
+  // vocadbId가 null/빈 값이면 VocaDB에 없는 앨범의 직접 등록이다.
+  const vocadbId =
+    body.vocadbId === null || body.vocadbId === undefined || body.vocadbId === ""
+      ? null
+      : Number(body.vocadbId);
   if (
-    !Number.isInteger(vocadbId) ||
-    vocadbId <= 0 ||
-    vocadbId > 2_147_483_647 ||
+    (vocadbId !== null &&
+      (!Number.isInteger(vocadbId) ||
+        vocadbId <= 0 ||
+        vocadbId > 2_147_483_647)) ||
     !isOptionalBoundedString(body.comment, TEXT_LIMITS.comment)
   ) {
     return null;
@@ -117,6 +123,13 @@ export async function POST(request: NextRequest) {
         { status: 400 },
       );
     }
+    // 직접 등록은 저장값만으로 표시되므로 제목이 필수다.
+    if (parsed.vocadbId === null && !edit?.title) {
+      return NextResponse.json(
+        { message: "직접 등록 앨범은 제목을 입력해 주세요." },
+        { status: 400 },
+      );
+    }
     let order = parsed.order;
     if (order === undefined) {
       const last = await delegate.findFirst({ orderBy: { order: "desc" } });
@@ -134,6 +147,16 @@ export async function POST(request: NextRequest) {
         data: { ...baseData, ...(edit ?? {}) },
       });
     } catch (error) {
+      // vocadb_id NOT NULL이 남은 DB에서는 직접 등록만 막고 SQL을 안내한다.
+      if (parsed.vocadbId === null && isVocadbIdNotNullError(error)) {
+        return NextResponse.json(
+          {
+            message:
+              '직접 등록하려면 DB에서 먼저 실행해 주세요: ALTER TABLE "voca_album" ALTER COLUMN "vocadb_id" DROP NOT NULL;',
+          },
+          { status: 500 },
+        );
+      }
       // 수정본 컬럼 마이그레이션 전: 값이 있으면 SQL 실행을 안내하고,
       // 값이 없으면 기존 컬럼만으로 등록한다.
       if (!isMissingAlbumColumnError(error)) throw error;

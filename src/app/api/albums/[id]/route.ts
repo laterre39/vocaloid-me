@@ -3,6 +3,7 @@ import { revalidateTag, revalidatePath } from "next/cache";
 import {
   getAlbumDelegate,
   isMissingAlbumColumnError,
+  isVocadbIdNotNullError,
 } from "@/services/albumService";
 import { hasAlbumEditValues, parseAlbumEditBody } from "@/lib/albumEdit";
 import { requirePermission } from "@/lib/adminAuth";
@@ -47,11 +48,20 @@ export async function PUT(
       return NextResponse.json({ message: "잘못된 항목입니다." }, { status: 400 });
     }
     const body = await request.json();
-    const vocadbId = Number(body.vocadbId);
+    // vocadbId null/빈 값은 직접 등록 앨범. 키 자체가 없으면 기존 값을 유지한다
+    // (추천 노출 토글처럼 일부만 보내는 호출 대비).
+    const vocadbId =
+      body.vocadbId === undefined
+        ? undefined
+        : body.vocadbId === null || body.vocadbId === ""
+          ? null
+          : Number(body.vocadbId);
     if (
-      !Number.isInteger(vocadbId) ||
-      vocadbId <= 0 ||
-      vocadbId > 2_147_483_647 ||
+      (vocadbId !== undefined &&
+        vocadbId !== null &&
+        (!Number.isInteger(vocadbId) ||
+          vocadbId <= 0 ||
+          vocadbId > 2_147_483_647)) ||
       !isOptionalBoundedString(body.comment, TEXT_LIMITS.comment)
     ) {
       return NextResponse.json(
@@ -78,8 +88,14 @@ export async function PUT(
     if (edit && "error" in edit) {
       return NextResponse.json({ message: edit.error }, { status: 400 });
     }
+    if (vocadbId === null && edit && !edit.title) {
+      return NextResponse.json(
+        { message: "직접 등록 앨범은 제목을 입력해 주세요." },
+        { status: 400 },
+      );
+    }
     const baseData = {
-      vocadb_id: vocadbId,
+      ...(vocadbId !== undefined ? { vocadb_id: vocadbId } : {}),
       comment:
         typeof body.comment === "string" && body.comment.trim()
           ? body.comment.trim()
@@ -95,6 +111,15 @@ export async function PUT(
         data: { ...baseData, ...(edit ?? {}) },
       });
     } catch (error) {
+      if (vocadbId === null && isVocadbIdNotNullError(error)) {
+        return NextResponse.json(
+          {
+            message:
+              '직접 등록하려면 DB에서 먼저 실행해 주세요: ALTER TABLE "voca_album" ALTER COLUMN "vocadb_id" DROP NOT NULL;',
+          },
+          { status: 500 },
+        );
+      }
       if (!isMissingAlbumColumnError(error)) throw error;
       if (edit && hasAlbumEditValues(edit)) {
         return NextResponse.json(

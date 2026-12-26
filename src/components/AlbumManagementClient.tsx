@@ -36,7 +36,7 @@ import { albumLinkCategoryLabel } from "@/lib/albumLinks";
 
 export interface AlbumRow {
   id: number;
-  vocadb_id: number;
+  vocadb_id: number | null;
   comment: string | null;
   is_featured: boolean;
   order: number;
@@ -84,8 +84,12 @@ interface SearchResult {
 
 const checkboxClass = "h-6 w-6 cursor-pointer";
 
-const albumLabel = (album: Pick<AlbumRow, "name" | "vocadb_id">) =>
-  album.name?.trim() || `VocaDB #${album.vocadb_id}`;
+const albumLabel = (
+  album: Pick<AlbumRow, "name" | "title" | "vocadb_id">,
+) =>
+  album.name?.trim() ||
+  album.title?.trim() ||
+  (album.vocadb_id != null ? `VocaDB #${album.vocadb_id}` : "제목 없는 앨범");
 
 /**
  * 스크롤 가능한 선택 목록.
@@ -266,6 +270,8 @@ export default function AlbumManagementClient({
     Array<{ description: string; url: string }>
   >([]);
   const [detailLoading, setDetailLoading] = useState(false);
+  // 등록 방식: VocaDB 검색 또는 직접 입력(VocaDB에 없는 앨범).
+  const [mode, setMode] = useState<"vocadb" | "manual">("vocadb");
   const [reloadConfirm, setReloadConfirm] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -282,7 +288,7 @@ export default function AlbumManagementClient({
 
   const list = useAdminList(
     albums,
-    (album) => `${album.name ?? ""} ${album.artistString ?? ""} #${album.vocadb_id} ${album.vocadb_id} ${album.comment ?? ""}`,
+    (album) => `${album.name ?? ""} ${album.title ?? ""} ${album.artistString ?? ""} ${album.artist ?? ""} ${album.vocadb_id != null ? `#${album.vocadb_id} ${album.vocadb_id}` : "직접 등록"} ${album.comment ?? ""}`,
     (album, filter) => {
       if (filter === "추천 노출") return album.is_featured;
       if (filter === "미노출") return !album.is_featured;
@@ -467,6 +473,7 @@ export default function AlbumManagementClient({
 
   const openCreate = () => {
     setEditing(null);
+    setMode("vocadb");
     setForm({
       vocadbId: "",
       label: "",
@@ -495,11 +502,15 @@ export default function AlbumManagementClient({
 
   const openEdit = (album: AlbumRow) => {
     setEditing(album);
+    const manual = album.vocadb_id == null;
+    setMode(manual ? "manual" : "vocadb");
     setForm({
-      vocadbId: String(album.vocadb_id),
-      label: album.name
-        ? `${album.name}${album.artistString ? ` — ${album.artistString}` : ""}`
-        : `VocaDB #${album.vocadb_id}`,
+      vocadbId: manual ? "" : String(album.vocadb_id),
+      label: manual
+        ? "직접 등록 앨범"
+        : album.name
+          ? `${album.name}${album.artistString ? ` — ${album.artistString}` : ""}`
+          : `VocaDB #${album.vocadb_id}`,
       comment: album.comment ?? "",
       isFeatured: album.is_featured,
       order: String(album.order),
@@ -517,12 +528,22 @@ export default function AlbumManagementClient({
     setAllLinks([]);
     setSelectedLinks(new Set());
     setCustomLinks((album.purchase_links ?? []).map((link) => ({ ...link })));
-    void loadDetail(
-      album.vocadb_id,
-      false,
-      album.tracks ?? null,
-      album.purchase_links ?? null,
-    );
+    if (manual) {
+      // 직접 등록 앨범은 저장된 트랙을 직접 추가 행으로 옮긴다.
+      setCustomTracks(
+        (album.tracks ?? []).map((track) => ({
+          name: track.name,
+          length: formatTrackLength(track.lengthSeconds),
+        })),
+      );
+    } else if (album.vocadb_id != null) {
+      void loadDetail(
+        album.vocadb_id,
+        false,
+        album.tracks ?? null,
+        album.purchase_links ?? null,
+      );
+    }
     setResults([]);
     setQuery("");
     setError(null);
@@ -554,9 +575,16 @@ export default function AlbumManagementClient({
   };
 
   const save = async () => {
-    const vocadbId = Number(form.vocadbId);
-    if (!Number.isInteger(vocadbId) || vocadbId <= 0) {
+    const vocadbId = mode === "manual" ? null : Number(form.vocadbId);
+    if (
+      vocadbId !== null &&
+      (!Number.isInteger(vocadbId) || vocadbId <= 0)
+    ) {
       setError("앨범을 검색해 선택하거나 VocaDB ID를 입력해 주세요.");
+      return;
+    }
+    if (mode === "manual" && !form.title.trim()) {
+      setError("직접 등록 앨범은 제목을 입력해 주세요.");
       return;
     }
     setSaving(true);
@@ -798,7 +826,10 @@ export default function AlbumManagementClient({
         items={featuredAlbums.map((album) => ({
           id: album.id,
           title: albumLabel(album),
-          subtitle: album.artistString || `#${album.vocadb_id}`,
+          subtitle:
+          album.artistString ||
+          album.artist ||
+          (album.vocadb_id != null ? `#${album.vocadb_id}` : "직접 등록"),
           badge: "추천",
           thumbnailUrl: album.coverUrl,
         }))}
@@ -817,7 +848,7 @@ export default function AlbumManagementClient({
     <div>
       <AdminPageHead
         title="앨범"
-        description="VocaDB 앨범 ID와 추천 코멘트를 등록합니다. 추천 지정 앨범 중 순서 기준 앞 4장이 메인에, 앞 5장이 앨범 페이지 쇼케이스에 표시됩니다."
+        description="VocaDB 앨범 또는 직접 입력한 앨범과 추천 코멘트를 등록합니다. 추천 지정 앨범 중 순서 기준 앞 4장이 메인에, 앞 5장이 앨범 페이지 쇼케이스에 표시됩니다."
         addLabel="앨범 등록"
         onAdd={openCreate}
       >
@@ -905,16 +936,27 @@ export default function AlbumManagementClient({
                           />
                         )}
                         <div className="min-w-0">
-                          <a
-                            href={`https://vocadb.net/Al/${album.vocadb_id}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="line-clamp-2 font-medium leading-snug transition-colors hover:text-[var(--accent)] hover:underline"
-                          >
-                            {albumLabel(album)}
-                          </a>
+                          {album.vocadb_id != null ? (
+                            <a
+                              href={`https://vocadb.net/Al/${album.vocadb_id}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="line-clamp-2 font-medium leading-snug transition-colors hover:text-[var(--accent)] hover:underline"
+                            >
+                              {albumLabel(album)}
+                            </a>
+                          ) : (
+                            <span className="line-clamp-2 font-medium leading-snug">
+                              {albumLabel(album)}
+                            </span>
+                          )}
                           <p className="mt-1 truncate text-xs text-[var(--muted)]">
-                            {[album.artistString, `#${album.vocadb_id}`]
+                            {[
+                              album.artistString || album.artist,
+                              album.vocadb_id != null
+                                ? `#${album.vocadb_id}`
+                                : "직접 등록",
+                            ]
                               .filter(Boolean)
                               .join(" · ")}
                           </p>
@@ -975,7 +1017,11 @@ export default function AlbumManagementClient({
                 ),
                 meta2: (
                   <span className="min-w-0 truncate">
-                    {album.artistString || `VocaDB #${album.vocadb_id}`}
+                    {album.artistString ||
+                      album.artist ||
+                      (album.vocadb_id != null
+                        ? `VocaDB #${album.vocadb_id}`
+                        : "직접 등록")}
                   </span>
                 ),
                 checked: selectedIds.has(album.id),
@@ -1003,19 +1049,21 @@ export default function AlbumManagementClient({
                     ? [{ label: "아티스트", value: album.artistString }]
                     : []),
                   { label: "순서", value: album.order },
-                  {
-                    label: "VocaDB ID",
-                    value: (
-                      <a
-                        href={`https://vocadb.net/Al/${album.vocadb_id}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="font-mono text-[var(--accent)] hover:underline"
-                      >
-                        #{album.vocadb_id}
-                      </a>
-                    ),
-                  },
+                  album.vocadb_id != null
+                    ? {
+                        label: "VocaDB ID",
+                        value: (
+                          <a
+                            href={`https://vocadb.net/Al/${album.vocadb_id}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-mono text-[var(--accent)] hover:underline"
+                          >
+                            #{album.vocadb_id}
+                          </a>
+                        ),
+                      }
+                    : { label: "등록 방식", value: "직접 등록" },
                 ],
               }))}
             />
@@ -1032,10 +1080,68 @@ export default function AlbumManagementClient({
       <AdminFormModal
         open={isModalOpen}
         title={editing ? "앨범 수정" : "앨범 등록"}
-        description="VocaDB에서 불러온 정보를 수정해 저장할 수 있습니다. 저장한 수정본은 VocaDB 원본이 바뀌어도 유지됩니다."
+        description={
+          mode === "manual"
+            ? "VocaDB에 없는 앨범을 직접 입력해 등록합니다. 제목만 필수이고 나머지는 선택입니다."
+            : "VocaDB에서 불러온 정보를 수정해 저장할 수 있습니다. 저장한 수정본은 VocaDB 원본이 바뀌어도 유지됩니다."
+        }
         onClose={() => setIsModalOpen(false)}
         wide
       >
+        <div
+          className="mb-4 grid grid-cols-2 gap-1 rounded-full border-[1.5px] border-[var(--line)] p-1"
+          role="tablist"
+          aria-label="앨범 등록 방식"
+        >
+          {(
+            [
+              ["vocadb", "VocaDB에서 가져오기"],
+              ["manual", "직접 등록"],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              role="tab"
+              aria-selected={mode === value}
+              onClick={() => {
+                setMode(value);
+                setError(null);
+                if (value === "manual") {
+                  // 선택해 둔 VocaDB 트랙·링크는 직접 추가 행으로 옮겨 잃지 않게 한다.
+                  setCustomTracks((prev) => [
+                    ...allTracks
+                      .filter((_, index) => selectedTracks.has(index))
+                      .map((track) => ({
+                        name: track.name,
+                        length: formatTrackLength(track.lengthSeconds),
+                      })),
+                    ...prev,
+                  ]);
+                  setCustomLinks((prev) => [
+                    ...allLinks
+                      .filter((_, index) => selectedLinks.has(index))
+                      .map(({ description, url }) => ({ description, url })),
+                    ...prev,
+                  ]);
+                  setAllTracks([]);
+                  setSelectedTracks(new Set());
+                  setAllLinks([]);
+                  setSelectedLinks(new Set());
+                }
+              }}
+              className={`min-h-10 rounded-full px-3 text-sm font-bold transition-colors ${
+                mode === value
+                  ? "bg-[var(--ink)] text-[var(--bg)]"
+                  : "text-[var(--muted)] hover:text-[var(--ink)]"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        {mode === "vocadb" && (
+          <>
         <AdminField label="VocaDB 앨범 검색" hint="검색 결과가 없으면 ID를 직접 입력하세요" htmlFor="album-search-query">
           <div className="flex gap-2">
             <input
@@ -1125,7 +1231,8 @@ export default function AlbumManagementClient({
             className="admin-input"
           />
         </AdminField>
-
+          </>
+        )}
 
         <div className="mt-4 flex items-stretch gap-3 sm:gap-4">
           {form.coverUrl ? (
@@ -1146,11 +1253,11 @@ export default function AlbumManagementClient({
             </div>
           )}
           <div className="grid min-w-0 flex-1 content-between gap-2 [&>*]:mt-0">
-            <AdminField label="앨범 제목">
+            <AdminField label="앨범 제목" hint={mode === "manual" ? "(필수)" : undefined}>
               <input
                 value={form.title}
                 onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
-                placeholder="VocaDB에서 불러온 제목"
+                placeholder={mode === "manual" ? "앨범 제목" : "VocaDB에서 불러온 제목"}
                 className="admin-input"
               />
             </AdminField>
@@ -1203,7 +1310,9 @@ export default function AlbumManagementClient({
         >
           {allTracks.length === 0 ? (
             <p className="text-sm text-[var(--muted)]">
-              앨범을 선택하면 VocaDB 트랙 목록이 표시됩니다.
+              {mode === "manual"
+                ? "아래에서 추천 트랙을 직접 추가하세요."
+                : "앨범을 선택하면 VocaDB 트랙 목록이 표시됩니다."}
             </p>
           ) : (
             <ScrollableList>
@@ -1243,7 +1352,7 @@ export default function AlbumManagementClient({
           )}
           <div className="mt-3 grid gap-2">
             <p className="text-[13px] font-bold text-[var(--muted)]">
-              목록에 없는 곡 직접 추가
+              {mode === "manual" ? "추천 트랙 직접 추가" : "목록에 없는 곡 직접 추가"}
             </p>
             {customTracks.map((track, index) => (
               <div key={index} className="flex min-w-0 flex-wrap gap-2 sm:flex-nowrap">
@@ -1338,7 +1447,9 @@ export default function AlbumManagementClient({
         >
           {allLinks.length === 0 ? (
             <p className="text-sm text-[var(--muted)]">
-              앨범을 선택하면 VocaDB 링크 목록이 표시됩니다.
+              {mode === "manual"
+                ? "아래에서 링크를 직접 추가하세요."
+                : "앨범을 선택하면 VocaDB 링크 목록이 표시됩니다."}
             </p>
           ) : (
             <ScrollableList maxHeightClass="max-h-48">
@@ -1391,7 +1502,7 @@ export default function AlbumManagementClient({
           )}
           <div className="mt-3 grid gap-2">
             <p className="text-[13px] font-bold text-[var(--muted)]">
-              목록에 없는 링크 직접 추가
+              {mode === "manual" ? "링크 직접 추가" : "목록에 없는 링크 직접 추가"}
             </p>
             {customLinks.map((link, index) => (
               <div key={index} className="flex min-w-0 gap-2">
@@ -1482,14 +1593,18 @@ export default function AlbumManagementClient({
 
         <AdminError error={error} />
         <div className="mt-6 flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setReloadConfirm(true)}
-            disabled={detailLoading || !form.vocadbId}
-            className="admin-btn mr-auto"
-          >
-            {detailLoading ? "불러오는 중…" : "VocaDB에서 다시 불러오기"}
-          </button>
+          {mode === "vocadb" ? (
+            <button
+              type="button"
+              onClick={() => setReloadConfirm(true)}
+              disabled={detailLoading || !form.vocadbId}
+              className="admin-btn mr-auto"
+            >
+              {detailLoading ? "불러오는 중…" : "VocaDB에서 다시 불러오기"}
+            </button>
+          ) : (
+            <span className="mr-auto" />
+          )}
           <button
             type="button"
             onClick={() => setIsModalOpen(false)}

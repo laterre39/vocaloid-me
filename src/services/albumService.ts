@@ -6,6 +6,7 @@ import {
   resolveAlbumArtist,
   type AlbumArtistEntry,
 } from '@/lib/albumArtist';
+import { albumAnchorId } from '@/lib/albumAnchor';
 import {
   selectAlbumLinkCandidates,
   type AlbumLinkCandidate,
@@ -28,7 +29,7 @@ export type { AlbumLinkCandidate };
 
 export interface VocaAlbumRow {
   id: number;
-  vocadb_id: number;
+  vocadb_id: number | null;
   comment: string | null;
   is_featured: boolean;
   order: number;
@@ -63,7 +64,7 @@ export interface AlbumDelegate {
   }) => Promise<VocaAlbumRow | null>;
   create: (args: {
     data: {
-      vocadb_id: number;
+      vocadb_id: number | null;
       comment: string | null;
       is_featured: boolean;
       order: number;
@@ -72,7 +73,7 @@ export interface AlbumDelegate {
   update: (args: {
     where: { id: number };
     data: {
-      vocadb_id?: number;
+      vocadb_id?: number | null;
       comment?: string | null;
       is_featured?: boolean;
       order?: number;
@@ -89,6 +90,14 @@ export function isMissingAlbumColumnError(error: unknown): boolean {
   return /column .* does not exist|does not exist in the current database/i.test(
     message,
   );
+}
+
+/** vocadb_id NOT NULL 제약이 아직 남은 DB인지 판정한다 (직접 등록 전 SQL 필요). */
+export function isVocadbIdNotNullError(error: unknown): boolean {
+  const code = (error as { code?: unknown })?.code;
+  if (code === 'P2011') return true;
+  const message = error instanceof Error ? error.message : '';
+  return /vocadb_id.*not.?null|null constraint.*vocadb_id/i.test(message);
 }
 
 const LEGACY_ALBUM_SELECT = {
@@ -139,7 +148,9 @@ export interface AlbumLink {
 
 export interface CuratedAlbum {
   id: number;
-  vocadbId: number;
+  vocadbId: number | null;
+  /** 앨범 페이지 앵커 ID (직접 등록은 내부 id 기반). */
+  anchorId: string;
   name: string;
   artistString: string;
   coverUrl: string | null;
@@ -414,6 +425,7 @@ function mapAlbum(
   return {
     id: row.id,
     vocadbId: row.vocadb_id,
+    anchorId: albumAnchorId(row.id, row.vocadb_id),
     name,
     artistString: resolveAlbumArtist({
       stored: row.artist,
@@ -478,7 +490,10 @@ export async function getVocaAlbums(): Promise<CuratedAlbum[]> {
           chunk.map(async (row) => {
             let data: VocaDbAlbumResponse | null = null;
             try {
-              data = await getVocaDbAlbumData(row.vocadb_id);
+              // 직접 등록 앨범은 저장값만으로 표시한다.
+              if (row.vocadb_id != null) {
+                data = await getVocaDbAlbumData(row.vocadb_id);
+              }
             } catch (error) {
               // 일시 실패한 앨범은 수정본이 있으면 그 값으로 표시한다.
               console.error(

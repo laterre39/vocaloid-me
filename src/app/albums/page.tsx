@@ -44,7 +44,7 @@ export default async function AlbumsPage() {
           <div className="mt-6 grid gap-5 md:grid-cols-2">
             {featured[0] && (
               <a
-                href={`#album-${featured[0].vocadbId}`}
+                href={`#${featured[0].anchorId}`}
                 className="group relative block overflow-hidden rounded-2xl ring-[1.5px] ring-black/10 dark:ring-white/10"
               >
                 {featured[0].coverUrl ? (
@@ -81,7 +81,7 @@ export default async function AlbumsPage() {
             <ul className="grid grid-cols-2 gap-4 sm:gap-5">
               {featured.slice(1).map((album) => (
                 <li key={album.id}>
-                  <a href={`#album-${album.vocadbId}`} className="group block">
+                  <a href={`#${album.anchorId}`} className="group block">
                     {album.coverUrl ? (
                       <Image
                         unoptimized

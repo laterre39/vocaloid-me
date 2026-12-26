@@ -134,7 +134,7 @@ export default async function Home() {
                 {featuredAlbums.map((album) => (
                   <li key={album.id}>
                     <Link
-                      href={`/albums#album-${album.vocadbId}`}
+                      href={`/albums#${album.anchorId}`}
                       className="group block"
                     >
                       {album.coverUrl ? (

@@ -29,7 +29,8 @@ function releaseLabel(album: CuratedAlbum): string {
 
 /**
  * 앨범 목록 (페이지당 10개).
- * 추천 쇼케이스 앵커(#album-{vocadbId})가 다른 페이지의 앨범을 가리키면
+ * 추천 쇼케이스 앵커(#album-{vocadbId} 또는 직접 등록 #album-manual-{id})가
+ * 다른 페이지의 앨범을 가리키면
  * 해당 페이지로 전환한 뒤 그 앨범 위치로 스크롤한다.
  */
 export function AlbumListClient({ albums }: { albums: CuratedAlbum[] }) {
@@ -61,11 +62,11 @@ export function AlbumListClient({ albums }: { albums: CuratedAlbum[] }) {
   );
 
   const goToAlbum = useCallback(
-    (vocadbId: number, mode: 'push' | 'replace' = 'replace') => {
-      const index = albums.findIndex((album) => album.vocadbId === vocadbId);
+    (anchorId: string, mode: 'push' | 'replace' = 'replace') => {
+      const index = albums.findIndex((album) => album.anchorId === anchorId);
       if (index < 0) return false;
       const targetPage = Math.floor(index / ITEMS_PER_PAGE) + 1;
-      const elementId = `album-${vocadbId}`;
+      const elementId = anchorId;
       if (targetPage === effectivePage) {
         document.getElementById(elementId)?.scrollIntoView();
       } else {
@@ -98,8 +99,8 @@ export function AlbumListClient({ albums }: { albums: CuratedAlbum[] }) {
   goToAlbumRef.current = goToAlbum;
   useEffect(() => {
     const syncFromHash = () => {
-      const match = window.location.hash.match(/^#album-(\d+)$/);
-      if (match) goToAlbumRef.current(Number(match[1]));
+      const match = window.location.hash.match(/^#(album-(?:manual-)?\d+)$/);
+      if (match) goToAlbumRef.current(match[1]);
     };
     syncFromHash();
     window.addEventListener('hashchange', syncFromHash);
@@ -113,9 +114,11 @@ export function AlbumListClient({ albums }: { albums: CuratedAlbum[] }) {
         'a[href^="#album-"]',
       );
       if (!anchor) return;
-      const match = anchor.getAttribute('href')?.match(/^#album-(\d+)$/);
+      const match = anchor
+        .getAttribute('href')
+        ?.match(/^#(album-(?:manual-)?\d+)$/);
       if (!match) return;
-      if (goToAlbum(Number(match[1]), 'push')) {
+      if (goToAlbum(match[1], 'push')) {
         event.preventDefault();
       }
     };
@@ -150,7 +153,7 @@ export function AlbumListClient({ albums }: { albums: CuratedAlbum[] }) {
           {paginatedAlbums.map((album) => (
             <li
               key={album.id}
-              id={`album-${album.vocadbId}`}
+              id={album.anchorId}
               className="grid scroll-mt-24 grid-cols-[96px_minmax(0,1fr)] gap-4 border-t border-[var(--line)] py-6 first:border-t-0 first:pt-0 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6"
             >
               {album.coverUrl ? (

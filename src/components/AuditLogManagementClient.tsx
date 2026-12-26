@@ -26,12 +26,14 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   delete: "삭제",
   restore: "복구",
   purge: "영구 삭제",
+  "cache-clear": "캐시 비우기",
 };
 
 const AUDIT_ACTION_TONES: Record<string, "warn" | "mint" | "danger"> = {
   delete: "warn",
   restore: "mint",
   purge: "danger",
+  "cache-clear": "warn",
 };
 
 interface AuditLogManagementClientProps {

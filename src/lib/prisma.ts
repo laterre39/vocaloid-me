@@ -3,7 +3,7 @@ import { Pool } from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
 
 /**
- * 콘텐츠 9개 모델 전역 소프트 삭제.
+ * 콘텐츠 10개 모델 전역 소프트 삭제.
  *
  * - 조회/집계/수정: where에 deleted_at이 없으면 deleted_at: null을 주입해
  *   소프트 삭제된 행을 기본적으로 숨긴다. 휴지통·복구처럼 삭제된 행을
@@ -34,6 +34,7 @@ const SOFT_DELETE_DELEGATES = new Set([
   "vocaPlaylist",
   "vocaAlbum",
   "vocaPromoPopup",
+  "vocaClassic",
 ]);
 
 /** 모델별 unique 필드 (create 충돌 시 소프트 삭제 행을 찾는 키) */

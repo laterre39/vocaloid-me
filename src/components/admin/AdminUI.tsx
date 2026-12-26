@@ -185,6 +185,23 @@ export function AdminPager({
   onPageChange: (page: number) => void;
 }) {
   if (totalPages <= 1) return null;
+  // 페이지 전환 후 목록 상단으로 스크롤한다. 새 목록이 렌더된 뒤에
+  // 스크롤해야 높이 변화로 취소되지 않는다.
+  const goToPage = (nextPage: number) => {
+    if (nextPage === page) return;
+    onPageChange(nextPage);
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        const reduceMotion = window.matchMedia(
+          "(prefers-reduced-motion: reduce)",
+        ).matches;
+        document.getElementById("admin-main-content")?.scrollIntoView({
+          behavior: reduceMotion ? "auto" : "smooth",
+          block: "start",
+        });
+      });
+    });
+  };
   const pages = Array.from({ length: totalPages }, (_, i) => i + 1);
   const btn =
     "grid h-10 w-10 place-items-center rounded-full border-[1.5px] border-[var(--line)] bg-[var(--card)] text-sm font-semibold text-[var(--muted)] transition-colors hover:border-miku-400 hover:text-[var(--accent)] disabled:opacity-35 disabled:hover:border-[var(--line)] disabled:hover:text-[var(--muted)]";
@@ -194,7 +211,7 @@ export function AdminPager({
         type="button"
         className={btn}
         disabled={page === 1}
-        onClick={() => onPageChange(page - 1)}
+        onClick={() => goToPage(page - 1)}
         aria-label="이전 페이지"
       >
         <ChevronLeft className="h-4 w-4" aria-hidden />
@@ -203,7 +220,7 @@ export function AdminPager({
         <button
           key={p}
           type="button"
-          onClick={() => onPageChange(p)}
+          onClick={() => goToPage(p)}
           aria-current={p === page ? "page" : undefined}
           className={
             p === page
@@ -218,7 +235,7 @@ export function AdminPager({
         type="button"
         className={btn}
         disabled={page === totalPages}
-        onClick={() => onPageChange(page + 1)}
+        onClick={() => goToPage(page + 1)}
         aria-label="다음 페이지"
       >
         <ChevronRight className="h-4 w-4" aria-hidden />
@@ -975,12 +992,9 @@ export function AdminField({
   const generatedId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const labelClassName =
     "mb-[7px] block text-[13px] font-bold text-[var(--ink)]";
-  const labelContent = (
-    <>
-      {label}
-      {hint && <span className="ml-1.5 font-medium text-[var(--muted)]">{hint}</span>}
-    </>
-  );
+  // 설명(hint)은 라벨 옆이 아니라 입력란 아래에 둔다. 라벨 옆에 두면
+  // 설명이 길 때 줄바꿈돼 한 줄 두 칸 배치에서 입력란 높이가 어긋난다.
+  const labelContent = <>{label}</>;
 
   // 자식이 단일 입력 요소면 id를 심어 label htmlFor와 연결한다.
   // (라벨 클릭 시 입력란으로 이동하고 스크린리더 이름이 붙는다.)
@@ -1000,7 +1014,7 @@ export function AdminField({
   }
 
   return (
-    <div className="mt-4">
+    <div className="mt-4 min-w-0">
       {targetId ? (
         <label htmlFor={targetId} className={labelClassName}>
           {labelContent}
@@ -1011,6 +1025,11 @@ export function AdminField({
         <span className={labelClassName}>{labelContent}</span>
       )}
       {content}
+      {hint && (
+        <p className="mt-1.5 text-xs leading-relaxed text-[var(--muted)]">
+          {hint}
+        </p>
+      )}
     </div>
   );
 }

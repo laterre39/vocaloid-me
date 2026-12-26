@@ -1,6 +1,6 @@
 /**
  * 랭킹 스냅샷 저장 Cron API.
- * vercel.json crons에서 매일 자정(KST)에 호출되며, 신곡/전체 랭킹 순서를
+ * vercel.json crons에서 매일 자정(KST)에 호출되며, 신곡 랭킹 순서를
  * DB에 저장해 다음 날 순위 변동(▲▼) 비교 기준으로 쓴다.
  * 인증은 기존 cron 패턴대로 Authorization: Bearer ${CRON_SECRET}.
  */
@@ -20,28 +20,18 @@ export async function GET(request: NextRequest) {
 
   try {
     const capturedAt = new Date();
-    const [recent, all] = await Promise.all([
-      fetchVocaDbRanking('recent'),
-      fetchVocaDbRanking('all'),
-    ]);
-
-    const [recentCount, allCount] = await Promise.all([
-      saveRankingSnapshot(
-        'recent',
-        recent.map((song) => song.id),
-        capturedAt,
-      ),
-      saveRankingSnapshot(
-        'all',
-        all.map((song) => song.id),
-        capturedAt,
-      ),
-    ]);
+    // 시즌 랭킹은 어드민 등록 방식으로 바뀌어 전체 랭킹 스냅샷은 저장하지 않는다.
+    const recent = await fetchVocaDbRanking('recent');
+    const recentCount = await saveRankingSnapshot(
+      'recent',
+      recent.map((song) => song.id),
+      capturedAt,
+    );
 
     return NextResponse.json({
       success: true,
       capturedAt: capturedAt.toISOString(),
-      counts: { recent: recentCount, all: allCount },
+      counts: { recent: recentCount },
     });
   } catch (error) {
     // 마이그레이션 미적용 시 여기로 온다. 사이트 본 기능에는 영향이 없다.

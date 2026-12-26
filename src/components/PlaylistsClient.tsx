@@ -63,8 +63,21 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
     effectivePage * ITEMS_PER_PAGE,
   );
 
+  // 페이지 전환 스크롤은 새 목록이 렌더된 뒤에 해야 한다. 클릭 핸들러에서
+  // 바로 smooth 스크롤을 시작하면 목록 교체로 높이가 바뀌며 취소된다.
+  const pendingPageScrollRef = useRef(false);
+  useEffect(() => {
+    if (!pendingPageScrollRef.current) return;
+    pendingPageScrollRef.current = false;
+    document
+      .getElementById('bocalo-ply-section')
+      ?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
+  }, [effectivePage]);
+
   const handlePageChange = (page: number) => {
     const nextPage = Math.min(Math.max(page, 1), totalPages);
+    if (nextPage === effectivePage) return;
+    pendingPageScrollRef.current = true;
     setCurrentPage(nextPage);
     // 수동 이동 후에는 해시 딥링크가 남아 ?page=와 충돌하지 않게 지운다.
     updateParams(
@@ -72,9 +85,6 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
       'push',
       { clearHash: true },
     );
-    document
-      .getElementById('bocalo-ply-section')
-      ?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
   };
 
   // 추천 카드의 '플레이리스트 보기' → 전체 목록의 해당 카드로 이동

@@ -6,6 +6,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { getVocaAlbums } from '@/services/albumService';
 import { withFallback } from '@/lib/safeData';
 import { AlbumListClient } from '@/components/AlbumListClient';
+import { withFallback } from '@/lib/safeData';
 
 // VocaDB Cloudflare가 미국 리전 함수 IP에 403 챌린지를 걸어 앨범이 비는 문제 방지 (랭킹 API와 동일).
 export const preferredRegion = 'icn1';
@@ -19,7 +20,7 @@ export const metadata: Metadata = createPageMetadata({
 });
 
 export default async function AlbumsPage() {
-  // VocaDB 장애 시에도 페이지가 매달리지 않게 15초 폴백 (메인과 동일).
+  // VocaDB 장애 시에도 빈 상태로 렌더링해 빌드·페이지가 죽지 않게 한다.
   const albums = await withFallback('앨범 목록', getVocaAlbums(), []);
   // 추천 쇼케이스는 어드민에서 조정한 추천 순서, 전체 목록은 등록순.
   const featured = albums

@@ -10,8 +10,8 @@ export const metadata: Metadata = createPageMetadata({
   title: `메인 | ${SITE_TITLE_NAME}`,
   absoluteTitle: true,
   description:
-    '하츠네 미쿠와 보컬로이드 팬들을 위한 비공식 팬 사이트입니다. 오늘의 추천곡, 신곡·명곡 랭킹, 추천 앨범과 플레이리스트, 이벤트 일정을 확인하세요.',
-  keywords: ['보컬로이드 추천곡', '보컬로이드 랭킹', '신곡 랭킹', '명곡 랭킹', '하츠네 미쿠', '보컬로이드'],
+    '하츠네 미쿠와 보컬로이드 팬들을 위한 비공식 팬 사이트입니다. 오늘의 추천곡, 신곡·시즌 랭킹, 추천 앨범과 플레이리스트, 이벤트 일정을 확인하세요.',
+  keywords: ['보컬로이드 추천곡', '보컬로이드 랭킹', '신곡 랭킹', '시즌 랭킹', '하츠네 미쿠', '보컬로이드'],
 });
 
 import dynamic from 'next/dynamic';
@@ -40,6 +40,12 @@ import { getVocaBirthdays } from '@/services/birthdayService';
 import { getVocaAlbums } from '@/services/albumService';
 import { getVocaPlaylists } from '@/services/playlistService';
 import { HomePlaylistWidget } from '@/components/HomePlaylistWidget';
+import { ClassicRankingGrid } from '@/components/ClassicRanking';
+import {
+  getClassicRankings,
+  pickFeaturedClassicPeriod,
+} from '@/services/classicService';
+import { classicPeriodLabel } from '@/lib/classicPeriod';
 import { withFallback } from '@/lib/safeData';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -47,7 +53,7 @@ import { ArrowRight } from 'lucide-react';
 
 export default async function Home() {
   // 서비스 하나가 실패해도 홈 전체가 에러로 떨어지지 않게 조회별로 격리한다.
-  const [events, picks, communities, birthdays, albums, playlists] =
+  const [events, picks, communities, birthdays, albums, playlists, classicPeriods] =
     await Promise.all([
       withFallback('이벤트 목록', getVocaEvents(), []),
       withFallback('추천곡 목록', getVocaPicks(), []),
@@ -55,7 +61,10 @@ export default async function Home() {
       withFallback('생일 목록', getVocaBirthdays(), []),
       withFallback('앨범 목록', getVocaAlbums(), []),
       withFallback('플레이리스트 목록', getVocaPlaylists(), []),
+      withFallback('시즌 랭킹 목록', getClassicRankings(), []),
     ]);
+  // 메인 시즌 랭킹: 어드민 지정 기간(없으면 최신 기간) 앞 8곡.
+  const featuredClassicPeriod = pickFeaturedClassicPeriod(classicPeriods);
   const featuredAlbums = albums
     .filter((album) => album.isFeatured)
     .sort((a, b) => a.order - b.order || b.id - a.id)
@@ -91,21 +100,38 @@ export default async function Home() {
         </div>
       </section>
 
-      {/* 전체 보카로곡 랭킹: 테마 연동 배경 (라이트 옅은 민트 / 다크 짙은 청록) */}
-      <section className="bg-[var(--mint-band)]">
-        <div className="site-container py-12 md:py-16">
-          <Reveal>
-            <SectionHeader
-              word="RANKING"
-              title="명곡 랭킹"
-              description="오래도록 사랑받는 보카로 명곡을 들어보세요"
-            />
-            <RankingComponent period="all" />
-          </Reveal>
-        </div>
-      </section>
+      {/* 시즌 랭킹: 어드민 등록 기간 중 지정 기간(없으면 최신) 앞 8곡.
+          등록된 곡이 없으면 섹션 자체를 숨긴다. */}
+      {featuredClassicPeriod && (
+        <section className="bg-[var(--mint-band)]">
+          <div className="site-container py-12 md:py-16">
+            <Reveal>
+              <SectionHeader
+                word="RANKING"
+                title="시즌 랭킹"
+                description={`${classicPeriodLabel(featuredClassicPeriod)} 시즌 랭킹을 들어보세요`}
+              />
+              <ClassicRankingGrid
+                songs={featuredClassicPeriod.songs.slice(0, 8)}
+              />
+              <div className="mt-8 flex justify-end">
+                <Link
+                  href="/music?tab=classic"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-full border-[1.5px] border-neutral-300 px-5 py-2.5 text-sm font-bold text-neutral-800 transition-colors hover:border-miku-400 hover:text-miku-600 dark:border-[var(--line)] dark:text-neutral-100 dark:hover:text-miku-400"
+                >
+                  시즌 랭킹 보기
+                  <ArrowRight className="h-4 w-4" aria-hidden />
+                </Link>
+              </div>
+            </Reveal>
+          </div>
+        </section>
+      )}
 
-      <div className="overflow-x-clip py-3">
+      {/* 핑크 전광판이 추천 앨범 섹션의 상단 여백을 대신한다.
+          시즌 랭킹 밴드와 앨범 헤더 사이에서 위아래 흰 여백이 같도록
+          래퍼 패딩을 대칭으로 두고, 앨범 섹션 상단 패딩은 없앤다. */}
+      <div className="overflow-x-clip py-10 md:py-12">
         <Marquee
           variant="pink"
           tilt="rotate-[1deg]"
@@ -123,7 +149,8 @@ export default async function Home() {
       {/* 큐레이터 앨범: 추천 노출 앨범이 있을 때만 표시 */}
       {featuredAlbums.length > 0 && (
         <section>
-          <div className="site-container py-12 md:py-16">
+          {/* 상단 여백은 위 핑크 전광판 래퍼 패딩이 대신한다. */}
+          <div className="site-container pb-12 md:pb-16">
             <Reveal>
               <SectionHeader
                 word="ALBUMS"
@@ -183,9 +210,11 @@ export default async function Home() {
         </section>
       )}
 
-      {/* 추천 플레이리스트: 추천(isSlider) 플레이리스트가 있을 때만 표시 */}
+      {/* 추천 플레이리스트: 추천(isSlider) 플레이리스트가 있을 때만 표시.
+          시즌·소개 민트 밴드 사이 리듬을 위해 옅은 민트 틴트 밴드를 깐다.
+          카드 배경(--bg)이 틴트 위에서 구분된다. */}
       {featuredPlaylists.length > 0 && (
-        <section className="border-t border-[var(--line)]">
+        <section className="bg-[var(--panel-soft)]">
           <div className="site-container py-12 md:py-16">
             <Reveal>
               <SectionHeader

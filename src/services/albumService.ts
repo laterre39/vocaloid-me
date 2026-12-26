@@ -295,12 +295,29 @@ async function fetchVocaDbAlbum(
 // 태그는 큐레이션 행('voca-albums')과 분리한다: 순서·노출 같은
 // 큐레이션 변경이 메타데이터 캐시까지 비워 전체 앨범을 한꺼번에
 // 재조회(병렬 버스트 → Cloudflare 챌린지)하게 만들면 안 된다.
-const getVocaDbAlbumData = unstable_cache(
+const getVocaDbAlbumDataCached = unstable_cache(
   fetchVocaDbAlbum,
   // v2: fetch 캐시와 겹치던 v1 항목을 버리고 태그를 분리한다.
   ['voca-album-data-v3'],
   { revalidate: 21600, tags: ['voca-album-data'] },
 );
+
+/**
+ * 목록 표시용 조회. 직접 등록 앨범(ID 없음)·404·조회 실패는 빈 응답으로
+ * 돌려줘, mapAlbum이 수정본 저장값으로 표시하게 한다 (수정본도 없으면
+ * 제목이 비어 건너뛴다). 실패는 캐시 밖에 있어 다음 요청에서 재시도된다.
+ */
+async function getVocaDbAlbumData(
+  vocadbId: number | null,
+): Promise<VocaDbAlbumResponse> {
+  if (vocadbId == null) return { id: 0, name: '' };
+  try {
+    return (await getVocaDbAlbumDataCached(vocadbId)) ?? { id: 0, name: '' };
+  } catch (error) {
+    console.error('앨범 메타데이터 조회 실패 (수정본 폴백):', error);
+    return { id: 0, name: '' };
+  }
+}
 
 /**
  * VocaDB 앨범명·아티스트만 조회한다 (휴지통·감사 로그 라벨용).
@@ -311,7 +328,7 @@ export async function getVocaDbAlbumName(
 ): Promise<{ name: string; artistString: string } | null> {
   try {
     const data = await getVocaDbAlbumData(vocadbId);
-    return data
+    return data.name
       ? {
           name: data.name,
           artistString: resolveAlbumArtist({
@@ -407,7 +424,7 @@ export async function getVocaDbAlbumDetail(
 ): Promise<AlbumDetail | null> {
   try {
     const data = await getVocaDbAlbumData(vocadbId);
-    if (!data) return null;
+    if (!data.name) return null;
     return {
       vocadbId,
       name: data.name,
@@ -512,62 +529,54 @@ export async function getVocaAlbums(): Promise<CuratedAlbum[]> {
   }
   if (rows.length === 0) return [];
 
-  const collect = async (): Promise<CuratedAlbum[]> => {
-    // 동시 조회를 3개로 제한한다. 캐시가 비었을 때 전체 앨범을 한꺼번에
-    // 병렬 조회하면 VocaDB 앞단 챌린지에 걸려 대부분 실패할 수 있다.
-    const results: Array<PromiseSettledResult<CuratedAlbum | null>> = [];
-    const concurrency = 3;
-    for (let i = 0; i < rows.length; i += concurrency) {
-      const chunk = rows.slice(i, i + concurrency);
-      results.push(
-        ...(await Promise.allSettled(
-          chunk.map(async (row) => {
-            let data: VocaDbAlbumResponse | null = null;
-            try {
-              // 직접 등록 앨범은 저장값만으로 표시한다.
-              if (row.vocadb_id != null) {
-                data = await getVocaDbAlbumData(row.vocadb_id);
-              }
-            } catch (error) {
-              // 일시 실패한 앨범은 수정본이 있으면 그 값으로 표시한다.
-              console.error(
-                '앨범 메타데이터 조회 실패 (수정본 폴백):',
-                error,
-              );
-            }
-            return mapAlbum(row, data);
-          }),
-        )),
-      );
+  // 동시 조회를 3개로 제한한다. 캐시가 비었을 때 전체 앨범을 한꺼번에
+  // 병렬 조회하면 VocaDB 앞단 챌린지에 걸려 대부분 실패할 수 있다.
+  // 전체 조회에는 시간 예산을 둔다: VocaDB 장애(503/524) 시 건당
+  // 타임아웃+재시도가 앨범 수만큼 쌓여 빌드 정적 생성 60초 제한을
+  // 넘기던 문제 방지. 예산을 넘기면 그때까지 모인 앨범만 반환하고,
+  // 진행 중인 조회는 뒤에서 계속돼 성공분은 앨범별 캐시에 남는다.
+  // 목록 자체는 캐시하지 않으므로 부분 결과가 6시간 고정되지 않는다.
+  const BUDGET_MS = 20_000;
+  const deadline = Date.now() + BUDGET_MS;
+  const results: Array<PromiseSettledResult<CuratedAlbum | null>> = [];
+  const concurrency = 3;
+  for (let i = 0; i < rows.length; i += concurrency) {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) {
+      console.error('앨범 메타데이터 조회 시간 예산 초과 (모인 앨범만 표시)');
+      break;
     }
-    const albums: CuratedAlbum[] = [];
-    for (const result of results) {
-      if (result.status === 'fulfilled' && result.value) {
-        albums.push(result.value);
-      }
-    }
-    return albums;
-  };
-
-  // VocaDB 장애 시 빌드·페이지가 매달리지 않게 20초 예산을 둔다.
-  // 예산을 넘기면 수정본이 저장된 앨범만으로 표시하고, 진행 중인
-  // 조회는 뒤에서 계속돼 성공분은 앨범별 캐시에 남는다.
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([
-      collect(),
-      new Promise<CuratedAlbum[]>((resolve) => {
-        timer = setTimeout(() => {
-          console.error('앨범 메타데이터 조회 시간 초과 (수정본만 표시)');
-          resolve(
-            rows
-              .map((row) => mapAlbum(row, null))
-              .filter((album): album is CuratedAlbum => album !== null),
-          );
-        }, 20_000);
+    const chunk = rows.slice(i, i + concurrency);
+    const chunkPromise = Promise.allSettled(
+      chunk.map(async (row) => {
+        const data = await getVocaDbAlbumData(row.vocadb_id);
+        // VocaDB에 없는 앨범(404)은 건너뛴다 (페이지 전체를 깨지 않음).
+        return data ? mapAlbum(row, data) : null;
       }),
+    );
+    const settled = await Promise.race([
+      chunkPromise,
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), remaining)),
     ]);
-  } finally {
-    if (timer) clearTimeout(timer);
+    if (settled === null) {
+      console.error('앨범 메타데이터 조회 시간 예산 초과 (모인 앨범만 표시)');
+      break;
+    }
+    results.push(...settled);
   }
+  const albums: CuratedAlbum[] = [];
+  for (const result of results) {
+    if (result.status === 'fulfilled') {
+      if (result.value) albums.push(result.value);
+    } else {
+      // 일시 실패한 앨범만 빠지고, 캐시에 남지 않아 다음 요청에서 복구된다.
+      console.error('앨범 메타데이터 조회 실패 (해당 앨범만 제외):', result.reason);
+    }
+  }
+  // 예산 초과로 아직 조회하지 못한 앨범은 수정본이 있으면 그 값으로 채운다.
+  for (const row of rows.slice(results.length)) {
+    const album = mapAlbum(row, null);
+    if (album) albums.push(album);
+  }
+  return albums;
 }

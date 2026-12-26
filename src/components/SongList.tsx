@@ -12,6 +12,10 @@ interface SongListProps {
   song: Song;
   /** 메타 줄 오른쪽 영역 (음악 페이지의 플랫폼 버튼 등) */
   metaTrailing?: React.ReactNode;
+  /** 메타 줄 왼쪽 문구 (시즌 랭킹 설명 등). 없으면 발표일을 표시한다. */
+  metaText?: string | null;
+  /** 순위 숫자를 전부 기본 잉크색으로 표시한다 (메인 시즌 랭킹 전용). */
+  plainRank?: boolean;
 }
 
 function formatPublishDate(value?: string): string | null {
@@ -29,7 +33,7 @@ function formatPublishDate(value?: string): string | null {
  * 오른쪽에 제목(최대 2줄) · 아티스트(최대 2줄) · 메타 한 줄.
  * 제목·아티스트 영역은 최소 높이를 2줄로 고정해 카드 높이를 일정하게 유지한다.
  */
-export function SongList({ song, metaTrailing }: SongListProps) {
+export function SongList({ song, metaTrailing, metaText, plainRank = false }: SongListProps) {
   const [imageUrl, setImageUrl] = useState(song.thumbnailUrl);
   const [imageError, setImageError] = useState(false);
 
@@ -64,7 +68,7 @@ export function SongList({ song, metaTrailing }: SongListProps) {
   const titleColor = 'text-neutral-900 dark:text-neutral-50';
   const mutedColor = 'text-neutral-500 dark:text-neutral-400';
   const rankColor =
-    song.rank === 1 ? 'text-miku-600 dark:text-miku-400' : titleColor;
+    !plainRank && song.rank === 1 ? 'text-miku-600 dark:text-miku-400' : titleColor;
 
   return (
     <article className="group flex h-full flex-col">
@@ -72,9 +76,10 @@ export function SongList({ song, metaTrailing }: SongListProps) {
         href={song.mainUrl}
         target="_blank"
         rel="noopener noreferrer"
-        className="relative block aspect-video w-full overflow-hidden rounded-xl bg-neutral-200 dark:bg-[var(--surface)]"
+        className="relative block aspect-video w-full"
         aria-label={`${song.rank}위 ${song.title} - ${song.artist} (새 창)`}
       >
+        <span className="absolute inset-0 block overflow-hidden rounded-xl bg-neutral-200 dark:bg-[var(--surface)]">
         {!imageError && imageUrl ? (
           <Image
             src={imageUrl}
@@ -105,10 +110,11 @@ export function SongList({ song, metaTrailing }: SongListProps) {
         >
           <PlayBadge size="md" className="group-hover:scale-105" />
         </span>
+        </span>
       </a>
 
       <div className="flex flex-1 gap-3 pt-3">
-        {/* 순위: 고정 너비 열, 큰 평면 숫자 */}
+        {/* 순위: 고정 너비 열, 큰 평면 숫자 (메인 1·2·3위만 색상 구분) */}
         <span className="w-12 shrink-0 sm:w-[52px]">
           <span
             aria-hidden
@@ -140,7 +146,7 @@ export function SongList({ song, metaTrailing }: SongListProps) {
           >
             {song.artist}
           </p>
-          {(publishDate || metaTrailing) && (
+          {(metaText || publishDate || metaTrailing) && (
             <div
               className={
                 metaTrailing
@@ -148,11 +154,12 @@ export function SongList({ song, metaTrailing }: SongListProps) {
                   : 'mt-1.5'
               }
             >
-              {publishDate && (
+              {(metaText || publishDate) && (
                 <p
-                  className={`min-w-0 truncate text-xs tabular-nums ${mutedColor}`}
+                  className={`min-w-0 truncate text-xs ${metaText ? "" : "tabular-nums"} ${mutedColor}`}
+                  title={metaText ?? undefined}
                 >
-                  {publishDate}
+                  {metaText || publishDate}
                 </p>
               )}
               {metaTrailing && (

@@ -20,6 +20,7 @@ import prisma from "@/lib/prisma";
 import { getTodayInKST } from "@/lib/dateUtils";
 import { getAlbumDelegate } from "@/services/albumService";
 import AccessDenied from "@/components/AccessDenied";
+import CacheClearCard from "@/components/admin/CacheClearCard";
 import { AdminBadge, AdminPageHead } from "@/components/admin/AdminUI";
 import {
   hasAnyPermission,
@@ -506,6 +507,8 @@ export default async function AdminDashboard() {
               )}
             </DashCard>
           )}
+
+          {session.user.role === "ADMIN" && <CacheClearCard />}
 
           {can("birthdays") && (
             <DashCard title="가까운 생일" description="푸터 생일 카드와 생일 당일 팝업에 표시됩니다.">

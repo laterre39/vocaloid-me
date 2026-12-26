@@ -140,7 +140,7 @@ export async function fetchVocaDbRanking(
     const response = await fetchWithRetry(apiUrl.toString(), (attempt) => ({
       headers,
       ...(attempt === 0
-        ? { next: { revalidate: 21600 } }
+        ? { next: { revalidate: 21600, tags: ['vocadb-ranking'] } }
         : { cache: 'no-store' as const }),
       signal: AbortSignal.timeout(8000),
     }));

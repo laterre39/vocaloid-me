@@ -14,7 +14,7 @@ export interface AuditActor {
   email?: string | null;
 }
 
-export type AuditAction = "delete" | "restore" | "purge";
+export type AuditAction = "delete" | "restore" | "purge" | "cache-clear";
 
 export interface AuditLogEntry {
   id: number;

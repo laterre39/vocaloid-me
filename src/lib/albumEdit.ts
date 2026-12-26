@@ -113,7 +113,7 @@ export function parseAlbumEditBody(
 
   let purchaseLinks: AlbumEditData["purchase_links"] = null;
   if (body.purchaseLinks !== undefined && body.purchaseLinks !== null) {
-    if (!Array.isArray(body.purchaseLinks) || body.purchaseLinks.length > 3) {
+    if (!Array.isArray(body.purchaseLinks) || body.purchaseLinks.length > 10) {
       return "invalid";
     }
     purchaseLinks = [];

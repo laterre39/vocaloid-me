@@ -303,7 +303,7 @@ function parseStoredLinks(value: unknown): AlbumLink[] {
       links.push({ description: link.description, url: link.url });
     }
   }
-  return links.slice(0, 3);
+  return links.slice(0, 10);
 }
 
 function formatReleaseDate(

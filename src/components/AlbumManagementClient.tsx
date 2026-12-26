@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUpDown, Search } from "lucide-react";
+import { ArrowUpDown, ChevronDown, ChevronUp, Plus, Search, Trash2 } from "lucide-react";
 import { AdminOrderMode } from "@/components/admin/AdminOrderMode";
 import {
   AdminBadge,
@@ -110,13 +110,12 @@ export default function AlbumManagementClient({
   });
   const [allTracks, setAllTracks] = useState<AlbumDetail["tracks"]>([]);
   const [selectedTracks, setSelectedTracks] = useState<Set<number>>(new Set());
+  const [customTracks, setCustomTracks] = useState<
+    Array<{ name: string; length: string }>
+  >([]);
   const [purchaseLinks, setPurchaseLinks] = useState<
     Array<{ description: string; url: string }>
-  >([
-    { description: "", url: "" },
-    { description: "", url: "" },
-    { description: "", url: "" },
-  ]);
+  >([{ description: "", url: "" }]);
   const [detailLoading, setDetailLoading] = useState(false);
   const [reloadConfirm, setReloadConfirm] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -184,9 +183,24 @@ export default function AlbumManagementClient({
   const padPurchaseLinks = (
     links: Array<{ description: string; url: string }>,
   ) => {
-    const padded = links.slice(0, 3).map((link) => ({ ...link }));
-    while (padded.length < 3) padded.push({ description: "", url: "" });
-    return padded;
+    const rows = links.slice(0, 10).map((link) => ({ ...link }));
+    if (rows.length === 0) rows.push({ description: "", url: "" });
+    return rows;
+  };
+
+  const formatTrackLength = (seconds: number | null) =>
+    seconds === null
+      ? ""
+      : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+
+  // "3:24" 또는 초 단위 숫자 입력을 초로 바꾼다. 빈 값은 null, 형식 오류는 -1.
+  const parseTrackLength = (value: string): number | null => {
+    const text = value.trim();
+    if (!text) return null;
+    const match = /^(\d+):([0-5]\d)$/.exec(text);
+    if (match) return Number(match[1]) * 60 + Number(match[2]);
+    if (/^\d+$/.test(text)) return Number(text);
+    return -1;
   };
 
   /**
@@ -197,28 +211,50 @@ export default function AlbumManagementClient({
   const loadDetail = async (
     vocadbId: number,
     overwrite: boolean,
-    storedTrackNames?: string[] | null,
+    storedTracks?: AlbumDetail["tracks"] | null,
   ) => {
     setDetailLoading(true);
     try {
       const res = await fetch(`/api/albums/detail?vocadbId=${vocadbId}`);
       if (!res.ok) {
+        // 불러오지 못하면 저장된 트랙을 직접 추가 행으로 옮겨 보존한다.
+        if (!overwrite && storedTracks) {
+          setCustomTracks(
+            storedTracks.map((track) => ({
+              name: track.name,
+              length: formatTrackLength(track.lengthSeconds),
+            })),
+          );
+        }
         setError("VocaDB에서 앨범 정보를 불러오지 못했습니다. 직접 입력해 주세요.");
         return;
       }
       const detail = (await res.json()) as AlbumDetail;
       setAllTracks(detail.tracks);
-      setSelectedTracks(() => {
-        if (!overwrite && storedTrackNames) {
-          const names = new Set(storedTrackNames);
-          return new Set(
-            detail.tracks
-              .map((track, index) => (names.has(track.name) ? index : -1))
-              .filter((index) => index >= 0),
-          );
-        }
-        return new Set(detail.tracks.slice(0, 3).map((_, index) => index));
-      });
+      if (!overwrite && storedTracks) {
+        // 저장된 트랙 중 VocaDB 목록에 있는 곡은 체크로, 없는 곡은 직접 추가 행으로.
+        const remaining = [...storedTracks];
+        const selected = new Set<number>();
+        detail.tracks.forEach((track, index) => {
+          const found = remaining.findIndex((item) => item.name === track.name);
+          if (found >= 0) {
+            selected.add(index);
+            remaining.splice(found, 1);
+          }
+        });
+        setSelectedTracks(selected);
+        setCustomTracks(
+          remaining.map((track) => ({
+            name: track.name,
+            length: formatTrackLength(track.lengthSeconds),
+          })),
+        );
+      } else {
+        setSelectedTracks(
+          new Set(detail.tracks.slice(0, 3).map((_, index) => index)),
+        );
+        if (overwrite) setCustomTracks([]);
+      }
       setForm((f) => ({
         ...f,
         label: `${detail.name} — ${detail.artistString}`,
@@ -241,6 +277,14 @@ export default function AlbumManagementClient({
           : prev,
       );
     } catch {
+      if (!overwrite && storedTracks) {
+        setCustomTracks(
+          storedTracks.map((track) => ({
+            name: track.name,
+            length: formatTrackLength(track.lengthSeconds),
+          })),
+        );
+      }
       setError("VocaDB에서 앨범 정보를 불러오지 못했습니다. 직접 입력해 주세요.");
     } finally {
       setDetailLoading(false);
@@ -263,6 +307,7 @@ export default function AlbumManagementClient({
     });
     setAllTracks([]);
     setSelectedTracks(new Set());
+    setCustomTracks([]);
     setPurchaseLinks(padPurchaseLinks([]));
     setResults([]);
     setQuery("");
@@ -292,11 +337,12 @@ export default function AlbumManagementClient({
     });
     setAllTracks([]);
     setSelectedTracks(new Set());
+    setCustomTracks([]);
     setPurchaseLinks(padPurchaseLinks(album.purchase_links ?? []));
     void loadDetail(
       album.vocadb_id,
       false,
-      album.tracks ? album.tracks.map((track) => track.name) : null,
+      album.tracks ?? null,
     );
     setResults([]);
     setQuery("");
@@ -348,6 +394,22 @@ export default function AlbumManagementClient({
         setError("구매 사이트는 이름과 URL을 모두 입력해 주세요.");
         return;
       }
+      const filledCustomTracks = customTracks.filter(
+        (track) => track.name.trim() || track.length.trim(),
+      );
+      if (filledCustomTracks.some((track) => !track.name.trim())) {
+        setError("직접 추가한 트랙은 제목을 입력해 주세요.");
+        return;
+      }
+      const parsedCustomTracks = filledCustomTracks.map((track) => ({
+        name: track.name.trim(),
+        artistString: "",
+        lengthSeconds: parseTrackLength(track.length),
+      }));
+      if (parsedCustomTracks.some((track) => track.lengthSeconds === -1)) {
+        setError("트랙 길이는 3:24 같은 형식으로 입력해 주세요.");
+        return;
+      }
       const body = {
         vocadbId,
         comment: form.comment,
@@ -358,7 +420,10 @@ export default function AlbumManagementClient({
         releaseYear: form.releaseYear === "" ? null : Number(form.releaseYear),
         releaseDate: form.releaseDate || null,
         coverUrl: form.coverUrl,
-        tracks: allTracks.filter((_, index) => selectedTracks.has(index)),
+        tracks: [
+          ...allTracks.filter((_, index) => selectedTracks.has(index)),
+          ...parsedCustomTracks,
+        ],
         purchaseLinks: filledPurchaseLinks,
       };
       const res = editing
@@ -975,9 +1040,94 @@ export default function AlbumManagementClient({
               ))}
             </ul>
           )}
+          <div className="mt-3 grid gap-2">
+            <p className="text-[13px] font-bold text-[var(--muted)]">
+              목록에 없는 곡 직접 추가
+            </p>
+            {customTracks.map((track, index) => (
+              <div key={index} className="flex gap-2">
+                <input
+                  value={track.name}
+                  onChange={(e) =>
+                    setCustomTracks((prev) =>
+                      prev.map((item, i) =>
+                        i === index ? { ...item, name: e.target.value } : item,
+                      ),
+                    )
+                  }
+                  placeholder="트랙 제목"
+                  aria-label={`직접 추가 트랙 ${index + 1} 제목`}
+                  className="admin-input min-w-0 flex-1"
+                />
+                <input
+                  value={track.length}
+                  onChange={(e) =>
+                    setCustomTracks((prev) =>
+                      prev.map((item, i) =>
+                        i === index ? { ...item, length: e.target.value } : item,
+                      ),
+                    )
+                  }
+                  placeholder="길이 3:24"
+                  aria-label={`직접 추가 트랙 ${index + 1} 길이 (선택)`}
+                  className="admin-input w-24 flex-none"
+                />
+                <button
+                  type="button"
+                  aria-label={`직접 추가 트랙 ${index + 1} 위로`}
+                  disabled={index === 0}
+                  onClick={() =>
+                    setCustomTracks((prev) => {
+                      const next = [...prev];
+                      [next[index - 1], next[index]] = [next[index], next[index - 1]];
+                      return next;
+                    })
+                  }
+                  className="admin-btn flex-none px-2 disabled:opacity-40"
+                >
+                  <ChevronUp className="h-4 w-4" aria-hidden />
+                </button>
+                <button
+                  type="button"
+                  aria-label={`직접 추가 트랙 ${index + 1} 아래로`}
+                  disabled={index === customTracks.length - 1}
+                  onClick={() =>
+                    setCustomTracks((prev) => {
+                      const next = [...prev];
+                      [next[index + 1], next[index]] = [next[index], next[index + 1]];
+                      return next;
+                    })
+                  }
+                  className="admin-btn flex-none px-2 disabled:opacity-40"
+                >
+                  <ChevronDown className="h-4 w-4" aria-hidden />
+                </button>
+                <button
+                  type="button"
+                  aria-label={`직접 추가 트랙 ${index + 1} 삭제`}
+                  onClick={() =>
+                    setCustomTracks((prev) => prev.filter((_, i) => i !== index))
+                  }
+                  className="admin-btn flex-none px-2"
+                >
+                  <Trash2 className="h-4 w-4" aria-hidden />
+                </button>
+              </div>
+            ))}
+            <button
+              type="button"
+              onClick={() =>
+                setCustomTracks((prev) => [...prev, { name: "", length: "" }])
+              }
+              disabled={selectedTracks.size + customTracks.length >= 50}
+              className="admin-btn justify-self-start disabled:opacity-40"
+            >
+              <Plus className="h-4 w-4" aria-hidden /> 트랙 추가
+            </button>
+          </div>
         </AdminField>
 
-        <AdminField label="구매 사이트" hint="(최대 3개, 앨범 페이지에 버튼 표시)">
+        <AdminField label="구매 사이트" hint="(최대 10개, 앨범 페이지에 버튼 표시)">
           <div className="grid gap-2">
             {purchaseLinks.map((link, index) => (
               <div key={index} className="flex gap-2">
@@ -994,7 +1144,7 @@ export default function AlbumManagementClient({
                   }
                   placeholder="이름 (예: BOOTH)"
                   aria-label={`구매 사이트 ${index + 1} 이름`}
-                  className="admin-input w-36 flex-none"
+                  className="admin-input w-28 flex-none sm:w-36"
                 />
                 <input
                   value={link.url}
@@ -1009,8 +1159,32 @@ export default function AlbumManagementClient({
                   aria-label={`구매 사이트 ${index + 1} URL`}
                   className="admin-input min-w-0 flex-1"
                 />
+                <button
+                  type="button"
+                  aria-label={`구매 사이트 ${index + 1} 삭제`}
+                  onClick={() =>
+                    setPurchaseLinks((prev) =>
+                      prev.length <= 1
+                        ? [{ description: "", url: "" }]
+                        : prev.filter((_, i) => i !== index),
+                    )
+                  }
+                  className="admin-btn flex-none px-2"
+                >
+                  <Trash2 className="h-4 w-4" aria-hidden />
+                </button>
               </div>
             ))}
+            <button
+              type="button"
+              onClick={() =>
+                setPurchaseLinks((prev) => [...prev, { description: "", url: "" }])
+              }
+              disabled={purchaseLinks.length >= 10}
+              className="admin-btn justify-self-start disabled:opacity-40"
+            >
+              <Plus className="h-4 w-4" aria-hidden /> 구매 사이트 추가
+            </button>
           </div>
         </AdminField>
 

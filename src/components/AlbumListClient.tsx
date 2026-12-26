@@ -176,9 +176,9 @@ export function AlbumListClient({ albums }: { albums: CuratedAlbum[] }) {
                     <span className="mr-1 text-[13px] font-bold text-[var(--ink)]">
                       추천 트랙
                     </span>
-                    {album.tracks.map((track) => (
+                    {album.tracks.map((track, index) => (
                       <span
-                        key={track.name}
+                        key={`${track.name}-${index}`}
                         className="inline-flex items-center rounded-full bg-[var(--surface)] px-2.5 py-1 text-xs font-bold text-[var(--muted)]"
                       >
                         {track.name}
@@ -191,9 +191,9 @@ export function AlbumListClient({ albums }: { albums: CuratedAlbum[] }) {
                     <span className="mr-1 text-[13px] font-bold text-[var(--ink)]">
                       구매
                     </span>
-                    {album.purchaseLinks.map((link) => (
+                    {album.purchaseLinks.map((link, index) => (
                       <a
-                        key={link.description}
+                        key={`${link.description}-${index}`}
                         href={link.url}
                         target="_blank"
                         rel="noopener noreferrer"
@@ -208,9 +208,9 @@ export function AlbumListClient({ albums }: { albums: CuratedAlbum[] }) {
                 )}
                 {album.links.length > 0 && (
                   <div className="mt-4 flex flex-wrap gap-2">
-                    {album.links.map((link) => (
+                    {album.links.map((link, index) => (
                       <a
-                        key={link.description}
+                        key={`${link.description}-${index}`}
                         href={link.url}
                         target="_blank"
                         rel="noopener noreferrer"

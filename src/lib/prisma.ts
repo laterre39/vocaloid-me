@@ -62,6 +62,16 @@ interface OperationParams {
   query: (args: Args) => Promise<unknown>;
 }
 
+/**
+ * create 충돌로 휴지통 행이 되살아난 반환 객체 표시.
+ * 호출부(API 라우트)가 생성 기록 대신 복구 기록을 행위자와 함께 남길 때 쓴다.
+ */
+const revivedRows = new WeakSet<object>();
+
+export function wasRevived(row: unknown): boolean {
+  return typeof row === "object" && row !== null && revivedRows.has(row);
+}
+
 const COLUMN_MISSING_SKIP_MS = 60_000;
 // 테이블별로 따로 기억한다. 일부 테이블만 SQL이 적용된 상태에서
 // 전역으로 주입을 끄면, 컬럼이 있는 테이블의 삭제 행까지 노출된다.
@@ -238,43 +248,10 @@ function createSoftDeleteHandler(base: PrismaClient) {
             omit: args.omit,
           }),
         );
-        // 재등록으로 휴지통 행이 되살아난 것도 감사 로그에 남긴다.
-        // 행위자는 확장 레이어에서 알 수 없어 null로 기록한다.
-        const resourceByDelegate: Record<string, string> = {
-          vocaNews: "news",
-          vocaPick: "picks",
-          vocaPlaylist: "playlists",
-          vocaAlbum: "albums",
-        };
-        try {
-          const { recordAudit } = await import("./auditLog");
-          // 추천곡·앨범은 ID 대신 제목으로 남긴다 (조회 실패 시 ID 표기).
-          let label = `${field}=${String(value)} (재등록 복구)`;
-          if (delegateName === "vocaPick" && typeof value === "string") {
-            const { getYouTubeVideoMeta } = await import(
-              "@/services/pickService"
-            );
-            const meta = await getYouTubeVideoMeta(value);
-            if (meta?.title) label = `${meta.title} (재등록 복구)`;
-          } else if (
-            delegateName === "vocaAlbum" &&
-            typeof value === "number"
-          ) {
-            const { getVocaDbAlbumName } = await import(
-              "@/services/albumService"
-            );
-            const meta = await getVocaDbAlbumName(value);
-            if (meta?.name) label = `${meta.name} (재등록 복구)`;
-          }
-          await recordAudit(
-            null,
-            "restore",
-            resourceByDelegate[delegateName] ?? delegateName,
-            existing.id,
-            label,
-          );
-        } catch {
-          // 감사 로그 실패가 복구 자체를 실패로 만들지 않는다.
+        // 감사 기록은 호출부가 남긴다. 확장 레이어에서는 행위자를 모르므로
+        // 되살아난 행만 표시해, 생성 기록 대신 복구 기록이 남게 한다.
+        if (typeof revived === "object" && revived !== null) {
+          revivedRows.add(revived);
         }
         return revived;
       } catch (reviveError) {

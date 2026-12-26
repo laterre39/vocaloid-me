@@ -7,6 +7,7 @@ import {
 } from "@/services/albumService";
 import { requirePermission } from "@/lib/adminAuth";
 import { recordAudit } from "@/lib/auditLog";
+import { wasRevived } from "@/lib/prisma";
 import {
   isOptionalBoundedString,
   prismaErrorMessage,
@@ -129,7 +130,7 @@ export async function POST(request: NextRequest) {
     });
     revalidateAlbums();
     const albumMeta = await getVocaDbAlbumName(album.vocadb_id);
-    await recordAudit(session.user, "create", "albums", album.id, albumMeta?.name ?? `VocaDB 앨범 #${album.vocadb_id}`);
+    await recordAudit(session.user, wasRevived(album) ? "restore" : "create", "albums", album.id, albumMeta?.name ?? `VocaDB 앨범 #${album.vocadb_id}`, wasRevived(album) ? "재등록 복구" : null);
     return NextResponse.json(album);
   } catch (error) {
     console.error("앨범 추가 실패:", error);

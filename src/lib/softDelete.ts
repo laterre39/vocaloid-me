@@ -1,5 +1,9 @@
 import { prisma, prismaBase, isDeletedAtColumnMissing } from "./prisma";
-import { recordAudits, type AuditActor } from "./auditLog";
+import {
+  getLatestDeleteActors,
+  recordAudits,
+  type AuditActor,
+} from "./auditLog";
 import { getYouTubeVideoMeta } from "@/services/pickService";
 import { getVocaDbAlbumName } from "@/services/albumService";
 
@@ -274,7 +278,19 @@ export async function softDeleteResources(
   }
 }
 
-/** 휴지통 행을 복구한다. 반환값은 처리 건수. */
+/** 남이 삭제한 항목을 에디터가 복구하려 할 때 던진다 (API가 403으로 바꾼다). */
+export class TrashRestoreForbiddenError extends Error {
+  constructor() {
+    super("자기가 삭제한 항목만 복구할 수 있습니다.");
+    this.name = "TrashRestoreForbiddenError";
+  }
+}
+
+/**
+ * 휴지통 행을 복구한다. 반환값은 처리 건수.
+ * ADMIN은 전부 복구할 수 있고, 에디터는 감사 로그상 자기가 삭제한 항목만
+ * 복구할 수 있다. 삭제 행위자를 모르는 옛 항목은 ADMIN만 복구한다.
+ */
 export async function restoreResources(
   resource: SoftDeleteResource,
   ids: number[],
@@ -289,6 +305,16 @@ export async function restoreResources(
     select: labelSelect(resource, false),
   });
   if (rows.length === 0) return 0;
+
+  if (actor?.role !== "ADMIN") {
+    const deleteActors = await getLatestDeleteActors(
+      rowIds(rows).map((id) => ({ resource, resourceId: id })),
+    );
+    const forbidden = rowIds(rows).some(
+      (id) => deleteActors.get(`${resource}:${id}`) !== actor?.id,
+    );
+    if (forbidden) throw new TrashRestoreForbiddenError();
+  }
 
   const result = await delegate.updateMany({
     where: { id: { in: rowIds(rows) }, deleted_at: { not: null } },
@@ -351,6 +377,8 @@ export interface TrashItem {
   id: number;
   label: string;
   deletedAt: string;
+  /** 현재 사용자가 복구할 수 있는지 (ADMIN 전부, 에디터는 자기가 삭제한 것만) */
+  canRestore: boolean;
 }
 
 export interface ListTrashResult {
@@ -365,7 +393,9 @@ export interface ListTrashResult {
  * 휴지통이 불완전하므로 unavailable: true를 돌려준다.
  * 테이블 자체가 없는 경우(voca_news 등)는 휴지통 대상이 없어 제외한다.
  */
-export async function listTrash(): Promise<ListTrashResult> {
+export async function listTrash(
+  actor?: AuditActor | null,
+): Promise<ListTrashResult> {
   // 테이블 조회와 라벨 보강(유튜브/VocaDB 제목 조회)을 병렬로 돌린다.
   // 순차로 하면 휴지통 행 수만큼 외부 조회가 직렬로 쌓인다.
   const perResource = await Promise.all(
@@ -394,6 +424,7 @@ export async function listTrash(): Promise<ListTrashResult> {
                   deletedAt instanceof Date
                     ? deletedAt.toISOString()
                     : String(deletedAt ?? ""),
+                canRestore: actor?.role === "ADMIN",
               };
             }),
         );
@@ -409,6 +440,16 @@ export async function listTrash(): Promise<ListTrashResult> {
 
   const items = perResource.flatMap((result) => result.items);
   items.sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
+  // 에디터는 자기가 삭제한 항목만 복구할 수 있다 (삭제 행위자는 감사 로그 기준).
+  if (actor?.role !== "ADMIN" && actor?.id) {
+    const deleteActors = await getLatestDeleteActors(
+      items.map((item) => ({ resource: item.resource, resourceId: item.id })),
+    );
+    for (const item of items) {
+      item.canRestore =
+        deleteActors.get(`${item.resource}:${item.id}`) === actor.id;
+    }
+  }
   return {
     items,
     unavailable: perResource.some((result) => result.columnMissing),

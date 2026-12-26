@@ -121,17 +121,21 @@ export default function TrashManagementClient({
     () => items.filter((item) => selectedKeys.has(itemKey(item))),
     [items, selectedKeys],
   );
+  // 에디터는 자기가 삭제한 항목만 선택·복구할 수 있다 (ADMIN은 전부).
+  const selectableRows = trashPageRows.filter(
+    (item) => canPurge || item.canRestore,
+  );
   const isAllSelected =
-    trashPageRows.length > 0 &&
-    trashPageRows.every((item) => selectedKeys.has(itemKey(item)));
+    selectableRows.length > 0 &&
+    selectableRows.every((item) => selectedKeys.has(itemKey(item)));
   const isSomeSelected =
-    trashPageRows.some((item) => selectedKeys.has(itemKey(item))) &&
+    selectableRows.some((item) => selectedKeys.has(itemKey(item))) &&
     !isAllSelected;
 
   const handleSelectAll = (checked: boolean) => {
     setSelectedKeys((prev) => {
       const next = new Set(prev);
-      trashPageRows.forEach((item) =>
+      selectableRows.forEach((item) =>
         checked ? next.add(itemKey(item)) : next.delete(itemKey(item)),
       );
       return next;
@@ -289,7 +293,7 @@ export default function TrashManagementClient({
         description={
           canPurge
             ? "삭제한 항목을 복구하거나 영구 삭제합니다. 삭제·복구·영구 삭제 기록은 감사 로그 메뉴에서 확인할 수 있습니다."
-            : "삭제한 항목을 복구합니다. 영구 삭제는 관리자만 할 수 있습니다."
+            : "자기가 삭제한 항목만 복구할 수 있습니다. 영구 삭제는 관리자만 할 수 있습니다."
         }
       />
 
@@ -407,9 +411,10 @@ export default function TrashManagementClient({
                       <input
                         type="checkbox"
                         checked={selectedKeys.has(itemKey(item))}
+                        disabled={!canPurge && !item.canRestore}
                         onChange={() => handleSelectOne(item)}
                         aria-label={`${item.label} 선택`}
-                        className="h-6 w-6 cursor-pointer accent-miku-400"
+                        className="h-6 w-6 cursor-pointer accent-miku-400 disabled:cursor-not-allowed disabled:opacity-40"
                       />
                     </td>
                     <td>
@@ -425,7 +430,12 @@ export default function TrashManagementClient({
                       <div className="flex justify-end gap-1.5">
                         <button
                           type="button"
-                          disabled={busy}
+                          disabled={busy || !item.canRestore}
+                          title={
+                            item.canRestore
+                              ? undefined
+                              : "자기가 삭제한 항목만 복구할 수 있습니다"
+                          }
                           onClick={() => requestRestore([item], item.label)}
                           aria-label={`${item.label} 복구`}
                           className="admin-small-btn"
@@ -465,9 +475,12 @@ export default function TrashManagementClient({
                   <span>삭제 {formatAdminDateTime(item.deletedAt)}</span>
                 ),
                 checked: selectedKeys.has(itemKey(item)),
+                checkDisabled: !canPurge && !item.canRestore,
                 onCheck: () => handleSelectOne(item),
                 checkLabel: `${item.label} 선택`,
-                onEdit: () => requestRestore([item], item.label),
+                onEdit: item.canRestore
+                  ? () => requestRestore([item], item.label)
+                  : undefined,
                 editLabel: "복구",
                 onDelete: canPurge ? () => requestPurge([item], item.label) : undefined,
                 deleteLabel: "영구 삭제",

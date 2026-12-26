@@ -12,6 +12,7 @@ export interface AuditActor {
   id?: string | null;
   name?: string | null;
   email?: string | null;
+  role?: string | null;
 }
 
 export type AuditAction =
@@ -37,7 +38,7 @@ export interface AuditLogEntry {
 type Row = Record<string, unknown>;
 
 interface AuditLogDelegate {
-  create: (args: { data: Row }) => Promise<unknown>;
+  create: (args: { data: Row; select?: Row }) => Promise<unknown>;
   createMany: (args: { data: Row[] }) => Promise<unknown>;
   findMany: (args: Row) => Promise<Row[]>;
 }
@@ -103,13 +104,17 @@ export async function recordAudit(
   try {
     const delegate = getDelegate();
     if (!delegate) return;
+    // 반환 행은 id만 조회한다. select가 없으면 Prisma가 details까지
+    // 반환하려다, details 컬럼이 아직 없을 때 기록 자체가 실패한다.
     try {
       await delegate.create({
         data: toData({ actor, action, resource, resourceId, label, details }),
+        select: { id: true },
       });
     } catch {
       await delegate.create({
         data: toData({ actor, action, resource, resourceId, label }),
+        select: { id: true },
       });
     }
   } catch (error) {
@@ -168,6 +173,48 @@ export async function listAuditLogs(limit = 100): Promise<AuditLogEntry[]> {
     console.error("[auditLog] 감사 로그 조회 실패", error);
     return [];
   }
+}
+
+/**
+ * 항목별 가장 최근 삭제 기록의 행위자 ID를 돌려준다 (휴지통 복구 권한 판정용).
+ * 삭제 기록이 없거나 행위자를 모르는 옛 항목은 맵에 없거나 null이다.
+ * 감사 로그 테이블이 아직 없으면 빈 맵을 돌려준다.
+ */
+export async function getLatestDeleteActors(
+  targets: { resource: string; resourceId: number }[],
+): Promise<Map<string, string | null>> {
+  const actors = new Map<string, string | null>();
+  if (targets.length === 0) return actors;
+  try {
+    const delegate = getDelegate();
+    if (!delegate) return actors;
+    const rows = await delegate.findMany({
+      where: {
+        action: "delete",
+        OR: targets.map((target) => ({
+          resource: target.resource,
+          resource_id: target.resourceId,
+        })),
+      },
+      orderBy: { created_at: "desc" },
+      select: { actor_id: true, resource: true, resource_id: true },
+    });
+    for (const row of rows) {
+      if (typeof row.resource !== "string") continue;
+      if (typeof row.resource_id !== "number") continue;
+      const key = `${row.resource}:${row.resource_id}`;
+      // 최신순 조회라 먼저 본 기록이 가장 최근 삭제다.
+      if (!actors.has(key)) {
+        actors.set(
+          key,
+          typeof row.actor_id === "string" ? row.actor_id : null,
+        );
+      }
+    }
+  } catch (error) {
+    console.error("[auditLog] 삭제 행위자 조회 실패", error);
+  }
+  return actors;
 }
 
 /**

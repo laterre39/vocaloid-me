@@ -6,6 +6,7 @@ import { hasAnyPermission } from "@/lib/permissions";
 import {
   purgeResources,
   restoreResources,
+  TrashRestoreForbiddenError,
   type SoftDeleteResource,
 } from "@/lib/softDelete";
 
@@ -72,7 +73,7 @@ function revalidateResource(resource: SoftDeleteResource) {
   }
 }
 
-// 휴지통 복구는 권한 보유자, 영구 삭제는 관리자(ADMIN) 전용
+// 휴지통 복구는 ADMIN 전부·에디터는 자기가 삭제한 것만, 영구 삭제는 ADMIN 전용
 export async function POST(request: NextRequest) {
   const session = await getCachedSession();
   if (!session || !hasAnyPermission(session.user)) {
@@ -112,6 +113,7 @@ export async function POST(request: NextRequest) {
       id: session.user.id,
       name: session.user.name ?? null,
       email: session.user.email ?? null,
+      role: session.user.role,
     };
     const count =
       action === "restore"
@@ -135,6 +137,9 @@ export async function POST(request: NextRequest) {
       count,
     });
   } catch (error) {
+    if (error instanceof TrashRestoreForbiddenError) {
+      return NextResponse.json({ message: error.message }, { status: 403 });
+    }
     console.error("Error processing trash action:", error);
     return NextResponse.json(
       { message: "휴지통 처리에 실패했습니다." },

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import prisma from "@/lib/prisma";
+import prisma, { wasRevived } from "@/lib/prisma";
 import { revalidateTag, revalidatePath } from "next/cache";
 import crypto from 'crypto';
 import { isValidIds } from "@/lib/validation";
@@ -59,7 +59,7 @@ export async function POST(request: NextRequest) {
     revalidateTag("voca-news");
     revalidatePath("/news"); // 뉴스 페이지 갱신
 
-    await recordAudit(session.user, "create", "news", newNews.id, newNews.title_kr || newNews.title_jp);
+    await recordAudit(session.user, wasRevived(newNews) ? "restore" : "create", "news", newNews.id, newNews.title_kr || newNews.title_jp, wasRevived(newNews) ? "재등록 복구" : null);
     return NextResponse.json(newNews);
   } catch (error) {
     console.error("Error creating news:", error);

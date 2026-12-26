@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import prisma, { runWithSoftDeleteFallback } from "@/lib/prisma";
+import prisma, { runWithSoftDeleteFallback, wasRevived } from "@/lib/prisma";
 import { revalidateTag, revalidatePath } from "next/cache";
 import {
   isOptionalBoundedString,
@@ -91,7 +91,7 @@ export async function POST(request: NextRequest) {
     revalidateTag("playlist-tracks");
     revalidatePath("/playlists");
 
-    await recordAudit(session.user, "create", "playlists", newPlaylist.id, newPlaylist.name);
+    await recordAudit(session.user, wasRevived(newPlaylist) ? "restore" : "create", "playlists", newPlaylist.id, newPlaylist.name, wasRevived(newPlaylist) ? "재등록 복구" : null);
     return NextResponse.json(newPlaylist);
   } catch (error) {
     console.error("Error creating playlist:", error);

@@ -13,9 +13,9 @@ import {
   PlayCircle,
   Plus,
   ShieldCheck,
-  TriangleAlert,
   Trophy,
   Users,
+  TriangleAlert,
 } from "lucide-react";
 import { getCachedSession } from "@/lib/session";
 import prisma from "@/lib/prisma";

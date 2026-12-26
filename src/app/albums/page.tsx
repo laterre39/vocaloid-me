@@ -4,7 +4,6 @@ import { createPageMetadata } from '@/lib/seo';
 import Image from 'next/image';
 import { PageHeader } from '@/components/PageHeader';
 import { getVocaAlbums } from '@/services/albumService';
-import { withFallback } from '@/lib/safeData';
 import { AlbumListClient } from '@/components/AlbumListClient';
 import { withFallback } from '@/lib/safeData';
 

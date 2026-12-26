@@ -328,3 +328,42 @@ describe('resolveAlbumArtist', () => {
     assert.equal(formatProducerLine(['A', 'B']), 'A · B');
   });
 });
+
+import {
+  albumLinkCategoryLabel,
+  selectAlbumLinkCandidates,
+} from '../src/lib/albumLinks.ts';
+
+describe('selectAlbumLinkCandidates', () => {
+  it('참조·비활성만 빼고 전부 후보로 남긴다', () => {
+    const candidates = selectAlbumLinkCandidates([
+      { category: 'Commercial', description: 'BOOTH', url: 'https://booth.pm/a' },
+      { category: 'Commercial', description: 'Spotify', url: 'https://open.spotify.com/a' },
+      { category: 'Commercial', description: 'Amazon', url: 'https://amazon.co.jp/a' },
+      { category: 'Commercial', description: 'mora', url: 'https://mora.jp/a' },
+      { category: 'Official', description: 'Website', url: 'https://example.com' },
+      { category: 'Reference', description: 'Wiki', url: 'https://wiki.example.com' },
+      { category: 'Commercial', description: 'Old', url: 'https://old.example.com', disabled: true },
+    ]);
+    assert.deepEqual(
+      candidates.map((link) => link.description),
+      ['BOOTH', 'Spotify', 'Amazon', 'mora', 'Website'],
+    );
+    assert.equal(candidates[4].category, 'Official');
+  });
+
+  it('같은 주소는 한 번만, 같은 이름 다른 주소는 둘 다 남긴다', () => {
+    const candidates = selectAlbumLinkCandidates([
+      { category: 'Commercial', description: 'Amazon', url: 'https://amazon.co.jp/a' },
+      { category: 'Commercial', description: 'Amazon', url: 'https://amazon.com/a' },
+      { category: 'Commercial', description: 'Amazon US', url: 'https://amazon.com/a' },
+    ]);
+    assert.equal(candidates.length, 2);
+  });
+
+  it('분류 라벨을 한국어로 바꾼다', () => {
+    assert.equal(albumLinkCategoryLabel('Commercial'), '구매·스트리밍');
+    assert.equal(albumLinkCategoryLabel('Official'), '공식');
+    assert.equal(albumLinkCategoryLabel('Other'), '기타');
+  });
+});

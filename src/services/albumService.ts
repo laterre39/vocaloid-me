@@ -6,6 +6,12 @@ import {
   resolveAlbumArtist,
   type AlbumArtistEntry,
 } from '@/lib/albumArtist';
+import {
+  selectAlbumLinkCandidates,
+  type AlbumLinkCandidate,
+} from '@/lib/albumLinks';
+
+export type { AlbumLinkCandidate };
 
 /**
  * 앨범 큐레이션 (하이브리드).
@@ -147,7 +153,7 @@ export interface CuratedAlbum {
   tracks: AlbumTrack[];
   /** 서포트 제외 참여 프로듀서 (목록 행 표기용). */
   producers: string[];
-  links: AlbumLink[];
+  /** 폼에서 체크·직접 추가해 저장한 링크만. 페이지 버튼 출처는 이것뿐이다. */
   purchaseLinks: AlbumLink[];
 }
 
@@ -161,7 +167,8 @@ export interface AlbumDetail {
   releaseDate: string | null;
   producers: string[];
   tracks: AlbumTrack[];
-  purchaseLinks: AlbumLink[];
+  /** 폼 선택지 후보 (참조·비활성 제외 전부, 분류 포함). */
+  purchaseLinks: AlbumLinkCandidate[];
 }
 
 interface VocaDbAlbumResponse {
@@ -314,7 +321,7 @@ function parseStoredLinks(value: unknown): AlbumLink[] {
       typeof link.description === 'string' &&
       link.description &&
       typeof link.url === 'string' &&
-      link.url.startsWith('https://')
+      /^https?:\/\//.test(link.url)
     ) {
       links.push({ description: link.description, url: link.url });
     }
@@ -347,21 +354,15 @@ function vocaDbTracks(data: VocaDbAlbumResponse): AlbumTrack[] {
 }
 
 /**
- * VocaDB Commercial 링크 후보. 어드민 폼 구매·스트리밍 링크 초기값으로 쓴다.
- * Commercial에는 BOOTH·Amazon 같은 구매처뿐 아니라 Spotify·KKBOX·AWA·
- * Deezer 같은 스트리밍도 섞여 있어(실제 API 응답 확인) 라벨을 그렇게 맞춘다.
+ * VocaDB 웹링크 후보. 참조(Reference)와 비활성만 빼고 전부 폼
+ * 선택지로 넘긴다. Commercial에는 BOOTH·Amazon 같은 구매처뿐 아니라
+ * Spotify·KKBOX·AWA·Deezer 같은 스트리밍도 섞여 있어(실제 API 응답
+ * 확인) 분류 라벨을 '구매·스트리밍'으로 맞춘다.
  */
-function vocaDbPurchaseLinks(data: VocaDbAlbumResponse): AlbumLink[] {
-  const links: AlbumLink[] = [];
-  const seen = new Set<string>();
-  for (const link of Array.isArray(data.webLinks) ? data.webLinks : []) {
-    if (link.disabled || link.category !== 'Commercial') continue;
-    if (seen.has(link.description)) continue;
-    seen.add(link.description);
-    links.push({ description: link.description, url: link.url });
-    if (links.length >= 3) break;
-  }
-  return links;
+function vocaDbLinkCandidates(
+  data: VocaDbAlbumResponse,
+): AlbumLinkCandidate[] {
+  return selectAlbumLinkCandidates(data.webLinks);
 }
 
 /**
@@ -390,7 +391,7 @@ export async function getVocaDbAlbumDetail(
           : null,
       releaseDate: formatReleaseDate(data.releaseDate),
       tracks: vocaDbTracks(data),
-      purchaseLinks: vocaDbPurchaseLinks(data),
+      purchaseLinks: vocaDbLinkCandidates(data),
     };
   } catch {
     return null;
@@ -405,31 +406,9 @@ function mapAlbum(
   const name = row.title?.trim() || data?.name;
   if (!name) return null;
 
-  const seen = new Set<string>();
-  const linkRank = (link: { description: string; url: string }) => {
-    const text = `${link.description} ${link.url}`.toLowerCase();
-    if (/youtube/.test(text)) return 0;
-    if (/spotify/.test(text)) return 1;
-    if (/line music|awa|apple music|amazon music/.test(text)) return 2;
-    if (/itunes|mora|amazon|recochoku|ototoy/.test(text)) return 3;
-    return 4;
-  };
-  const sortedLinks = [
-    ...(data && Array.isArray(data.webLinks) ? data.webLinks : []),
-  ].sort((a, b) => linkRank(a) - linkRank(b));
+  // 페이지 버튼은 저장된 링크만 쓴다. VocaDB 웹링크를 자동으로
+  // 붙이면 폼에서 고른 것과 다른 버튼이 뜬다.
   const purchaseLinks = parseStoredLinks(row.purchase_links);
-  // 구매·스트리밍으로 이미 표시하는 링크는 듣기 링크에서 빼 중복 버튼을 막는다.
-  for (const link of purchaseLinks) seen.add(link.description);
-  const purchaseUrls = new Set(purchaseLinks.map((link) => link.url));
-  const links: AlbumLink[] = [];
-  for (const link of sortedLinks) {
-    // 위키 등 참조 링크는 듣기 링크가 아니므로 제외한다.
-    if (link.disabled || link.category === 'Reference') continue;
-    if (seen.has(link.description) || purchaseUrls.has(link.url)) continue;
-    seen.add(link.description);
-    links.push({ description: link.description, url: link.url });
-    if (links.length >= 4) break;
-  }
 
   const storedTracks = parseStoredTracks(row.tracks);
   return {
@@ -459,7 +438,6 @@ function mapAlbum(
     order: row.order,
     // 선택 저장된 추천 트랙이 있으면 그대로, 없으면 기존처럼 앞 3곡.
     tracks: storedTracks ?? (data ? vocaDbTracks(data).slice(0, 3) : []),
-    links,
     purchaseLinks,
   };
 }

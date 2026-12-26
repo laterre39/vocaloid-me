@@ -25,6 +25,7 @@ import {
   useAutoOpenCreate,
 } from "@/components/admin/AdminUI";
 import { adminToast, adminToastTarget } from "@/components/admin/AdminToast";
+import { albumLinkCategoryLabel } from "@/lib/albumLinks";
 
 export interface AlbumRow {
   id: number;
@@ -62,7 +63,7 @@ interface AlbumDetail {
     artistString: string;
     lengthSeconds: number | null;
   }>;
-  purchaseLinks: Array<{ description: string; url: string }>;
+  purchaseLinks: Array<{ description: string; url: string; category: string }>;
 }
 
 interface SearchResult {
@@ -242,7 +243,7 @@ export default function AlbumManagementClient({
     vocadbId: number,
     overwrite: boolean,
     storedTracks?: AlbumDetail["tracks"] | null,
-    storedLinks?: AlbumDetail["purchaseLinks"] | null,
+    storedLinks?: Array<{ description: string; url: string }> | null,
   ) => {
     setDetailLoading(true);
     // 불러오지 못하면 저장된 트랙·링크를 직접 추가 행으로 옮겨 보존한다.
@@ -326,9 +327,14 @@ export default function AlbumManagementClient({
         setSelectedLinks(selected);
         setCustomLinks(remaining.map((link) => ({ ...link })));
       } else {
+        // 상업(구매·스트리밍) 링크만 기본 체크하고 공식 등은 직접 고르게 한다.
         setSelectedLinks(
           new Set(
-            detail.purchaseLinks.slice(0, 10).map((_, index) => index),
+            detail.purchaseLinks
+              .map((link, index) => ({ link, index }))
+              .filter(({ link }) => link.category === "Commercial")
+              .slice(0, 10)
+              .map(({ index }) => index),
           ),
         );
         if (overwrite) setCustomLinks([]);
@@ -489,7 +495,9 @@ export default function AlbumManagementClient({
           ...parsedCustomTracks,
         ],
         purchaseLinks: [
-          ...allLinks.filter((_, index) => selectedLinks.has(index)),
+          ...allLinks
+            .filter((_, index) => selectedLinks.has(index))
+            .map(({ description, url }) => ({ description, url })),
           ...filledCustomLinks,
         ],
       };
@@ -1207,7 +1215,7 @@ export default function AlbumManagementClient({
           hint={
             detailLoading
               ? "(불러오는 중…)"
-              : "(체크한 링크만 앨범 페이지에 버튼 표시, 최대 10개)"
+              : "(구매·스트리밍은 기본 체크, 체크한 링크만 버튼 표시, 최대 10개)"
           }
         >
           {allLinks.length === 0 ? (
@@ -1245,7 +1253,16 @@ export default function AlbumManagementClient({
                       <span className="min-w-0 flex-1 truncate font-medium text-[var(--ink)]">
                         {link.description}
                       </span>
-                      <span className="max-w-[45%] flex-none truncate text-xs text-[var(--muted)]">
+                      <span
+                        className={`flex-none rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                          link.category === "Commercial"
+                            ? "bg-[var(--mint-chip)] text-[var(--accent)]"
+                            : "bg-[var(--surface)] text-[var(--muted)]"
+                        }`}
+                      >
+                        {albumLinkCategoryLabel(link.category)}
+                      </span>
+                      <span className="max-w-[32%] flex-none truncate text-xs text-[var(--muted)]">
                         {linkDomain(link.url)}
                       </span>
                     </label>

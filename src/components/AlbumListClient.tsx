@@ -205,10 +205,9 @@ export function AlbumListClient({ albums }: { albums: CuratedAlbum[] }) {
                     ))}
                   </div>
                 )}
-                {(album.purchaseLinks.length > 0 ||
-                  album.links.length > 0) && (
+                {album.purchaseLinks.length > 0 && (
                   <div className="mt-4 flex flex-wrap gap-2">
-                    {[...album.purchaseLinks, ...album.links].map(
+                    {album.purchaseLinks.map(
                       (link, index) => (
                         <a
                           key={`${link.description}-${index}`}

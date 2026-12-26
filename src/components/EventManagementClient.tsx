@@ -452,7 +452,7 @@ export default function EventManagementClient({
               required
             />
           </AdminField>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-x-3 sm:grid-cols-2">
             <AdminField label="시작일">
               <input
                 type="date"

@@ -68,7 +68,6 @@ function RankingCard({ song }: { song: RankingSong }) {
       className="group block"
       aria-label={`${song.rank}위 ${song.title} - ${song.artistLine} (새 창)`}
     >
-      {/* 썸네일: 재생시간만 표시 */}
       <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-neutral-200 dark:bg-[var(--surface)]">
         {!imageError && imageUrl ? (
           <Image
@@ -99,16 +98,12 @@ function RankingCard({ song }: { song: RankingSong }) {
         </span>
       </div>
 
-      {/* 썸네일 아래: 왼쪽 고정 너비 열의 큰 평면 순위 숫자 + 곡 정보 */}
+      {/* 썸네일 아래: 왼쪽 고정 너비 열의 큰 평면 순위 숫자 + 곡 정보. */}
       <div className="flex gap-2.5 pt-3 sm:gap-3">
         <div className="w-11 shrink-0 sm:w-[52px]">
           <span
             aria-hidden
-            className={`block text-[38px] font-black leading-none tabular-nums sm:text-[44px] ${
-              song.rank === 1
-                ? 'text-miku-400'
-                : 'text-neutral-900 dark:text-neutral-50'
-            }`}
+            className="block text-[38px] font-black leading-none tabular-nums text-neutral-900 dark:text-neutral-50 sm:text-[44px]"
           >
             {song.rank}
           </span>

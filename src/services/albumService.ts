@@ -276,19 +276,38 @@ export async function getVocaAlbums(): Promise<CuratedAlbum[]> {
 
   // 동시 조회를 3개로 제한한다. 캐시가 비었을 때 전체 앨범을 한꺼번에
   // 병렬 조회하면 VocaDB 앞단 챌린지에 걸려 대부분 실패할 수 있다.
+  // 전체 조회에는 시간 예산을 둔다: VocaDB 장애(503/524) 시 건당
+  // 타임아웃+재시도가 앨범 수만큼 쌓여 빌드 정적 생성 60초 제한을
+  // 넘기던 문제 방지. 예산을 넘기면 그때까지 모인 앨범만 반환하고,
+  // 진행 중인 조회는 뒤에서 계속돼 성공분은 앨범별 캐시에 남는다.
+  // 목록 자체는 캐시하지 않으므로 부분 결과가 6시간 고정되지 않는다.
+  const BUDGET_MS = 20_000;
+  const deadline = Date.now() + BUDGET_MS;
   const results: Array<PromiseSettledResult<CuratedAlbum | null>> = [];
   const concurrency = 3;
   for (let i = 0; i < rows.length; i += concurrency) {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) {
+      console.error('앨범 메타데이터 조회 시간 예산 초과 (모인 앨범만 표시)');
+      break;
+    }
     const chunk = rows.slice(i, i + concurrency);
-    results.push(
-      ...(await Promise.allSettled(
-        chunk.map(async (row) => {
-          const data = await getVocaDbAlbumData(row.vocadb_id);
-          // VocaDB에 없는 앨범(404)은 건너뛴다 (페이지 전체를 깨지 않음).
-          return data ? mapAlbum(row, data) : null;
-        }),
-      )),
+    const chunkPromise = Promise.allSettled(
+      chunk.map(async (row) => {
+        const data = await getVocaDbAlbumData(row.vocadb_id);
+        // VocaDB에 없는 앨범(404)은 건너뛴다 (페이지 전체를 깨지 않음).
+        return data ? mapAlbum(row, data) : null;
+      }),
     );
+    const settled = await Promise.race([
+      chunkPromise,
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), remaining)),
+    ]);
+    if (settled === null) {
+      console.error('앨범 메타데이터 조회 시간 예산 초과 (모인 앨범만 표시)');
+      break;
+    }
+    results.push(...settled);
   }
   const albums: CuratedAlbum[] = [];
   for (const result of results) {

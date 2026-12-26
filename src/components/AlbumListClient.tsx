@@ -189,7 +189,7 @@ export function AlbumListClient({ albums }: { albums: CuratedAlbum[] }) {
                 {album.purchaseLinks.length > 0 && (
                   <div className="mt-4 flex flex-wrap items-center gap-2">
                     <span className="mr-1 text-[13px] font-bold text-[var(--ink)]">
-                      구매
+                      구매·스트리밍
                     </span>
                     {album.purchaseLinks.map((link, index) => (
                       <a
@@ -197,7 +197,7 @@ export function AlbumListClient({ albums }: { albums: CuratedAlbum[] }) {
                         href={link.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        aria-label={`${album.name} ${link.description}에서 구매 (새 창)`}
+                        aria-label={`${album.name} ${link.description} 구매·스트리밍 (새 창)`}
                         className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[var(--mint-chip)] px-3 text-[13px] font-bold text-[var(--accent)] transition-colors hover:underline"
                       >
                         {link.description}

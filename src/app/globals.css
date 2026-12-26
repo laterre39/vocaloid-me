@@ -297,7 +297,7 @@
     @apply border-[var(--danger)] text-[var(--danger-ink)];
   }
   .admin-input {
-    @apply h-10 w-full rounded-[10px] border-[1.5px] border-[var(--line)] bg-[var(--card)] px-3.5 text-base text-[var(--ink)] placeholder:text-[var(--muted)] focus:border-miku-400 focus:outline-none min-[821px]:text-sm;
+    @apply h-10 w-full min-w-0 max-w-full rounded-[10px] border-[1.5px] border-[var(--line)] bg-[var(--card)] px-3.5 text-base text-[var(--ink)] placeholder:text-[var(--muted)] focus:border-miku-400 focus:outline-none min-[821px]:text-sm;
   }
   textarea.admin-input {
     @apply h-auto px-[13px] py-[11px] leading-[1.55];

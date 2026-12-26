@@ -330,7 +330,11 @@ function vocaDbTracks(data: VocaDbAlbumResponse): AlbumTrack[] {
   }));
 }
 
-/** VocaDB 구매(Commercial) 링크 후보. 어드민 폼 구매 사이트 초기값으로 쓴다. */
+/**
+ * VocaDB Commercial 링크 후보. 어드민 폼 구매·스트리밍 링크 초기값으로 쓴다.
+ * Commercial에는 BOOTH·Amazon 같은 구매처뿐 아니라 Spotify·KKBOX·AWA·
+ * Deezer 같은 스트리밍도 섞여 있어(실제 API 응답 확인) 라벨을 그렇게 맞춘다.
+ */
 function vocaDbPurchaseLinks(data: VocaDbAlbumResponse): AlbumLink[] {
   const links: AlbumLink[] = [];
   const seen = new Set<string>();
@@ -392,11 +396,15 @@ function mapAlbum(
   const sortedLinks = [
     ...(data && Array.isArray(data.webLinks) ? data.webLinks : []),
   ].sort((a, b) => linkRank(a) - linkRank(b));
+  const purchaseLinks = parseStoredLinks(row.purchase_links);
+  // 구매·스트리밍으로 이미 표시하는 링크는 듣기 링크에서 빼 중복 버튼을 막는다.
+  for (const link of purchaseLinks) seen.add(link.description);
+  const purchaseUrls = new Set(purchaseLinks.map((link) => link.url));
   const links: AlbumLink[] = [];
   for (const link of sortedLinks) {
     // 위키 등 참조 링크는 듣기 링크가 아니므로 제외한다.
     if (link.disabled || link.category === 'Reference') continue;
-    if (seen.has(link.description)) continue;
+    if (seen.has(link.description) || purchaseUrls.has(link.url)) continue;
     seen.add(link.description);
     links.push({ description: link.description, url: link.url });
     if (links.length >= 4) break;
@@ -425,7 +433,7 @@ function mapAlbum(
     // 선택 저장된 추천 트랙이 있으면 그대로, 없으면 기존처럼 앞 3곡.
     tracks: storedTracks ?? (data ? vocaDbTracks(data).slice(0, 3) : []),
     links,
-    purchaseLinks: parseStoredLinks(row.purchase_links),
+    purchaseLinks,
   };
 }
 

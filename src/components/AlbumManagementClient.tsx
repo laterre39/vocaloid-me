@@ -391,7 +391,7 @@ export default function AlbumManagementClient({
           (link) => !link.description.trim() || !link.url.trim(),
         )
       ) {
-        setError("구매 사이트는 이름과 URL을 모두 입력해 주세요.");
+        setError("구매·스트리밍 링크는 이름과 URL을 모두 입력해 주세요.");
         return;
       }
       const filledCustomTracks = customTracks.filter(
@@ -934,16 +934,25 @@ export default function AlbumManagementClient({
         </AdminField>
 
 
-        <div className="flex items-start gap-3">
-          {form.coverUrl && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={form.coverUrl}
-              alt=""
-              className="h-20 w-20 flex-none rounded-[11px] object-cover"
-            />
+        <div className="mt-4 flex items-stretch gap-3 sm:gap-4">
+          {form.coverUrl ? (
+            <div className="aspect-square w-24 flex-none self-start overflow-hidden rounded-[11px] border-[1.5px] border-[var(--line)] sm:w-[132px]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={form.coverUrl}
+                alt=""
+                className="block h-full w-full object-cover"
+              />
+            </div>
+          ) : (
+            <div
+              aria-hidden
+              className="flex aspect-square w-24 flex-none items-center justify-center self-start rounded-[11px] border-[1.5px] border-dashed border-[var(--line)] text-xs font-bold text-[var(--muted)] sm:w-[132px]"
+            >
+              표지 없음
+            </div>
           )}
-          <div className="min-w-0 flex-1">
+          <div className="grid min-w-0 flex-1 content-between gap-2 [&>*]:mt-0">
             <AdminField label="앨범 제목">
               <input
                 value={form.title}
@@ -963,7 +972,7 @@ export default function AlbumManagementClient({
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 [&>*]:min-w-0">
           <AdminField label="발매 연도">
             <input
               value={form.releaseYear}
@@ -982,7 +991,7 @@ export default function AlbumManagementClient({
               onChange={(e) =>
                 setForm((f) => ({ ...f, releaseDate: e.target.value }))
               }
-              className="admin-input"
+              className="admin-input min-w-0 max-w-full"
             />
           </AdminField>
         </div>
@@ -1005,7 +1014,7 @@ export default function AlbumManagementClient({
               앨범을 선택하면 VocaDB 트랙 목록이 표시됩니다.
             </p>
           ) : (
-            <ul className="max-h-56 divide-y divide-[var(--line)] overflow-y-auto rounded-[11px] border-[1.5px] border-[var(--line)]">
+            <ul className="max-h-64 divide-y divide-[var(--line)] overflow-y-auto overscroll-contain rounded-[11px] border-[1.5px] border-[var(--line)]">
               {allTracks.map((track, index) => (
                 <li key={`${track.name}-${index}`}>
                   <label className="flex cursor-pointer items-center gap-3 px-3 py-2.5 text-sm hover:bg-[var(--hover-surface)]">
@@ -1045,7 +1054,7 @@ export default function AlbumManagementClient({
               목록에 없는 곡 직접 추가
             </p>
             {customTracks.map((track, index) => (
-              <div key={index} className="flex gap-2">
+              <div key={index} className="flex min-w-0 flex-wrap gap-2 sm:flex-nowrap">
                 <input
                   value={track.name}
                   onChange={(e) =>
@@ -1127,7 +1136,7 @@ export default function AlbumManagementClient({
           </div>
         </AdminField>
 
-        <AdminField label="구매 사이트" hint="(최대 10개, 앨범 페이지에 버튼 표시)">
+        <AdminField label="구매·스트리밍 링크" hint="(최대 10개, 앨범 페이지에 버튼 표시)">
           <div className="grid gap-2">
             {purchaseLinks.map((link, index) => (
               <div key={index} className="flex gap-2">
@@ -1143,7 +1152,7 @@ export default function AlbumManagementClient({
                     )
                   }
                   placeholder="이름 (예: BOOTH)"
-                  aria-label={`구매 사이트 ${index + 1} 이름`}
+                  aria-label={`구매·스트리밍 링크 ${index + 1} 이름`}
                   className="admin-input w-28 flex-none sm:w-36"
                 />
                 <input
@@ -1156,12 +1165,12 @@ export default function AlbumManagementClient({
                     )
                   }
                   placeholder="https://…"
-                  aria-label={`구매 사이트 ${index + 1} URL`}
+                  aria-label={`구매·스트리밍 링크 ${index + 1} URL`}
                   className="admin-input min-w-0 flex-1"
                 />
                 <button
                   type="button"
-                  aria-label={`구매 사이트 ${index + 1} 삭제`}
+                  aria-label={`구매·스트리밍 링크 ${index + 1} 삭제`}
                   onClick={() =>
                     setPurchaseLinks((prev) =>
                       prev.length <= 1
@@ -1183,7 +1192,7 @@ export default function AlbumManagementClient({
               disabled={purchaseLinks.length >= 10}
               className="admin-btn justify-self-start disabled:opacity-40"
             >
-              <Plus className="h-4 w-4" aria-hidden /> 구매 사이트 추가
+              <Plus className="h-4 w-4" aria-hidden /> 링크 추가
             </button>
           </div>
         </AdminField>
@@ -1249,7 +1258,7 @@ export default function AlbumManagementClient({
       <AdminConfirmModal
         open={reloadConfirm}
         title="VocaDB에서 다시 불러오기"
-        description="제목·아티스트·발매연도·표지·추천 트랙·구매 사이트를 VocaDB 값으로 덮어씁니다. 저장하기 전까지는 DB에 반영되지 않습니다."
+        description="제목·아티스트·발매연도·표지·추천 트랙·구매·스트리밍 링크를 VocaDB 값으로 덮어씁니다. 저장하기 전까지는 DB에 반영되지 않습니다."
         confirmLabel="다시 불러오기"
         loadingLabel="불러오는 중…"
         confirmTone="primary"

@@ -180,7 +180,7 @@ export default function BirthdayManagementClient({ initialBirthdays }: BirthdayM
       setSelectedIds((prev) => new Set([...prev].filter((id) => !removed.has(id))));
       setDeleteTarget(null);
       adminToast.success(
-        `${adminToastTarget(deleteTarget.name, "생일")}을(를) 삭제했습니다. 휴지통에서 복구할 수 있습니다.`,
+        `${adminToastTarget(deleteTarget.name, "생일")}을(를) 삭제했습니다. 삭제 관리에서 복구할 수 있습니다.`,
       );
       router.refresh();
     } catch (error) {
@@ -411,7 +411,7 @@ export default function BirthdayManagementClient({ initialBirthdays }: BirthdayM
         open={deleteTarget !== null}
         title="생일 삭제"
         targetName={deleteTarget?.name}
-        description="삭제하시겠습니까? 생일 목록과 팝업 대상에서 제외되며, 휴지통으로 이동해 관리자가 복구할 수 있습니다."
+        description="삭제하시겠습니까? 생일 목록과 팝업 대상에서 제외되며, 삭제 관리로 이동해 관리자가 복구할 수 있습니다."
         loading={deleting}
         error={deleteError}
         onCancel={() => setDeleteTarget(null)}

@@ -1,4 +1,4 @@
-/** 휴지통·감사 로그 화면이 공유하는 종류 라벨과 일시 표기. */
+/** 삭제 관리·감사 로그 화면이 공유하는 종류 라벨과 일시 표기. */
 
 export const RESOURCE_LABELS: Record<string, string> = {
   picks: "추천곡",

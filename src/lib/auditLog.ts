@@ -175,15 +175,22 @@ export async function listAuditLogs(limit = 100): Promise<AuditLogEntry[]> {
   }
 }
 
+export interface DeleteActorInfo {
+  id: string | null;
+  /** 삭제한 사람 닉네임 (없으면 이메일, 둘 다 없으면 null) */
+  name: string | null;
+}
+
 /**
- * 항목별 가장 최근 삭제 기록의 행위자 ID를 돌려준다 (휴지통 복구 권한 판정용).
- * 삭제 기록이 없거나 행위자를 모르는 옛 항목은 맵에 없거나 null이다.
+ * 항목별 가장 최근 삭제 기록의 행위자를 돌려준다
+ * (삭제 관리 복구 권한 판정·삭제한 사람 표시용).
+ * 삭제 기록이 없는 옛 항목은 맵에 없다.
  * 감사 로그 테이블이 아직 없으면 빈 맵을 돌려준다.
  */
 export async function getLatestDeleteActors(
   targets: { resource: string; resourceId: number }[],
-): Promise<Map<string, string | null>> {
-  const actors = new Map<string, string | null>();
+): Promise<Map<string, DeleteActorInfo>> {
+  const actors = new Map<string, DeleteActorInfo>();
   if (targets.length === 0) return actors;
   try {
     const delegate = getDelegate();
@@ -197,7 +204,13 @@ export async function getLatestDeleteActors(
         })),
       },
       orderBy: { created_at: "desc" },
-      select: { actor_id: true, resource: true, resource_id: true },
+      select: {
+        actor_id: true,
+        actor_name: true,
+        actor_email: true,
+        resource: true,
+        resource_id: true,
+      },
     });
     for (const row of rows) {
       if (typeof row.resource !== "string") continue;
@@ -205,10 +218,15 @@ export async function getLatestDeleteActors(
       const key = `${row.resource}:${row.resource_id}`;
       // 최신순 조회라 먼저 본 기록이 가장 최근 삭제다.
       if (!actors.has(key)) {
-        actors.set(
-          key,
-          typeof row.actor_id === "string" ? row.actor_id : null,
-        );
+        actors.set(key, {
+          id: typeof row.actor_id === "string" ? row.actor_id : null,
+          name:
+            typeof row.actor_name === "string" && row.actor_name
+              ? row.actor_name
+              : typeof row.actor_email === "string" && row.actor_email
+                ? row.actor_email
+                : null,
+        });
       }
     }
   } catch (error) {

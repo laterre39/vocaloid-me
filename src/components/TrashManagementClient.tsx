@@ -36,7 +36,7 @@ function itemKey(item: TrashItem): string {
 
 interface TrashManagementClientProps {
   initialItems: TrashItem[];
-  /** 삭제 일시 컬럼 마이그레이션이 아직 적용되지 않아 휴지통을 쓸 수 없는 상태 */
+  /** 삭제 일시 컬럼 마이그레이션이 아직 적용되지 않아 삭제 관리를 쓸 수 없는 상태 */
   unavailable: boolean;
   /** 영구 삭제 가능 여부 (ADMIN 전용). 에디터에게는 버튼을 숨긴다. */
   canPurge: boolean;
@@ -289,7 +289,7 @@ export default function TrashManagementClient({
   return (
     <div>
       <AdminPageHead
-        title="휴지통"
+        title="삭제 관리"
         description={
           canPurge
             ? "삭제한 항목을 복구하거나 영구 삭제합니다. 삭제·복구·영구 삭제 기록은 감사 로그 메뉴에서 확인할 수 있습니다."
@@ -299,7 +299,7 @@ export default function TrashManagementClient({
 
       {unavailable && (
         <p className="mb-3.5 rounded-[10px] bg-amber-500/15 px-3.5 py-2.5 text-sm font-medium text-amber-700 dark:text-amber-400">
-          휴지통 기능을 사용하려면 DB 마이그레이션 SQL을 먼저 실행해야
+          삭제 관리 기능을 사용하려면 DB 마이그레이션 SQL을 먼저 실행해야
           합니다. SQL 적용 전에는 삭제 항목 조회·복구·영구 삭제를 사용할 수
           없습니다.
         </p>
@@ -372,7 +372,7 @@ export default function TrashManagementClient({
           <AdminEmpty
             message={
               filter === "전체"
-                ? "휴지통이 비어 있습니다"
+                ? "삭제된 항목이 없습니다"
                 : "해당 종류의 삭제 항목이 없습니다"
             }
             hint={
@@ -397,6 +397,7 @@ export default function TrashManagementClient({
                   </th>
                   <th>종류</th>
                   <th>항목</th>
+                  <th>삭제한 사람</th>
                   <th>삭제 일시</th>
                   <th className="text-right">관리</th>
                 </tr>
@@ -422,6 +423,11 @@ export default function TrashManagementClient({
                     </td>
                     <td>
                       <b className="font-bold">{item.label}</b>
+                    </td>
+                    <td className="whitespace-nowrap">
+                      {item.deletedBy ?? (
+                        <span className="text-[var(--muted)]">알 수 없음</span>
+                      )}
                     </td>
                     <td className="whitespace-nowrap text-[var(--muted)]">
                       {formatAdminDateTime(item.deletedAt)}
@@ -472,7 +478,10 @@ export default function TrashManagementClient({
                 itemName: item.label,
                 meta: <AdminBadge>{item.resourceLabel}</AdminBadge>,
                 meta2: (
-                  <span>삭제 {formatAdminDateTime(item.deletedAt)}</span>
+                  <span>
+                    {item.deletedBy ?? "알 수 없음"} · 삭제{" "}
+                    {formatAdminDateTime(item.deletedAt)}
+                  </span>
                 ),
                 checked: selectedKeys.has(itemKey(item)),
                 checkDisabled: !canPurge && !item.canRestore,
@@ -486,6 +495,10 @@ export default function TrashManagementClient({
                 deleteLabel: "영구 삭제",
                 details: [
                   { label: "종류", value: item.resourceLabel },
+                  {
+                    label: "삭제한 사람",
+                    value: item.deletedBy ?? "알 수 없음",
+                  },
                   {
                     label: "삭제 일시",
                     value: formatAdminDateTime(item.deletedAt),

@@ -73,7 +73,7 @@ function revalidateResource(resource: SoftDeleteResource) {
   }
 }
 
-// 휴지통 복구는 ADMIN 전부·에디터는 자기가 삭제한 것만, 영구 삭제는 ADMIN 전용
+// 삭제 관리 복구는 ADMIN 전부·에디터는 자기가 삭제한 것만, 영구 삭제는 ADMIN 전용
 export async function POST(request: NextRequest) {
   const session = await getCachedSession();
   if (!session || !hasAnyPermission(session.user)) {
@@ -142,7 +142,7 @@ export async function POST(request: NextRequest) {
     }
     console.error("Error processing trash action:", error);
     return NextResponse.json(
-      { message: "휴지통 처리에 실패했습니다." },
+      { message: "삭제 항목 처리에 실패했습니다." },
       { status: 500 },
     );
   }

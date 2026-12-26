@@ -718,7 +718,7 @@ function AdminConfirmModalPanel({
             </>
           )}
           {description ??
-            "삭제하시겠습니까? 휴지통으로 이동하며 관리자가 복구할 수 있습니다."}
+            "삭제하시겠습니까? 삭제 관리로 이동하며 관리자가 복구할 수 있습니다."}
         </p>
         {error && (
           <p className="mt-3 rounded-[10px] bg-[var(--danger)]/10 px-3.5 py-2.5 text-sm font-medium text-[var(--danger-ink)]">

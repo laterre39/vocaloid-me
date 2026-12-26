@@ -20,6 +20,7 @@ import prisma from "@/lib/prisma";
 import { getTodayInKST } from "@/lib/dateUtils";
 import { getAlbumDelegate } from "@/services/albumService";
 import AccessDenied from "@/components/AccessDenied";
+import CacheClearCard from "@/components/admin/CacheClearCard";
 import { AdminBadge, AdminPageHead } from "@/components/admin/AdminUI";
 import {
   hasAnyPermission,
@@ -79,23 +80,44 @@ function DashCard({
   children: ReactNode;
 }) {
   return (
-    <section className="rounded-[14px] border-[1.5px] border-[var(--line)] bg-[var(--card)] p-5">
+    <section className="flex h-full w-full flex-col rounded-[14px] border-[1.5px] border-[var(--line)] bg-[var(--card)] p-5">
       <h2 className="flex items-center gap-2 text-base font-bold tracking-[-0.02em] text-[var(--ink)]">
         <span className="h-[7px] w-[7px] flex-none rounded-full bg-miku-400" aria-hidden />
         {title}
       </h2>
-      <p className="mb-4 ml-[15px] mt-1 text-[13px] text-[var(--muted)]">{description}</p>
+      <p className="mb-4 ml-[15px] mt-1 line-clamp-2 min-h-[39px] text-[13px] leading-[1.5] text-[var(--muted)]">{description}</p>
       {children}
     </section>
   );
 }
 
 function DashEmpty({ children }: { children: ReactNode }) {
-  return <p className="py-3 text-sm text-[var(--muted)]">{children}</p>;
+  return <p className="flex flex-1 items-center py-3 text-sm text-[var(--muted)]">{children}</p>;
 }
 
+/**
+ * 보드 열: 양쪽 열 높이가 같아지도록 마지막 보드가 늘어나 하단 경계를 맞춘다.
+ * 모바일 1열에서는 자연스럽게 쌓인다.
+ */
+function BoardColumn({ boards }: { boards: ReactNode[] }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-3">
+      {boards.map((board, index) => (
+        <div
+          key={index}
+          className={index === boards.length - 1 ? "flex flex-1" : "flex"}
+        >
+          {board}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// 행 높이를 일정하게: 제목 최대 2줄 + 메타 1줄 기준으로 최소 높이를 잡는다.
 const rowClass =
-  "flex items-center gap-3 border-b border-[var(--line)] py-[11px] last:border-b-0 last:pb-0.5 first:pt-0";
+  "flex min-h-[60px] items-center gap-3 border-b border-[var(--line)] py-[11px] last:border-b-0 last:pb-0.5 first:pt-0";
+const rowTitleClass = "line-clamp-2 break-words text-sm font-bold leading-5 text-[var(--ink)]";
 
 const NEWS_CATEGORY_LABEL: Record<string, string> = {
   miku: "하츠네 미쿠",
@@ -177,7 +199,7 @@ export default async function AdminDashboard() {
     safe<NewsRow[]>(() =>
       prisma.vocaNews.findMany({
         orderBy: { date: "desc" },
-        take: 4,
+        take: 3,
         select: { id: true, category: true, date: true, title_jp: true, title_kr: true },
       }),
     ),
@@ -346,6 +368,118 @@ export default async function AdminDashboard() {
     ] as Array<{ permission: AdminPermission; href: string; label: string }>
   ).filter((link) => can(link.permission));
 
+  // 대시보드 보드 구성: 새 보드는 아래 좌/우 배열에만 추가한다.
+  // 캐시 관리 보드는 배열에 넣지 않고 렌더링 맨 마지막에 따로 붙여,
+  // 보드가 늘어나도 항상 제일 하단에 위치하는 것을 구조로 보장한다.
+  const leftBoards = [
+    quickLinks.length > 0 ? (
+          <DashCard title="빠른 등록" description="누르면 해당 관리 화면의 등록 창이 바로 열립니다.">
+            <div className="grid flex-1 auto-rows-fr grid-cols-1 gap-2 min-[480px]:grid-cols-2">
+              {quickLinks.map((link) => (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  className="flex h-full min-h-[48px] items-center gap-[9px] rounded-[11px] border-[1.5px] border-[var(--line)] bg-[var(--card)] px-3.5 py-3 text-[13.5px] font-bold text-[var(--ink)] transition-colors hover:border-miku-400 hover:bg-[var(--hover-surface)]"
+                >
+                  <Plus className="h-[17px] w-[17px] flex-none text-[var(--accent)]" aria-hidden />
+                  {link.label}
+                </Link>
+              ))}
+            </div>
+          </DashCard>
+        ) : null,
+    can("news") ? (
+          <DashCard title="최근 뉴스" description="뉴스 서비스 점검 중이라 목록이 표시되지 않을 수 있습니다.">
+            {recentNews && recentNews.length > 0 ? (
+              recentNews.map((news) => (
+                <div key={news.id} className={rowClass}>
+                  <div className="min-w-0 flex-1">
+                    <div className={rowTitleClass}>
+                      {news.title_kr || news.title_jp}
+                    </div>
+                    <div className="mt-px text-[12.5px] text-[var(--muted)]">
+                      {formatDate(news.date)}
+                    </div>
+                  </div>
+                  <AdminBadge tone="mint">
+                    {NEWS_CATEGORY_LABEL[news.category] ?? news.category}
+                  </AdminBadge>
+                </div>
+              ))
+            ) : (
+              <DashEmpty>
+                {recentNews === null
+                  ? "뉴스 서비스 점검 중이라 목록을 불러오지 못했습니다."
+                  : "표시할 뉴스가 없습니다. 뉴스 서비스 점검 중입니다."}
+              </DashEmpty>
+            )}
+          </DashCard>
+        ) : null,
+  ].filter((board): board is ReactNode => board !== null);
+  const rightBoards = [
+    can("events") ? (
+          <DashCard title="다가오는 이벤트" description="시작일 순">
+            {upcomingEvents && upcomingEvents.length > 0 ? (
+              upcomingEvents.map((event) => {
+                const dDay = Math.round((event.start_date.getTime() - today.getTime()) / DAY_MS);
+                return (
+                  <div key={event.id} className={rowClass}>
+                    <div className="min-w-0 flex-1">
+                      <div className={rowTitleClass}>
+                        {event.name}
+                      </div>
+                      <div className="mt-px text-[12.5px] text-[var(--muted)]">
+                        {formatDate(event.start_date)}
+                        {event.end_date.getTime() !== event.start_date.getTime() &&
+                          ` – ${formatDate(event.end_date)}`}
+                      </div>
+                    </div>
+                    <AdminBadge tone="pink">{dDay <= 0 ? "진행 중" : `D-${dDay}`}</AdminBadge>
+                  </div>
+                );
+              })
+            ) : (
+              <DashEmpty>
+                {upcomingEvents === null
+                  ? "이벤트를 불러오지 못했습니다."
+                  : "다가오는 이벤트가 없습니다."}
+              </DashEmpty>
+            )}
+          </DashCard>
+        ) : null,
+    can("birthdays") ? (
+          <DashCard title="가까운 생일" description="푸터 생일 카드와 생일 당일 팝업에 표시됩니다.">
+            {upcomingBirthdays.length > 0 ? (
+              upcomingBirthdays.slice(0, 3).map((birthday) => (
+                <div key={birthday.id} className={rowClass}>
+                  <span
+                    className="h-2.5 w-2.5 flex-none rounded-full"
+                    style={{ background: birthday.color }}
+                    aria-hidden
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className={rowTitleClass}>
+                      {birthday.name}
+                    </div>
+                    <div className="mt-px text-[12.5px] text-[var(--muted)]">
+                      {formatDate(birthday.next)} · {birthday.anniversary}주년
+                    </div>
+                  </div>
+                  <AdminBadge>{birthday.dDay === 0 ? "오늘" : `D-${birthday.dDay}`}</AdminBadge>
+                </div>
+              ))
+            ) : (
+              <DashEmpty>
+                {birthdays === null
+                  ? "생일 정보를 불러오지 못했습니다."
+                  : "등록된 생일이 없습니다."}
+              </DashEmpty>
+            )}
+          </DashCard>
+        ) : null,
+  ].filter((board): board is ReactNode => board !== null);
+  const hasBothColumns = leftBoards.length > 0 && rightBoards.length > 0;
+
   return (
     <div>
       <AdminPageHead
@@ -404,13 +538,13 @@ export default async function AdminDashboard() {
                   {stat.unit}
                 </small>
               </span>
-              <span className="mt-[7px] block text-[12.5px] text-[var(--muted)]">
+              <span className="mt-auto block pt-[7px] text-[12.5px] leading-[1.45] text-[var(--muted)]">
                 {stat.description}
               </span>
             </>
           );
           const className =
-            "rounded-[14px] border-[1.5px] border-[var(--line)] bg-[var(--card)] p-[15px] text-left transition-colors sm:p-[18px]";
+            "flex h-full flex-col rounded-[14px] border-[1.5px] border-[var(--line)] bg-[var(--card)] p-[15px] text-left transition-colors sm:p-[18px]";
           return stat.href ? (
             <Link
               key={stat.label}
@@ -427,118 +561,20 @@ export default async function AdminDashboard() {
         })}
       </div>
 
-      <div className="grid items-start gap-3 min-[1021px]:grid-cols-[1.55fr_1fr]">
-        <div className="grid gap-3">
-          {quickLinks.length > 0 && (
-            <DashCard title="빠른 등록" description="누르면 해당 관리 화면의 등록 창이 바로 열립니다.">
-              <div className="grid grid-cols-1 gap-2 min-[480px]:grid-cols-2">
-                {quickLinks.map((link) => (
-                  <Link
-                    key={link.href}
-                    href={link.href}
-                    className="flex items-center gap-[9px] rounded-[11px] border-[1.5px] border-[var(--line)] bg-[var(--card)] px-3.5 py-3 text-[13.5px] font-bold text-[var(--ink)] transition-colors hover:border-miku-400 hover:bg-[var(--hover-surface)]"
-                  >
-                    <Plus className="h-[17px] w-[17px] flex-none text-[var(--accent)]" aria-hidden />
-                    {link.label}
-                  </Link>
-                ))}
-              </div>
-            </DashCard>
-          )}
-
-          {can("news") && (
-            <DashCard title="최근 뉴스" description="뉴스 서비스 점검 중이라 목록이 표시되지 않을 수 있습니다.">
-              {recentNews && recentNews.length > 0 ? (
-                recentNews.map((news) => (
-                  <div key={news.id} className={rowClass}>
-                    <div className="min-w-0 flex-1">
-                      <div className="break-words text-sm font-bold text-[var(--ink)]">
-                        {news.title_kr || news.title_jp}
-                      </div>
-                      <div className="mt-px text-[12.5px] text-[var(--muted)]">
-                        {formatDate(news.date)}
-                      </div>
-                    </div>
-                    <AdminBadge tone="mint">
-                      {NEWS_CATEGORY_LABEL[news.category] ?? news.category}
-                    </AdminBadge>
-                  </div>
-                ))
-              ) : (
-                <DashEmpty>
-                  {recentNews === null
-                    ? "뉴스 서비스 점검 중이라 목록을 불러오지 못했습니다."
-                    : "표시할 뉴스가 없습니다. 뉴스 서비스 점검 중입니다."}
-                </DashEmpty>
-              )}
-            </DashCard>
-          )}
+      {(leftBoards.length > 0 || rightBoards.length > 0) && (
+        <div
+          className={`grid gap-3 ${
+            hasBothColumns ? "min-[1021px]:grid-cols-[1.55fr_1fr]" : ""
+          }`}
+        >
+          {leftBoards.length > 0 && <BoardColumn boards={leftBoards} />}
+          {rightBoards.length > 0 && <BoardColumn boards={rightBoards} />}
         </div>
+      )}
 
-        <div className="grid gap-3">
-          {can("events") && (
-            <DashCard title="다가오는 이벤트" description="시작일 순">
-              {upcomingEvents && upcomingEvents.length > 0 ? (
-                upcomingEvents.map((event) => {
-                  const dDay = Math.round((event.start_date.getTime() - today.getTime()) / DAY_MS);
-                  return (
-                    <div key={event.id} className={rowClass}>
-                      <div className="min-w-0 flex-1">
-                        <div className="break-words text-sm font-bold text-[var(--ink)]">
-                          {event.name}
-                        </div>
-                        <div className="mt-px text-[12.5px] text-[var(--muted)]">
-                          {formatDate(event.start_date)}
-                          {event.end_date.getTime() !== event.start_date.getTime() &&
-                            ` – ${formatDate(event.end_date)}`}
-                        </div>
-                      </div>
-                      <AdminBadge tone="pink">{dDay <= 0 ? "진행 중" : `D-${dDay}`}</AdminBadge>
-                    </div>
-                  );
-                })
-              ) : (
-                <DashEmpty>
-                  {upcomingEvents === null
-                    ? "이벤트를 불러오지 못했습니다."
-                    : "다가오는 이벤트가 없습니다."}
-                </DashEmpty>
-              )}
-            </DashCard>
-          )}
-
-          {can("birthdays") && (
-            <DashCard title="가까운 생일" description="푸터 생일 카드와 생일 당일 팝업에 표시됩니다.">
-              {upcomingBirthdays.length > 0 ? (
-                upcomingBirthdays.slice(0, 3).map((birthday) => (
-                  <div key={birthday.id} className={rowClass}>
-                    <span
-                      className="h-2.5 w-2.5 flex-none rounded-full"
-                      style={{ background: birthday.color }}
-                      aria-hidden
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div className="break-words text-sm font-bold text-[var(--ink)]">
-                        {birthday.name}
-                      </div>
-                      <div className="mt-px text-[12.5px] text-[var(--muted)]">
-                        {formatDate(birthday.next)} · {birthday.anniversary}주년
-                      </div>
-                    </div>
-                    <AdminBadge>{birthday.dDay === 0 ? "오늘" : `D-${birthday.dDay}`}</AdminBadge>
-                  </div>
-                ))
-              ) : (
-                <DashEmpty>
-                  {birthdays === null
-                    ? "생일 정보를 불러오지 못했습니다."
-                    : "등록된 생일이 없습니다."}
-                </DashEmpty>
-              )}
-            </DashCard>
-          )}
-        </div>
-      </div>
+      {/* 캐시 관리 보드는 항상 대시보드 제일 하단: 이 아래에 보드를 추가하지 말 것.
+          새 보드는 위 leftBoards/rightBoards 배열에 추가한다. */}
+      {session.user.role === "ADMIN" && <CacheClearCard />}
     </div>
   );
 }

@@ -92,7 +92,14 @@ export function albumVocalists(
     if (!categories.includes('Vocalist')) continue;
     const raw = (entry.name ?? entry.artist?.name ?? '').trim();
     if (!raw) continue;
-    const name = VOCALIST_LABELS[raw] ?? raw;
+    // '初音ミク Append (Sweet)'·'KAITO V3 (Unknown)' 같은 버전 표기는
+    // 기본 이름으로 합쳐 같은 보컬로이드가 여러 번 뜨지 않게 한다.
+    const base = raw
+      .replace(/\s*\([^)]*\)\s*$/, '')
+      .replace(/\s+(Append|V\d+\w*|AI)\s*$/, '')
+      .replace(/^AI\s+/, '')
+      .trim();
+    const name = VOCALIST_LABELS[base] ?? VOCALIST_LABELS[raw] ?? base;
     if (!names.includes(name)) names.push(name);
   }
   return names;

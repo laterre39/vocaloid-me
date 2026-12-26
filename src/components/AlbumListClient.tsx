@@ -181,14 +181,26 @@ export function AlbumListClient({ albums }: { albums: CuratedAlbum[] }) {
                   {album.artistString}
                   {releaseLabel(album) ? ` · ${releaseLabel(album)}` : ''}
                 </p>
-                {[album.discType, ...album.genres, ...album.vocalists]
-                  .filter(Boolean).length > 0 && (
-                  <p className="mt-0.5 text-[13px] text-[var(--muted)]">
-                    {[album.discType, ...album.genres, ...album.vocalists]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </p>
-                )}
+                {(() => {
+                  // 메타 한 줄이 길어지지 않게 장르 3개·보컬로이드 4명까지만.
+                  const vocalists =
+                    album.vocalists.length > 4
+                      ? [
+                          ...album.vocalists.slice(0, 4),
+                          `외 ${album.vocalists.length - 4}명`,
+                        ]
+                      : album.vocalists;
+                  const meta = [
+                    album.discType,
+                    ...album.genres.slice(0, 3),
+                    ...vocalists,
+                  ].filter(Boolean);
+                  return meta.length > 0 ? (
+                    <p className="mt-0.5 text-[13px] text-[var(--muted)]">
+                      {meta.join(' · ')}
+                    </p>
+                  ) : null;
+                })()}
                 {album.producers.length > 1 &&
                   formatProducerLine(album.producers) !==
                     album.artistString && (

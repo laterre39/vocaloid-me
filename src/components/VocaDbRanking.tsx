@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import Image from 'next/image';
 import { ImageOff, TriangleAlert } from 'lucide-react';
 import { PlayBadge } from './PlayBadge';
-import { RankBars } from './RankBars';
+import { TOP_RANK_NUMBER_CLASS, TopRankBadge } from './RankBars';
 import { RankChange } from './RankChange';
 import { fetchRankingWithRetry } from '@/lib/rankingFetch';
 import {
@@ -87,6 +87,9 @@ function RankingCard({ song }: { song: RankingSong }) {
             <ImageOff className="h-8 w-8 text-neutral-400" aria-hidden />
           </div>
         )}
+        {song.rank >= 1 && song.rank <= 3 && (
+          <TopRankBadge rank={song.rank as 1 | 2 | 3} />
+        )}
         {hasDuration && (
           <span className="absolute bottom-1.5 right-1.5 rounded bg-black/75 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-white">
             {song.duration}
@@ -100,22 +103,18 @@ function RankingCard({ song }: { song: RankingSong }) {
         </span>
       </div>
 
-      {/* 썸네일 아래: 왼쪽 고정 너비 열의 순위(1·2·3위 피아노롤 막대, 4위부터 큰 평면 숫자) + 곡 정보 */}
+      {/* 썸네일 아래: 왼쪽 고정 너비 열의 큰 평면 순위 숫자(1·2·3위는 색+오프셋 그림자) + 곡 정보 */}
       <div className="flex gap-2.5 pt-3 sm:gap-3">
         <div className="w-11 shrink-0 sm:w-[52px]">
-          {song.rank >= 1 && song.rank <= 3 ? (
-            <RankBars
-              rank={song.rank as 1 | 2 | 3}
-              className="h-[38px] sm:h-[44px]"
-            />
-          ) : (
-            <span
-              aria-hidden
-              className="block text-[38px] font-black leading-none tabular-nums text-neutral-900 dark:text-neutral-50 sm:text-[44px]"
-            >
-              {song.rank}
-            </span>
-          )}
+          <span
+            aria-hidden
+            className={`block text-[38px] font-black leading-none tabular-nums sm:text-[44px] ${
+              TOP_RANK_NUMBER_CLASS[song.rank] ??
+              'text-neutral-900 dark:text-neutral-50'
+            }`}
+          >
+            {song.rank}
+          </span>
           <RankChange rankChange={song.rankChange} isNewEntry={song.isNewEntry} />
         </div>
         <div className="min-w-0 flex-1">

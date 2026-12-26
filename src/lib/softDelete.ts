@@ -93,7 +93,7 @@ const REGISTRY: Record<SoftDeleteResource, ResourceConfig> = {
   classics: {
     delegate: "vocaClassic",
     label: RESOURCE_LABELS.classics,
-    labelFields: ["year", "half", "rank", "video_id", "comment"],
+    labelFields: ["year", "half", "rank", "video_id"],
     formatLabel: (row) => {
       const period =
         typeof row.year === "number"

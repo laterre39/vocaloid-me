@@ -9,7 +9,7 @@ import {
 
 /**
  * 시즌 랭킹 큐레이션.
- * DB(voca_classic)에는 기간(연도·상하반기)·순위·유튜브 ID·설명과
+ * DB(voca_classic)에는 기간(연도·상하반기)·순위·유튜브 ID와
  * 기간 단위 메인 노출 지정(is_featured, 같은 기간 행 전체에 동일하게
  * 유지)을 저장하고, 곡 제목·채널명은 유튜브 oEmbed로 조회한다.
  * 마이그레이션 SQL 실행 전에는 테이블이 없어 조회가 실패하므로
@@ -24,7 +24,6 @@ export interface VocaClassicRow {
   half: number;
   rank: number;
   video_id: string;
-  comment: string | null;
   is_featured: boolean;
   deleted_at?: Date | null;
 }
@@ -40,7 +39,6 @@ export interface ClassicDelegate {
       half: number;
       rank: number;
       video_id: string;
-      comment: string | null;
       is_featured: boolean;
     };
   }) => Promise<VocaClassicRow>;
@@ -51,7 +49,6 @@ export interface ClassicDelegate {
       half: number;
       rank: number;
       video_id: string;
-      comment: string | null;
       is_featured: boolean;
     }>;
   }) => Promise<VocaClassicRow>;
@@ -83,7 +80,6 @@ export interface ClassicSong {
   videoId: string;
   title: string;
   author: string;
-  comment: string | null;
 }
 
 export interface ClassicRankingPeriod extends ClassicPeriod {
@@ -131,7 +127,6 @@ async function loadClassicRankings(): Promise<ClassicRankingPeriod[]> {
             videoId: row.video_id,
             title: meta?.title ?? row.video_id,
             author: meta?.author ?? "",
-            comment: row.comment,
           };
         }),
       );

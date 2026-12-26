@@ -1,9 +1,5 @@
 import { revalidatePath, revalidateTag } from "next/cache";
-import {
-  isOptionalBoundedString,
-  normalizeYouTubeVideoId,
-  TEXT_LIMITS,
-} from "@/lib/validation";
+import { normalizeYouTubeVideoId } from "@/lib/validation";
 import {
   isValidClassicHalf,
   isValidClassicRank,
@@ -17,14 +13,13 @@ export interface ClassicInput {
   half: 1 | 2;
   rank: number;
   videoId: string;
-  comment: string | null;
 }
 
 /** 등록·수정 입력 검증. 실패하면 한국어 오류 문구를 돌려준다. */
 export function parseClassicInput(
   body: Record<string, unknown>,
 ): { input: ClassicInput } | { error: string } {
-  const { year, half, rank, videoId, comment } = body;
+  const { year, half, rank, videoId } = body;
   if (!isValidClassicYear(year)) {
     return { error: "연도를 올바르게 입력해 주세요." };
   }
@@ -38,24 +33,28 @@ export function parseClassicInput(
   if (!normalizedVideoId) {
     return { error: "올바른 유튜브 영상 ID나 링크를 입력해 주세요." };
   }
-  if (!isOptionalBoundedString(comment, TEXT_LIMITS.comment)) {
-    return { error: "설명이 너무 깁니다." };
-  }
+  // 설명(comment)은 더 이상 쓰지 않는다. 옛 클라이언트가 보내도 무시한다.
   return {
     input: {
       year,
       half,
       rank,
       videoId: normalizedVideoId,
-      comment: typeof comment === "string" && comment.trim() ? comment : null,
     },
   };
 }
 
 export async function withClassicMeta(row: VocaClassicRow) {
   const meta = await getYouTubeVideoMeta(row.video_id);
+  // DB 행에 남은 comment 등 쓰지 않는 필드는 응답에서 제외한다.
+  const { id, year, half, rank, video_id, is_featured } = row;
   return {
-    ...row,
+    id,
+    year,
+    half,
+    rank,
+    video_id,
+    is_featured,
     title: meta?.title ?? null,
     author: meta?.author ?? null,
   };

@@ -372,17 +372,10 @@ function MusicContent() {
                         transitionKey={`${tab}-${selectedClassicPeriod?.key ?? ''}-${effectivePage}`}
                         className="music-song-grid"
                     >
-                        {paginatedSongs.map((song, index) => (
+                        {paginatedSongs.map((song) => (
                             <SongCard
                                 key={`${tab}-${song.rank}-${song.platformId}`}
                                 song={song}
-                                metaText={
-                                    tab === 'classic'
-                                        ? classicSongs[
-                                              (effectivePage - 1) * pageSize + index
-                                          ]?.comment
-                                        : undefined
-                                }
                             />
                         ))}
                     </ListTransition>

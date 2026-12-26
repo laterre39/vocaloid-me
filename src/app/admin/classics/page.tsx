@@ -32,8 +32,14 @@ export default async function ClassicManagementPage() {
   const classics = await Promise.all(
     rows.map(async (row) => {
       const meta = await getYouTubeVideoMeta(row.video_id);
+      const { id, year, half, rank, video_id, is_featured } = row;
       return {
-        ...row,
+        id,
+        year,
+        half,
+        rank,
+        video_id,
+        is_featured,
         title: meta?.title ?? null,
         author: meta?.author ?? null,
       };

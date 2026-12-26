@@ -63,7 +63,7 @@ export async function POST(request: NextRequest) {
     if ("error" in parsed) {
       return NextResponse.json({ message: parsed.error }, { status: 400 });
     }
-    const { year, half, rank, videoId, comment } = parsed.input;
+    const { year, half, rank, videoId } = parsed.input;
 
     // 기간 단위 메인 노출 지정은 같은 기간 행 전체가 공유하므로
     // 새 곡도 그 기간의 지정 상태를 이어받는다.
@@ -101,7 +101,6 @@ export async function POST(request: NextRequest) {
           half,
           rank,
           video_id: videoId,
-          comment,
           is_featured: isFeatured,
           // 확장 전 delegate라 deleted_at을 직접 비워 복구한다.
           ...({ deleted_at: null } as Record<string, unknown>),
@@ -125,7 +124,6 @@ export async function POST(request: NextRequest) {
         half,
         rank,
         video_id: videoId,
-        comment,
         is_featured: isFeatured,
       },
     });

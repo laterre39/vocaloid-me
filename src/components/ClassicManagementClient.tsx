@@ -39,7 +39,6 @@ export interface VocaClassic {
   half: number;
   rank: number;
   video_id: string;
-  comment: string | null;
   is_featured: boolean;
   title?: string | null;
   author?: string | null;
@@ -75,7 +74,6 @@ export default function ClassicManagementClient({
     half: "1",
     rank: "1",
     videoId: "",
-    comment: "",
   });
   const [loading, setLoading] = useState(false);
   const [featuredLoading, setFeaturedLoading] = useState(false);
@@ -87,6 +85,18 @@ export default function ClassicManagementClient({
   } | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [bulkForm, setBulkForm] = useState({
+    year: String(currentYear),
+    half: "1",
+    startRank: "1",
+    text: "",
+  });
+  const [bulkLoading, setBulkLoading] = useState(false);
+  const [bulkError, setBulkError] = useState<string | null>(null);
+  const [bulkMetas, setBulkMetas] = useState<
+    Record<string, { title: string | null; author: string | null }>
+  >({});
 
   useEffect(() => {
     setClassics(sortClassics(initialClassics));
@@ -117,11 +127,18 @@ export default function ClassicManagementClient({
     featuredSelection !== null &&
     featuredPeriod !== null &&
     classicPeriodKey(featuredSelection) === classicPeriodKey(featuredPeriod);
+  const featuredSelectionCount = featuredSelection
+    ? classics.filter(
+        (classic) =>
+          classicPeriodKey(periodOf(classic)) ===
+          classicPeriodKey(featuredSelection),
+      ).length
+    : 0;
 
   const list = useAdminList(
     classics,
     (classic) =>
-      `${classicPeriodLabel(periodOf(classic))} ${classic.rank}위 ${classic.title ?? ""} ${classic.author ?? ""} ${classic.video_id} ${classic.comment ?? ""}`,
+      `${classicPeriodLabel(periodOf(classic))} ${classic.rank}위 ${classic.title ?? ""} ${classic.author ?? ""} ${classic.video_id}`,
     (classic, filter) =>
       filter === "전체" || classicPeriodKey(periodOf(classic)) === filter,
     () => setSelectedIds(new Set()),
@@ -162,14 +179,12 @@ export default function ClassicManagementClient({
             half: String(classic.half),
             rank: String(classic.rank),
             videoId: classic.video_id,
-            comment: classic.comment ?? "",
           }
         : {
             year: String(selectedPeriod?.year ?? currentYear),
             half: String(selectedPeriod?.half ?? 1),
             rank: "1",
             videoId: "",
-            comment: "",
           },
     );
     setFormError(null);
@@ -183,6 +198,21 @@ export default function ClassicManagementClient({
     setFormError(null);
   };
 
+  // 수정 폼에서 같은 기간의 이미 있는 순위를 고르면 그 곡과 순위가 바뀐다.
+  const swapTarget =
+    currentClassic &&
+    Number(formData.year) === currentClassic.year &&
+    Number(formData.half) === currentClassic.half &&
+    Number(formData.rank) !== currentClassic.rank
+      ? classics.find(
+          (classic) =>
+            classic.id !== currentClassic.id &&
+            classic.year === currentClassic.year &&
+            classic.half === currentClassic.half &&
+            classic.rank === Number(formData.rank),
+        ) ?? null
+      : null;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (loading) return;
@@ -191,20 +221,29 @@ export default function ClassicManagementClient({
       half: Number(formData.half),
       rank: Number(formData.rank),
       videoId: normalizeYouTubeVideoId(formData.videoId) ?? formData.videoId,
-      comment: formData.comment,
     };
-    const duplicate = classics.find(
+    const videoDuplicate = classics.find(
       (classic) =>
         classic.year === payload.year &&
         classic.half === payload.half &&
         classic.id !== currentClassic?.id &&
-        (classic.rank === payload.rank || classic.video_id === payload.videoId),
+        classic.video_id === payload.videoId,
     );
-    if (duplicate) {
+    if (videoDuplicate) {
+      setFormError(`이미 이 기간에 등록된 영상입니다: ${classicLabel(videoDuplicate)}`);
+      return;
+    }
+    const rankDuplicate = classics.find(
+      (classic) =>
+        classic.year === payload.year &&
+        classic.half === payload.half &&
+        classic.id !== currentClassic?.id &&
+        classic.rank === payload.rank,
+    );
+    // 같은 기간 수정에서 순위만 겹치면 서버가 두 곡 순위를 서로 바꾼다.
+    if (rankDuplicate && !swapTarget) {
       setFormError(
-        duplicate.rank === payload.rank
-          ? `이미 ${payload.rank}위에 등록된 곡이 있습니다: ${classicLabel(duplicate)}`
-          : `이미 이 기간에 등록된 영상입니다: ${classicLabel(duplicate)}`,
+        `이미 ${payload.rank}위에 등록된 곡이 있습니다: ${classicLabel(rankDuplicate)}`,
       );
       return;
     }
@@ -223,27 +262,35 @@ export default function ClassicManagementClient({
         setFormError(await adminErrorMessage(response, "저장에 실패했습니다."));
         return;
       }
-      const saved = (await response.json()) as Partial<VocaClassic>;
+      const saved = (await response.json()) as Partial<VocaClassic> & {
+        swappedWith?: VocaClassic | null;
+      };
       const merged: VocaClassic = {
         id: saved.id ?? currentClassic?.id ?? 0,
         year: saved.year ?? payload.year,
         half: saved.half ?? payload.half,
         rank: saved.rank ?? payload.rank,
         video_id: saved.video_id ?? payload.videoId,
-        comment: saved.comment ?? (formData.comment || null),
         is_featured: saved.is_featured ?? currentClassic?.is_featured ?? false,
         title: saved.title ?? currentClassic?.title ?? null,
         author: saved.author ?? currentClassic?.author ?? null,
       };
+      const swapped = saved.swappedWith ?? null;
       setClassics((prev) =>
         sortClassics([
-          ...prev.filter((classic) => classic.id !== merged.id),
+          ...prev.filter(
+            (classic) =>
+              classic.id !== merged.id && classic.id !== swapped?.id,
+          ),
           merged,
+          ...(swapped ? [swapped] : []),
         ]),
       );
       closeModal();
       adminToast.success(
-        `${adminToastTarget(merged.title, "시즌 랭킹 곡")}을(를) ${currentClassic ? "수정" : "등록"}했습니다.`,
+        swapped
+          ? `${merged.rank}위 ${adminToastTarget(merged.title, "시즌 랭킹 곡")}과(와) ${swapped.rank}위 ${adminToastTarget(swapped.title, "시즌 랭킹 곡")}의 순위를 서로 바꿨습니다.`
+          : `${adminToastTarget(merged.title, "시즌 랭킹 곡")}을(를) ${currentClassic ? "수정" : "등록"}했습니다.`,
       );
       router.refresh();
     } catch {
@@ -327,6 +374,135 @@ export default function ClassicManagementClient({
     }
   };
 
+
+  // 일괄 등록: 한 줄에 링크 하나, 순서대로 시작 순위부터 부여한다.
+  const bulkLines = useMemo(() => {
+    const year = Number(bulkForm.year);
+    const half = Number(bulkForm.half);
+    const startRank = Number(bulkForm.startRank) || 1;
+    const periodRows = classics.filter(
+      (classic) => classic.year === year && classic.half === half,
+    );
+    const seen = new Set<string>();
+    return bulkForm.text
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .map((line, index) => {
+        const rank = startRank + index;
+        const videoId = normalizeYouTubeVideoId(line);
+        let error: string | null = null;
+        if (!videoId) error = "올바른 유튜브 링크가 아닙니다";
+        else if (seen.has(videoId)) error = "목록 안에서 중복된 영상입니다";
+        else if (rank > 50) error = "50위를 넘습니다";
+        else if (periodRows.some((row) => row.video_id === videoId))
+          error = "이미 이 기간에 등록된 영상입니다";
+        else if (periodRows.some((row) => row.rank === rank))
+          error = `${rank}위에 이미 등록된 곡이 있습니다`;
+        if (videoId) seen.add(videoId);
+        return { line, rank, videoId, error };
+      });
+  }, [bulkForm, classics]);
+  const bulkErrorCount = bulkLines.filter((line) => line.error).length;
+  const bulkVideoIds = bulkLines
+    .map((line) => line.videoId)
+    .filter((id): id is string => id !== null);
+  const bulkVideoIdsKey = bulkVideoIds.join(",");
+
+  useEffect(() => {
+    if (!bulkOpen || !bulkVideoIdsKey) return;
+    const missing = bulkVideoIdsKey
+      .split(",")
+      .filter((id) => !(id in bulkMetas));
+    if (missing.length === 0) return;
+    const timer = setTimeout(async () => {
+      try {
+        const response = await fetch("/api/classics/meta", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ videoIds: missing.slice(0, 50) }),
+        });
+        if (!response.ok) return;
+        const data = (await response.json()) as {
+          metas: Array<{
+            videoId: string;
+            title: string | null;
+            author: string | null;
+          } | null>;
+        };
+        setBulkMetas((prev) => {
+          const next = { ...prev };
+          for (const meta of data.metas) {
+            if (meta) next[meta.videoId] = { title: meta.title, author: meta.author };
+          }
+          // 조회 실패한 ID도 표시해 재요청을 반복하지 않는다.
+          for (const id of missing) {
+            if (!(id in next)) next[id] = { title: null, author: null };
+          }
+          return next;
+        });
+      } catch {
+        // 제목 조회 실패 시 미리보기에 ID를 표시한다.
+      }
+    }, 500);
+    return () => clearTimeout(timer);
+    // bulkMetas는 missing 계산에만 쓰고, 변경으로 다시 돌지 않게 제외한다.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bulkOpen, bulkVideoIdsKey]);
+
+  const openBulk = () => {
+    const period = selectedPeriod ?? featuredSelection;
+    const year = period?.year ?? currentYear;
+    const half = period?.half ?? 1;
+    const ranks = classics
+      .filter((classic) => classic.year === year && classic.half === half)
+      .map((classic) => classic.rank);
+    const nextRank = ranks.length > 0 ? Math.min(Math.max(...ranks) + 1, 50) : 1;
+    setBulkForm({ year: String(year), half: String(half), startRank: String(nextRank), text: "" });
+    setBulkError(null);
+    setBulkOpen(true);
+  };
+
+  const handleBulkSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (bulkLoading || bulkLines.length === 0 || bulkErrorCount > 0) return;
+    setBulkLoading(true);
+    setBulkError(null);
+    try {
+      const response = await fetch("/api/classics/bulk", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          year: Number(bulkForm.year),
+          half: Number(bulkForm.half),
+          startRank: Number(bulkForm.startRank),
+          videoIds: bulkVideoIds,
+        }),
+      });
+      if (!response.ok) {
+        setBulkError(await adminErrorMessage(response, "일괄 등록에 실패했습니다."));
+        return;
+      }
+      const data = (await response.json()) as { items: VocaClassic[] };
+      setClassics((prev) => {
+        const ids = new Set(data.items.map((item) => item.id));
+        return sortClassics([
+          ...prev.filter((classic) => !ids.has(classic.id)),
+          ...data.items,
+        ]);
+      });
+      setBulkOpen(false);
+      adminToast.success(
+        `${classicPeriodLabel({ year: Number(bulkForm.year), half: Number(bulkForm.half) as 1 | 2 })} 시즌 랭킹 ${data.items.length}곡을 일괄 등록했습니다.`,
+      );
+      router.refresh();
+    } catch {
+      setBulkError("일괄 등록에 실패했습니다. 네트워크 상태를 확인해 주세요.");
+    } finally {
+      setBulkLoading(false);
+    }
+  };
+
   const thumb = (classic: VocaClassic, className: string) => (
     <div className={`relative overflow-hidden rounded-lg border-[1.5px] border-[var(--line)] bg-black ${className}`}>
       <Image
@@ -348,7 +524,11 @@ export default function ClassicManagementClient({
         description="연도·상하반기별로 직접 등록하는 시즌 랭킹입니다."
         addLabel="곡 등록"
         onAdd={() => openModal()}
-      />
+      >
+        <button type="button" onClick={openBulk} className="admin-btn">
+          일괄 등록
+        </button>
+      </AdminPageHead>
       {featuredSelection && (
         <section
           aria-label="메인 노출 선택"
@@ -430,13 +610,19 @@ export default function ClassicManagementClient({
                 지정할 수 없습니다.
               </span>
             )}
+            {featuredSelectionCount > 0 && featuredSelectionCount < 8 && (
+              <span className="rounded-full bg-amber-500/15 px-3 py-1.5 text-xs font-bold text-amber-700 dark:text-amber-400">
+                등록 곡이 {featuredSelectionCount}곡이라 메인에는{" "}
+                {featuredSelectionCount}곡만 표시됩니다.
+              </span>
+            )}
           </div>
         </section>
       )}
       <AdminToolbar
         query={list.query}
         onQueryChange={list.setQuery}
-        placeholder="기간·순위·곡 제목·채널·설명 검색"
+        placeholder="기간·순위·곡 제목·채널 검색"
         filters={[
           { value: "전체", label: "전체 기간" },
           ...periods.map((period) => ({
@@ -461,13 +647,12 @@ export default function ClassicManagementClient({
           <AdminEmpty message="등록된 시즌 랭킹 곡이 없습니다" searching={list.isFiltered} />
         ) : (
           <>
-            <table className="admin-table min-w-[720px] table-fixed">
+            <table className="admin-table min-w-[640px] table-fixed">
               <colgroup>
                 <col className="w-12" />
                 <col className="w-[148px]" />
                 <col className="w-32" />
                 <col />
-                <col className="w-40" />
                 <col className="w-[144px]" />
               </colgroup>
               <thead>
@@ -484,7 +669,6 @@ export default function ClassicManagementClient({
                   <th>기간 · 순위</th>
                   <th>썸네일</th>
                   <th>곡 제목</th>
-                  <th>설명</th>
                   <th className="text-right">관리</th>
                 </tr>
               </thead>
@@ -528,11 +712,6 @@ export default function ClassicManagementClient({
                       </a>
                     </td>
                     <td>
-                      <span className="line-clamp-2 text-sm [overflow-wrap:anywhere] text-[var(--muted)]">
-                        {classic.comment ?? "-"}
-                      </span>
-                    </td>
-                    <td>
                       <AdminRowActions
                         itemName={classicLabel(classic)}
                         onEdit={() => openModal(classic)}
@@ -566,7 +745,7 @@ export default function ClassicManagementClient({
                 ),
                 meta2: (
                   <span className="min-w-0 truncate">
-                    {[classic.author, classic.comment].filter(Boolean).join(" · ") || classic.video_id}
+                    {classic.author || classic.video_id}
                   </span>
                 ),
                 checked: selectedIds.has(classic.id),
@@ -586,7 +765,6 @@ export default function ClassicManagementClient({
                     ? [{ label: "메인 노출", value: "지정 기간" }]
                     : []),
                   ...(classic.author ? [{ label: "채널", value: classic.author }] : []),
-                  ...(classic.comment ? [{ label: "설명", value: classic.comment }] : []),
                   {
                     label: "유튜브 ID",
                     value: (
@@ -684,15 +862,12 @@ export default function ClassicManagementClient({
               </div>
             )}
           </AdminField>
-          <AdminField label="설명" hint="(선택) 곡 소개나 선정 이유">
-            <textarea
-              value={formData.comment}
-              onChange={(e) => setFormData({ ...formData, comment: e.target.value })}
-              className="admin-input"
-              rows={3}
-              placeholder="곡에 대한 설명"
-            />
-          </AdminField>
+          {swapTarget && (
+            <p className="mt-3 rounded-[10px] bg-[var(--mint-chip)] px-3.5 py-2.5 text-sm font-medium text-[var(--ink)]">
+              {swapTarget.rank}위 곡({classicLabel(swapTarget)})과 순위가 서로
+              바뀝니다. 그 곡은 {currentClassic?.rank}위가 됩니다.
+            </p>
+          )}
           <AdminError error={formError} />
           <div className="mt-6 flex justify-end gap-2">
             <button type="button" onClick={closeModal} className="admin-btn">
@@ -700,6 +875,135 @@ export default function ClassicManagementClient({
             </button>
             <button type="submit" disabled={loading} className="admin-btn admin-btn-primary">
               {loading ? "저장 중..." : "저장"}
+            </button>
+          </div>
+        </form>
+      </AdminFormModal>
+
+
+      <AdminFormModal
+        open={bulkOpen}
+        title="시즌 랭킹 일괄 등록"
+        description="유튜브 링크를 한 줄에 하나씩 붙여넣으면 순서대로 순위가 매겨집니다. 문제가 있는 줄이 있으면 전체가 등록되지 않습니다."
+        onClose={() => setBulkOpen(false)}
+        wide
+      >
+        <form onSubmit={handleBulkSubmit}>
+          <div className="grid grid-cols-3 gap-3">
+            <AdminField label="연도">
+              <input
+                type="number"
+                min={2007}
+                max={2100}
+                value={bulkForm.year}
+                onChange={(e) => setBulkForm({ ...bulkForm, year: e.target.value })}
+                className="admin-input"
+                required
+              />
+            </AdminField>
+            <AdminField label="기간">
+              <select
+                value={bulkForm.half}
+                onChange={(e) => setBulkForm({ ...bulkForm, half: e.target.value })}
+                className="admin-input"
+              >
+                <option value="1">상반기</option>
+                <option value="2">하반기</option>
+              </select>
+            </AdminField>
+            <AdminField label="시작 순위" hint="1~50">
+              <input
+                type="number"
+                min={1}
+                max={50}
+                value={bulkForm.startRank}
+                onChange={(e) => setBulkForm({ ...bulkForm, startRank: e.target.value })}
+                className="admin-input"
+                required
+              />
+            </AdminField>
+          </div>
+          <AdminField label="유튜브 링크" hint="한 줄에 하나씩, 빈 줄은 무시됩니다">
+            <textarea
+              value={bulkForm.text}
+              onChange={(e) => setBulkForm({ ...bulkForm, text: e.target.value })}
+              className="admin-input"
+              rows={8}
+              placeholder={"https://www.youtube.com/watch?v=...\nhttps://youtu.be/..."}
+            />
+          </AdminField>
+          {bulkLines.length > 0 && (
+            <div className="mt-3">
+              <p className="text-sm font-bold text-[var(--ink)]">
+                미리보기 {bulkLines.length}곡
+                {bulkErrorCount > 0 && (
+                  <span className="ml-2 font-medium text-[var(--danger-ink)]">
+                    문제 있는 줄 {bulkErrorCount}개 — 고쳐야 등록할 수 있습니다
+                  </span>
+                )}
+              </p>
+              <ul className="mt-2 max-h-72 divide-y divide-[var(--line)] overflow-y-auto rounded-[11px] border-[1.5px] border-[var(--line)]">
+                {bulkLines.map((line, index) => {
+                  const meta = line.videoId ? bulkMetas[line.videoId] : undefined;
+                  return (
+                    <li
+                      key={`${index}-${line.line}`}
+                      className="flex items-center gap-3 px-3 py-2"
+                    >
+                      <span className="w-10 flex-none text-sm font-extrabold text-[var(--ink)]">
+                        {line.rank}위
+                      </span>
+                      {line.videoId ? (
+                        <span className="relative h-9 w-16 flex-none overflow-hidden rounded-md border-[1.5px] border-[var(--line)] bg-black">
+                          <Image
+                            unoptimized
+                            src={`https://img.youtube.com/vi/${line.videoId}/mqdefault.jpg`}
+                            alt=""
+                            fill
+                            sizes="64px"
+                            onLoad={(e) => handleYouTubeThumbLoad(e, line.videoId as string)}
+                            className="object-cover"
+                          />
+                        </span>
+                      ) : (
+                        <span className="h-9 w-16 flex-none rounded-md border-[1.5px] border-dashed border-[var(--line)]" />
+                      )}
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium text-[var(--ink)]">
+                          {meta?.title ?? line.videoId ?? line.line}
+                        </span>
+                        {meta?.author && (
+                          <span className="block truncate text-xs text-[var(--muted)]">
+                            {meta.author}
+                          </span>
+                        )}
+                        {line.error && (
+                          <span className="block text-xs font-medium text-[var(--danger-ink)]">
+                            {line.error}
+                          </span>
+                        )}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+          <AdminError error={bulkError} />
+          <div className="mt-6 flex justify-end gap-2">
+            <button type="button" onClick={() => setBulkOpen(false)} className="admin-btn">
+              취소
+            </button>
+            <button
+              type="submit"
+              disabled={bulkLoading || bulkLines.length === 0 || bulkErrorCount > 0}
+              className="admin-btn admin-btn-primary"
+            >
+              {bulkLoading
+                ? "등록 중..."
+                : bulkLines.length > 0
+                  ? `${bulkLines.length}곡 등록`
+                  : "등록"}
             </button>
           </div>
         </form>

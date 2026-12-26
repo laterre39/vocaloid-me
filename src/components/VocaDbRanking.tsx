@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import Image from 'next/image';
 import { ImageOff, TriangleAlert } from 'lucide-react';
 import { PlayBadge } from './PlayBadge';
+import { RankBars } from './RankBars';
 import { RankChange } from './RankChange';
 import { fetchRankingWithRetry } from '@/lib/rankingFetch';
 import {
@@ -99,19 +100,22 @@ function RankingCard({ song }: { song: RankingSong }) {
         </span>
       </div>
 
-      {/* 썸네일 아래: 왼쪽 고정 너비 열의 큰 평면 순위 숫자 + 곡 정보 */}
+      {/* 썸네일 아래: 왼쪽 고정 너비 열의 순위(1·2·3위 피아노롤 막대, 4위부터 큰 평면 숫자) + 곡 정보 */}
       <div className="flex gap-2.5 pt-3 sm:gap-3">
         <div className="w-11 shrink-0 sm:w-[52px]">
-          <span
-            aria-hidden
-            className={`block text-[38px] font-black leading-none tabular-nums sm:text-[44px] ${
-              song.rank === 1
-                ? 'text-miku-400'
-                : 'text-neutral-900 dark:text-neutral-50'
-            }`}
-          >
-            {song.rank}
-          </span>
+          {song.rank >= 1 && song.rank <= 3 ? (
+            <RankBars
+              rank={song.rank as 1 | 2 | 3}
+              className="h-[38px] sm:h-[44px]"
+            />
+          ) : (
+            <span
+              aria-hidden
+              className="block text-[38px] font-black leading-none tabular-nums text-neutral-900 dark:text-neutral-50 sm:text-[44px]"
+            >
+              {song.rank}
+            </span>
+          )}
           <RankChange rankChange={song.rankChange} isNewEntry={song.isNewEntry} />
         </div>
         <div className="min-w-0 flex-1">

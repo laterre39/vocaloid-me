@@ -26,6 +26,7 @@ export function ClassicRankingGrid({ songs }: { songs: ClassicSong[] }) {
         <SongList
           key={classic.id}
           song={classicSongToSong(classic)}
+          topRankBars
         />
       ))}
     </div>

@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Image from 'next/image';
 import { ImageOff } from 'lucide-react';
 import { PlayBadge } from './PlayBadge';
+import { RankBars } from './RankBars';
 import { RankChange } from './RankChange';
 import type { Song } from '@/types/song';
 import { isYouTubePlaceholderThumb, youTubeHqThumbUrl } from '@/lib/youtubeThumbnail';
@@ -14,6 +15,8 @@ interface SongListProps {
   metaTrailing?: React.ReactNode;
   /** 메타 줄 왼쪽 문구 (시즌 랭킹 설명 등). 없으면 발표일을 표시한다. */
   metaText?: string | null;
+  /** 1·2·3위를 숫자 대신 피아노롤 막대로 표시한다 (메인 시즌 랭킹 전용). */
+  topRankBars?: boolean;
 }
 
 function formatPublishDate(value?: string): string | null {
@@ -31,7 +34,7 @@ function formatPublishDate(value?: string): string | null {
  * 오른쪽에 제목(최대 2줄) · 아티스트(최대 2줄) · 메타 한 줄.
  * 제목·아티스트 영역은 최소 높이를 2줄로 고정해 카드 높이를 일정하게 유지한다.
  */
-export function SongList({ song, metaTrailing, metaText }: SongListProps) {
+export function SongList({ song, metaTrailing, metaText, topRankBars = false }: SongListProps) {
   const [imageUrl, setImageUrl] = useState(song.thumbnailUrl);
   const [imageError, setImageError] = useState(false);
 
@@ -110,14 +113,21 @@ export function SongList({ song, metaTrailing, metaText }: SongListProps) {
       </a>
 
       <div className="flex flex-1 gap-3 pt-3">
-        {/* 순위: 고정 너비 열, 큰 평면 숫자 */}
+        {/* 순위: 고정 너비 열, 큰 평면 숫자 (메인 1·2·3위는 피아노롤 막대) */}
         <span className="w-12 shrink-0 sm:w-[52px]">
-          <span
-            aria-hidden
-            className={`block text-[34px] font-extrabold leading-none tabular-nums sm:text-[40px] ${rankColor}`}
-          >
-            {song.rank}
-          </span>
+          {topRankBars && song.rank >= 1 && song.rank <= 3 ? (
+            <RankBars
+              rank={song.rank as 1 | 2 | 3}
+              className="h-[34px] sm:h-[40px]"
+            />
+          ) : (
+            <span
+              aria-hidden
+              className={`block text-[34px] font-extrabold leading-none tabular-nums sm:text-[40px] ${rankColor}`}
+            >
+              {song.rank}
+            </span>
+          )}
           <RankChange rankChange={song.rankChange} isNewEntry={song.isNewEntry} />
         </span>
 

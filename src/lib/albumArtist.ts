@@ -72,7 +72,8 @@ export function resolveAlbumArtist(options: {
   albumName?: string;
 }): string {
   const stored = options.stored?.trim();
-  if (stored) return stored;
+  // 폼에서 그대로 저장된 'Various artists'는 수정본으로 보지 않는다.
+  if (stored && stored !== 'Various artists') return stored;
 
   const artistString = options.artistString?.trim() ?? '';
   if (artistString && artistString !== 'Various artists') {

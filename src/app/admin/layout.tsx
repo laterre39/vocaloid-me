@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getCachedSession } from "@/lib/session";
 import prisma from "@/lib/prisma";
+import { getClassicDelegate } from "@/services/classicService";
 import { AdminShell } from "@/components/admin/AdminShell";
 import AccessDenied from "@/components/AccessDenied";
 import {
@@ -15,6 +16,7 @@ import {
 /** 관리 화면 세그먼트 → 필요한 권한. 대시보드(/admin)는 권한 1개 이상이면 된다. */
 const ROUTE_PERMISSIONS: Record<string, AdminPermission> = {
   picks: "picks",
+  classics: "classics",
   playlists: "playlists",
   albums: "albums",
   events: "events",
@@ -78,7 +80,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
     }
   };
 
-  const [albums, playlists, events, news, picks, birthdays, promoPopups, communities, sites, users] =
+  const [albums, playlists, events, news, picks, classics, birthdays, promoPopups, communities, sites, users] =
     await Promise.all([
       can("albums")
         ? count(() =>
@@ -93,6 +95,13 @@ export default async function AdminLayout({ children }: { children: ReactNode })
       can("events") ? count(() => prisma.vocaEvent.count()) : Promise.resolve(undefined),
       can("news") ? count(() => prisma.vocaNews.count()) : Promise.resolve(undefined),
       can("picks") ? count(() => prisma.vocaPick.count()) : Promise.resolve(undefined),
+      can("classics")
+        ? count(async () => {
+            const delegate = getClassicDelegate();
+            if (!delegate) throw new Error("voca_classic delegate 없음");
+            return delegate.count();
+          })
+        : Promise.resolve(undefined),
       can("birthdays") ? count(() => prisma.vocaBirthday.count()) : Promise.resolve(undefined),
       can("promoPopups") ? count(() => prisma.vocaPromoPopup.count()) : Promise.resolve(undefined),
       can("communities") ? count(() => prisma.vocaCommunity.count()) : Promise.resolve(undefined),
@@ -124,6 +133,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
         events,
         news,
         picks,
+        classics,
         birthdays,
         promoPopups,
         communities,

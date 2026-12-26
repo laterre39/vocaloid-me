@@ -600,41 +600,43 @@ export default function PromoPopupManagementClient({
                 className="admin-input"
               />
             </AdminField>
-            <AdminField label="노출 시작" hint="(선택) 비우면 즉시">
-              <input
-                type="datetime-local"
-                value={formData.starts_at}
-                onChange={(e) => {
-                  const startsAt = e.target.value;
-                  setFormData((prev) => ({
-                    ...prev,
-                    starts_at: startsAt,
-                    // 노출 종료가 비어 있거나 시작보다 빠르면 같은 시각으로 맞춘다.
-                    // 노출 종료를 직접 바꾼 뒤에는 덮지 않는다.
-                    ends_at:
-                      startsAt &&
-                      !endsAtTouchedRef.current &&
-                      (!prev.ends_at || prev.ends_at < startsAt)
-                        ? startsAt
-                        : prev.ends_at,
-                  }));
-                }}
-                className="admin-input"
-              />
-            </AdminField>
-            <AdminField label="노출 종료" hint="(선택) 비우면 무기한 · 시작 지정 시 자동 입력">
-              <input
-                type="datetime-local"
-                value={formData.ends_at}
-                min={formData.starts_at || undefined}
-                onChange={(e) => {
-                  endsAtTouchedRef.current = true;
-                  setFormData({ ...formData, ends_at: e.target.value });
-                }}
-                className="admin-input"
-              />
-            </AdminField>
           </div>
+          {/* 일시 입력은 고유 최소 너비가 커서 두 칸 배치 시 겹친다.
+            모달 너비 안에서는 한 줄씩 쌓는다. */}
+          <AdminField label="노출 시작" hint="(선택) 비우면 즉시">
+            <input
+              type="datetime-local"
+              value={formData.starts_at}
+              onChange={(e) => {
+                const startsAt = e.target.value;
+                setFormData((prev) => ({
+                  ...prev,
+                  starts_at: startsAt,
+                  // 노출 종료가 비어 있거나 시작보다 빠르면 같은 시각으로 맞춘다.
+                  // 노출 종료를 직접 바꾼 뒤에는 덮지 않는다.
+                  ends_at:
+                    startsAt &&
+                    !endsAtTouchedRef.current &&
+                    (!prev.ends_at || prev.ends_at < startsAt)
+                      ? startsAt
+                      : prev.ends_at,
+                }));
+              }}
+              className="admin-input"
+            />
+          </AdminField>
+          <AdminField label="노출 종료" hint="(선택) 비우면 무기한 · 시작 지정 시 자동 입력">
+            <input
+              type="datetime-local"
+              value={formData.ends_at}
+              min={formData.starts_at || undefined}
+              onChange={(e) => {
+                endsAtTouchedRef.current = true;
+                setFormData({ ...formData, ends_at: e.target.value });
+              }}
+              className="admin-input"
+            />
+          </AdminField>
           <AdminToggleField
             label="팝업 켜기"
             hint="끄면 기간 안이어도 표시되지 않습니다"

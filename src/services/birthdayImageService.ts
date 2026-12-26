@@ -133,7 +133,7 @@ async function fetchArtists(
   const response = await fetchWithRetry(apiUrl.toString(), (attempt) => ({
     headers: VOCADB_HEADERS,
     ...(attempt === 0
-      ? { next: { revalidate: 86400 } }
+      ? { next: { revalidate: 86400, tags: ['birthday-profile-images'] } }
       : { cache: 'no-store' as const }),
     signal: AbortSignal.timeout(5000),
   }));

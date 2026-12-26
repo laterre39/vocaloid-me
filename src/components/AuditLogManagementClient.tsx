@@ -29,6 +29,7 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   delete: "삭제",
   restore: "복구",
   purge: "영구 삭제",
+  "cache-clear": "캐시 비우기",
 };
 
 const AUDIT_ACTION_TONES: Record<
@@ -40,6 +41,7 @@ const AUDIT_ACTION_TONES: Record<
   delete: "warn",
   restore: "mint",
   purge: "danger",
+  "cache-clear": "warn",
 };
 
 interface AuditLogManagementClientProps {
@@ -113,6 +115,7 @@ export default function AuditLogManagementClient({
           { value: "delete", label: "삭제" },
           { value: "restore", label: "복구" },
           { value: "purge", label: "영구 삭제" },
+          { value: "cache-clear", label: "캐시 비우기" },
         ]}
         filter={actionFilter}
         onFilterChange={(value) => {

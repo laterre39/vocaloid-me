@@ -8,6 +8,8 @@ import { SongList } from './SongList';
 
 interface SongCardProps {
   song: Song;
+  /** 메타 줄 왼쪽 문구 (시즌 랭킹 설명 등) */
+  metaText?: string | null;
 }
 
 interface PlatformLink {
@@ -52,7 +54,7 @@ const PLATFORM_META: Record<
  * 메인 랭킹 카드(SongList) 언어에 메타 줄 오른쪽 플랫폼 로고 아이콘 버튼을 더한다.
  * 링크는 실제 데이터(pvs · Spotify webLinks)에 있는 플랫폼만 표시한다.
  */
-export function SongCard({ song }: SongCardProps) {
+export function SongCard({ song, metaText }: SongCardProps) {
   const urlByService = new Map<string, string>();
   for (const pv of song.pvs) {
     if (pv.url && !urlByService.has(pv.service)) {
@@ -74,6 +76,7 @@ export function SongCard({ song }: SongCardProps) {
   return (
     <SongList
       song={song}
+      metaText={metaText}
       metaTrailing={
         links.length > 0 ? (
           <div className="flex flex-wrap items-center gap-2">

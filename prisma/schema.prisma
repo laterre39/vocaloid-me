@@ -208,6 +208,27 @@ model VocaPromoPopup {
   @@map("voca_promo_popup") // 실제 테이블명 매핑
 }
 
+// ==================== Classic Ranking Model ====================
+// 연도·상하반기별 명곡 랭킹 큐레이션. 제목·채널명은 유튜브 oEmbed 조회.
+// is_featured는 기간 단위 메인 노출 지정으로 같은 기간 행 전체에 동일하게
+// 유지되며, 지정 기간은 어드민 API가 하나만 남긴다.
+
+model VocaClassic {
+  id          Int       @id @default(autoincrement()) // 큐레이션 식별자 (PK)
+  year        Int // 연도
+  half        Int // 1: 상반기, 2: 하반기
+  rank        Int // 순위 (기간 내 1~50)
+  video_id    String // 유튜브 비디오 ID
+  comment     String? // 설명
+  is_featured Boolean   @default(false) // 메인 노출 기간 지정 (기간 단위)
+  deleted_at  DateTime? // 소프트 삭제 시각 (null이면 활성)
+
+  @@unique([year, half, rank])
+  @@unique([year, half, video_id])
+  @@index([year, half, rank])
+  @@map("voca_classic") // 실제 테이블명 매핑
+}
+
 // ==================== Audit Log Model ====================
 // 콘텐츠 삭제/복구/영구 삭제 감사 로그. 행위자 정보는 스냅샷으로 남긴다.
 
@@ -216,11 +237,12 @@ model VocaAuditLog {
   actor_id    String? // 행위자 유저 ID (auth_user.id)
   actor_name  String? // 행위자 이름 스냅샷
   actor_email String? // 행위자 이메일 스냅샷
-  action      String // create | update | delete | restore | purge
-  resource    String // picks | playlists | albums | events | news | birthdays | promoPopups | communities | sites
+  action      String // delete | restore | purge
+  resource    String // picks | classics | playlists | albums | events | news | birthdays | promoPopups | communities | sites
   resource_id Int? // 대상 행 ID
   label       String? // 대상 행 라벨 스냅샷
   details     String? // 수정된 항목 이름·토글 상태 (값 전체는 저장하지 않음)
+  // action에는 create·update·cache-clear도, resource에는 users·whitelist·cache도 들어간다
   created_at  DateTime @default(now()) // 기록 시각
 
   @@index([created_at])

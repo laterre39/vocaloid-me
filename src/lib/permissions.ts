@@ -6,6 +6,7 @@
 
 export const ADMIN_PERMISSIONS = [
   "picks",
+  "classics",
   "playlists",
   "albums",
   "events",
@@ -21,6 +22,7 @@ export type AdminPermission = (typeof ADMIN_PERMISSIONS)[number];
 
 export const PERMISSION_LABELS: Record<AdminPermission, string> = {
   picks: "추천곡",
+  classics: "시즌 랭킹",
   playlists: "플레이리스트",
   albums: "앨범",
   events: "이벤트",
@@ -42,6 +44,7 @@ export const PERMISSION_PRESETS: Array<{
     label: "콘텐츠만",
     permissions: [
       "picks",
+      "classics",
       "playlists",
       "albums",
       "events",

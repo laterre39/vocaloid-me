@@ -111,8 +111,19 @@ export function AlbumListClient({ albums }: { albums: CuratedAlbum[] }) {
     return () => document.removeEventListener('click', onClick);
   }, [goToAlbum]);
 
+  // 페이지 전환 스크롤은 새 목록이 렌더된 뒤에 해야 한다. 클릭 핸들러에서
+  // 바로 스크롤하면 목록 교체로 높이가 바뀌며 취소될 수 있다.
+  const pendingPageScrollRef = useRef(false);
+  useEffect(() => {
+    if (!pendingPageScrollRef.current) return;
+    pendingPageScrollRef.current = false;
+    listTopRef.current?.scrollIntoView();
+  }, [effectivePage]);
+
   const handlePageChange = (page: number) => {
     const nextPage = Math.min(Math.max(page, 1), totalPages);
+    if (nextPage === effectivePage) return;
+    pendingPageScrollRef.current = true;
     setCurrentPage(nextPage);
     // 수동 이동 후에는 해시 딥링크가 남아 ?page=와 충돌하지 않게 지운다.
     updateParams(
@@ -120,7 +131,6 @@ export function AlbumListClient({ albums }: { albums: CuratedAlbum[] }) {
       'push',
       { clearHash: true },
     );
-    listTopRef.current?.scrollIntoView();
   };
 
   return (

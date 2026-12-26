@@ -234,24 +234,6 @@
     to { transform: translateX(-50%); }
   }
 
-  /* 갤러리 라이트박스 등장 모션 (네이티브 dialog라 CSS로 처리, 퇴장은 즉시 닫힘) */
-  .gallery-dialog[open] {
-    animation: gallery-dialog-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
-  }
-
-  .gallery-dialog[open]::backdrop {
-    animation: gallery-backdrop-in 0.2s ease-out both;
-  }
-
-  @keyframes gallery-dialog-in {
-    from { opacity: 0; transform: scale(0.97) translateY(12px); }
-    to { opacity: 1; transform: none; }
-  }
-
-  @keyframes gallery-backdrop-in {
-    from { opacity: 0; }
-    to { opacity: 1; }
-  }
 
   /* 스크롤 진입 모션 */
   .reveal {
@@ -297,7 +279,22 @@
     @apply border-[var(--danger)] text-[var(--danger-ink)];
   }
   .admin-input {
-    @apply h-10 w-full rounded-[10px] border-[1.5px] border-[var(--line)] bg-[var(--card)] px-3.5 text-base text-[var(--ink)] placeholder:text-[var(--muted)] focus:border-miku-400 focus:outline-none min-[821px]:text-sm;
+    @apply h-10 w-full min-w-0 max-w-full rounded-[10px] border-[1.5px] border-[var(--line)] bg-[var(--card)] px-3.5 text-base text-[var(--ink)] placeholder:text-[var(--muted)] focus:border-miku-400 focus:outline-none min-[821px]:text-sm;
+  }
+  /* 날짜·일시 입력은 기기별 고유 최소 너비가 커서 그리드 칸을 넘기 쉽다.
+     칸 너비에 맞춰 줄어들게 해 옆 칸과 겹치지 않게 한다. */
+  input[type="date"].admin-input,
+  input[type="datetime-local"].admin-input {
+    min-width: 0;
+    max-width: 100%;
+    /* iOS Safari는 기본 외형이면 w-full을 무시하고 고유 너비로 렌더링해
+       다른 입력 칸과 폭이 달라진다. 외형을 풀어 칸 폭에 맞춘다. */
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  input[type="date"].admin-input::-webkit-date-and-time-value,
+  input[type="datetime-local"].admin-input::-webkit-date-and-time-value {
+    text-align: left;
   }
   textarea.admin-input {
     @apply h-auto px-[13px] py-[11px] leading-[1.55];

@@ -15,12 +15,7 @@ export interface AuditActor {
   role?: string | null;
 }
 
-export type AuditAction =
-  | "create"
-  | "update"
-  | "delete"
-  | "restore"
-  | "purge";
+export type AuditAction = "delete" | "restore" | "purge" | "cache-clear";
 
 export interface AuditLogEntry {
   id: number;
@@ -45,7 +40,7 @@ interface AuditLogDelegate {
 
 export interface AuditRecord {
   actor: AuditActor | null | undefined;
-  action: AuditAction;
+  action: AuditAction | "create" | "update";
   resource: string;
   resourceId: number | null | undefined;
   label: string | null | undefined;
@@ -95,7 +90,7 @@ function getDelegate(): AuditLogDelegate | null {
 
 export async function recordAudit(
   actor: AuditActor | null | undefined,
-  action: AuditAction,
+  action: AuditAction | "create" | "update",
   resource: string,
   resourceId: number | null | undefined,
   label: string | null | undefined,

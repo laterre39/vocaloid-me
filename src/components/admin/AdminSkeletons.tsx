@@ -98,12 +98,12 @@ export function AdminDashboardSkeleton() {
       </div>
 
       {/* 빠른 등록·최근 뉴스 / 다가오는 이벤트·가까운 생일 패널 */}
-      <div className="grid items-start gap-3 min-[1021px]:grid-cols-[1.55fr_1fr]">
-        <div className="grid gap-3">
+      <div className="grid gap-3 min-[1021px]:grid-cols-[1.55fr_1fr]">
+        <div className="flex flex-col gap-3">
           {Array.from({ length: 2 }).map((_, i) => (
             <div
               key={i}
-              className="rounded-[14px] border-[1.5px] border-[var(--line)] bg-[var(--card)] p-[15px] sm:p-[18px]"
+              className={`rounded-[14px] border-[1.5px] border-[var(--line)] bg-[var(--card)] p-[15px] sm:p-[18px] ${i === 1 ? "flex-1" : ""}`}
             >
               <Bar className="h-5 w-28" />
               <Bar className="mt-2 h-3.5 w-48 max-w-[70%]" />
@@ -115,11 +115,11 @@ export function AdminDashboardSkeleton() {
             </div>
           ))}
         </div>
-        <div className="grid gap-3">
+        <div className="flex flex-col gap-3">
           {Array.from({ length: 2 }).map((_, i) => (
             <div
               key={i}
-              className="rounded-[14px] border-[1.5px] border-[var(--line)] bg-[var(--card)] p-[15px] sm:p-[18px]"
+              className={`rounded-[14px] border-[1.5px] border-[var(--line)] bg-[var(--card)] p-[15px] sm:p-[18px] ${i === 1 ? "flex-1" : ""}`}
             >
               <Bar className="h-5 w-28" />
               <Bar className="mt-2 h-3.5 w-40 max-w-[70%]" />

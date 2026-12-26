@@ -185,6 +185,23 @@ export function AdminPager({
   onPageChange: (page: number) => void;
 }) {
   if (totalPages <= 1) return null;
+  // 페이지 전환 후 목록 상단으로 스크롤한다. 새 목록이 렌더된 뒤에
+  // 스크롤해야 높이 변화로 취소되지 않는다.
+  const goToPage = (nextPage: number) => {
+    if (nextPage === page) return;
+    onPageChange(nextPage);
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        const reduceMotion = window.matchMedia(
+          "(prefers-reduced-motion: reduce)",
+        ).matches;
+        document.getElementById("admin-main-content")?.scrollIntoView({
+          behavior: reduceMotion ? "auto" : "smooth",
+          block: "start",
+        });
+      });
+    });
+  };
   const pages = Array.from({ length: totalPages }, (_, i) => i + 1);
   const btn =
     "grid h-10 w-10 place-items-center rounded-full border-[1.5px] border-[var(--line)] bg-[var(--card)] text-sm font-semibold text-[var(--muted)] transition-colors hover:border-miku-400 hover:text-[var(--accent)] disabled:opacity-35 disabled:hover:border-[var(--line)] disabled:hover:text-[var(--muted)]";
@@ -194,7 +211,7 @@ export function AdminPager({
         type="button"
         className={btn}
         disabled={page === 1}
-        onClick={() => onPageChange(page - 1)}
+        onClick={() => goToPage(page - 1)}
         aria-label="이전 페이지"
       >
         <ChevronLeft className="h-4 w-4" aria-hidden />
@@ -203,7 +220,7 @@ export function AdminPager({
         <button
           key={p}
           type="button"
-          onClick={() => onPageChange(p)}
+          onClick={() => goToPage(p)}
           aria-current={p === page ? "page" : undefined}
           className={
             p === page
@@ -218,7 +235,7 @@ export function AdminPager({
         type="button"
         className={btn}
         disabled={page === totalPages}
-        onClick={() => onPageChange(page + 1)}
+        onClick={() => goToPage(page + 1)}
         aria-label="다음 페이지"
       >
         <ChevronRight className="h-4 w-4" aria-hidden />

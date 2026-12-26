@@ -14,6 +14,7 @@ import { getVocaDbAlbumName } from "@/services/albumService";
 
 export type SoftDeleteResource =
   | "picks"
+  | "classics"
   | "playlists"
   | "albums"
   | "events"
@@ -25,6 +26,7 @@ export type SoftDeleteResource =
 
 export const SOFT_DELETE_RESOURCES: SoftDeleteResource[] = [
   "picks",
+  "classics",
   "playlists",
   "albums",
   "events",
@@ -46,6 +48,7 @@ export function isSoftDeleteResource(
 
 export const RESOURCE_LABELS: Record<SoftDeleteResource, string> = {
   picks: "추천곡",
+  classics: "시즌 랭킹",
   playlists: "플레이리스트",
   albums: "앨범",
   events: "이벤트",
@@ -85,6 +88,19 @@ const REGISTRY: Record<SoftDeleteResource, ResourceConfig> = {
       const videoId = text(row.video_id);
       const comment = text(row.comment);
       return fallbackLabel(row, comment ? `${videoId} · ${comment}` : videoId);
+    },
+  },
+  classics: {
+    delegate: "vocaClassic",
+    label: RESOURCE_LABELS.classics,
+    labelFields: ["year", "half", "rank", "video_id"],
+    formatLabel: (row) => {
+      const period =
+        typeof row.year === "number"
+          ? `${row.year}년 ${row.half === 2 ? "하반기" : "상반기"} ${String(row.rank ?? "")}위`
+          : "";
+      const videoId = text(row.video_id);
+      return fallbackLabel(row, [period, videoId].filter(Boolean).join(" · "));
     },
   },
   playlists: {
@@ -185,11 +201,14 @@ async function enrichLabel(
 ): Promise<string> {
   const fallback = REGISTRY[resource].formatLabel(row);
   try {
-    if (resource === "picks") {
+    if (resource === "picks" || resource === "classics") {
       const videoId = text(row.video_id);
       if (!videoId) return fallback;
       const meta = await getYouTubeVideoMeta(videoId);
-      return meta?.title ?? fallback;
+      if (!meta?.title) return fallback;
+      return resource === "classics"
+        ? `${fallback.split(" · ")[0]} · ${meta.title}`
+        : meta.title;
     }
     if (resource === "albums" && typeof row.vocadb_id === "number") {
       const meta = await getVocaDbAlbumName(row.vocadb_id);
@@ -360,7 +379,7 @@ export interface ListTrashResult {
 }
 
 /**
- * 9개 테이블의 휴지통 행을 삭제일 최신순으로 모은다.
+ * 10개 테이블의 휴지통 행을 삭제일 최신순으로 모은다.
  * 개별 테이블 실패는 건너뛰되, deleted_at 컬럼 없음이 하나라도 있으면
  * 휴지통이 불완전하므로 unavailable: true를 돌려준다.
  * 테이블 자체가 없는 경우(voca_news 등)는 휴지통 대상이 없어 제외한다.

@@ -6,8 +6,9 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { ExternalLink, User, X, ChevronLeft, ChevronRight } from 'lucide-react';
 import { PageHeader } from '@/components/PageHeader';
-import { motion } from 'motion/react';
-import { EASE_OUT } from '@/components/motion';
+import { AnimatePresence, motion } from 'motion/react';
+import { AnimatedOverlay, EASE_OUT } from '@/components/motion';
+import { useModalFocusTrap } from '@/hooks/useModalFocusTrap';
 import {
   parsePageParam,
   useUrlChangeEffect,
@@ -86,13 +87,11 @@ function GalleryContent() {
   const [ready, setReady] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [selectedItem, setSelectedItem] = useState<GalleryItem | null>(null);
+  // 앞뒤 이동 방향. 이미지 전환 슬라이드 방향에 쓴다.
+  const [direction, setDirection] = useState(1);
   const sentinelRef = useRef<HTMLDivElement>(null);
   const loadingRef = useRef(false);
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const modalContentRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLElement | null>(null);
-  const wasOpenRef = useRef(false);
   const [containerWidth, setContainerWidth] = useState(0);
   const columnCount = useColumnCount();
 
@@ -118,6 +117,7 @@ function GalleryContent() {
       : null;
 
   const handleNext = useCallback(() => {
+    setDirection(1);
     setSelectedItem((prev) => {
       if (!prev) return null;
       const currentIndex = galleryItems.findIndex((item) => item.id === prev.id);
@@ -126,6 +126,7 @@ function GalleryContent() {
   }, []);
 
   const handlePrevious = useCallback(() => {
+    setDirection(-1);
     setSelectedItem((prev) => {
       if (!prev) return null;
       const currentIndex = galleryItems.findIndex((item) => item.id === prev.id);
@@ -182,34 +183,6 @@ function GalleryContent() {
     observer.observe(sentinel);
     return () => observer.disconnect();
   }, [hasMore, ready, loadMore]);
-
-  // 다이얼로그 열기/닫기
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (selectedItem && dialog && !dialog.open) {
-      dialog.showModal();
-    } else if (!selectedItem && dialog?.open) {
-      dialog.close();
-    }
-  }, [selectedItem]);
-
-  // 키보드 이전/다음
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (!selectedItem) return;
-      if (event.key === 'ArrowRight') handleNext();
-      else if (event.key === 'ArrowLeft') handlePrevious();
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [selectedItem, handleNext, handlePrevious]);
-
-  useEffect(() => {
-    if (selectedItem && !wasOpenRef.current) {
-      modalContentRef.current?.focus();
-    }
-    wasOpenRef.current = selectedItem !== null;
-  }, [selectedItem]);
 
   // 그리드 메이슨리: DOM 순서를 데이터 순서 그대로 유지해 Tab 이동이
   // 시각적 읽기 순서와 어긋나지 않게 한다. (예전 열 단위 flex 배치는
@@ -291,10 +264,7 @@ function GalleryContent() {
             return (
               <motion.button
                 key={item.id}
-                onClick={(e) => {
-                  triggerRef.current = e.currentTarget;
-                  setSelectedItem(item);
-                }}
+                onClick={() => setSelectedItem(item)}
                 aria-label={`${item.title} - ${item.artist} 이미지 보기`}
                 initial={{ opacity: 0, y: 12 }}
                 whileInView={{ opacity: 1, y: 0 }}
@@ -373,90 +343,202 @@ function GalleryContent() {
         )
       )}
 
-      <dialog
-        ref={dialogRef}
-        onClose={() => {
-          setSelectedItem(null);
-          // 닫으면 열었던 썸네일로 포커스를 되돌린다.
-          triggerRef.current?.focus();
-        }}
-        onClick={(e) => {
-          // 배경(다이얼로그 자체) 클릭 시 닫기
-          if (e.target === dialogRef.current) setSelectedItem(null);
-        }}
-        aria-label={selectedItem ? `${selectedItem.title} 상세 보기` : undefined}
-        className="gallery-dialog m-auto w-[min(42rem,92vw)] max-w-[92vw] bg-transparent p-0 backdrop:bg-black/80"
-      >
+      <AnimatePresence>
         {selectedItem && (
-          <div ref={modalContentRef} tabIndex={-1} className="relative w-full outline-none">
-            <button
-              onClick={handlePrevious}
-              aria-label={previousItem ? `이전 이미지: ${previousItem.title}` : '이전 이미지'}
-              className="absolute left-2 top-1/2 z-50 grid h-12 w-12 -translate-y-1/2 place-items-center rounded-full bg-black/50 text-white transition-colors hover:bg-black/70 sm:left-4"
-            >
-              <ChevronLeft size={32} aria-hidden />
-            </button>
-            <button
-              onClick={handleNext}
-              aria-label={nextItem ? `다음 이미지: ${nextItem.title}` : '다음 이미지'}
-              className="absolute right-2 top-1/2 z-50 grid h-12 w-12 -translate-y-1/2 place-items-center rounded-full bg-black/50 text-white transition-colors hover:bg-black/70 sm:right-4"
-            >
-              <ChevronRight size={32} aria-hidden />
-            </button>
-
-            <div className="flex max-h-[90vh] w-full flex-col overflow-hidden rounded-2xl bg-[var(--card)]">
-              <div className="shrink-0 p-4 pb-0 sm:p-6 sm:pb-0">
-                <Image
-                  src={selectedItem.imageUrl}
-                  alt={selectedItem.title}
-                  width={selectedItem.width}
-                  height={selectedItem.height}
-                  sizes="(max-width: 767px) 100vw, 896px"
-                  className="h-auto max-h-[60vh] w-full rounded-xl object-contain"
-                />
-              </div>
-
-              <div className="grow overflow-y-auto p-4 sm:p-6">
-                <h2 className="text-2xl font-bold tracking-wide text-[var(--ink)] sm:text-3xl">
-                  {selectedItem.title}
-                </h2>
-                <Link
-                  href={selectedItem.artistUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--chip-bg)] px-3 py-1.5 text-sm font-semibold text-[var(--ink-body)] transition-colors hover:text-miku-600 dark:hover:text-miku-400"
-                >
-                  <User size={16} aria-hidden />
-                  <span>{selectedItem.artist}</span>
-                </Link>
-                <p className="mt-4 leading-relaxed text-[var(--muted-strong)]">
-                  {selectedItem.content || '이 이미지에 대한 설명이 아직 없습니다. 원본 게시물에서 자세한 내용을 확인해보세요.'}
-                </p>
-              </div>
-
-              <div className="grid shrink-0 grid-cols-2 gap-3 p-4 pt-0 sm:p-6 sm:pt-0">
-                <Link
-                  href={selectedItem.sourceUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-miku-400 px-4 py-3 font-bold text-miku-ink transition-colors hover:bg-miku-300"
-                >
-                  <ExternalLink size={18} aria-hidden />
-                  <span>원본 보기</span>
-                </Link>
-                <button
-                  onClick={() => setSelectedItem(null)}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-full border-[1.5px] border-[var(--line)] px-4 py-3 font-bold text-[var(--ink-body)] transition-colors hover:bg-[var(--hover-surface)]"
-                >
-                  <X size={18} aria-hidden />
-                  <span>닫기</span>
-                </button>
-              </div>
-            </div>
-          </div>
+          <GalleryModal
+            item={selectedItem}
+            index={selectedIndex}
+            total={total}
+            direction={direction}
+            previousItem={previousItem}
+            nextItem={nextItem}
+            onClose={() => setSelectedItem(null)}
+            onPrevious={handlePrevious}
+            onNext={handleNext}
+          />
         )}
-      </dialog>
+      </AnimatePresence>
     </div>
+  );
+}
+
+/**
+ * 갤러리 확대 모달. 다른 사이트 모달과 같은 AnimatedOverlay(등장/퇴장 모션)와
+ * 포커스 트랩을 쓴다. 앞뒤 이동은 버튼·키보드 방향키·스와이프 모두 지원한다.
+ */
+function GalleryModal({
+  item,
+  index,
+  total,
+  direction,
+  previousItem,
+  nextItem,
+  onClose,
+  onPrevious,
+  onNext,
+}: {
+  item: GalleryItem;
+  index: number;
+  total: number;
+  direction: number;
+  previousItem: GalleryItem | null;
+  nextItem: GalleryItem | null;
+  onClose: () => void;
+  onPrevious: () => void;
+  onNext: () => void;
+}) {
+  const trapRef = useModalFocusTrap<HTMLDivElement>();
+  const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+      else if (e.key === 'ArrowRight') onNext();
+      else if (e.key === 'ArrowLeft') onPrevious();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [onClose, onNext, onPrevious]);
+
+  const navButtonClass =
+    'absolute top-1/2 z-10 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full border-[1.5px] border-[var(--line)] bg-[var(--card)]/90 text-[var(--ink)] shadow-sm backdrop-blur transition-colors hover:border-miku-400 hover:bg-miku-400 hover:text-miku-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-miku-400';
+
+  return (
+    <AnimatedOverlay
+      panelRef={trapRef}
+      variant="sheet"
+      onBackdropClick={onClose}
+      backdropClassName="fixed inset-0 z-50 flex items-end justify-center bg-black/55 sm:items-center sm:p-4"
+      panelRole="dialog"
+      panelAriaLabel={`${item.title} 상세 보기`}
+      panelClassName="relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[1.75rem] border-[1.5px] border-neutral-300 bg-[var(--card)] shadow-2xl dark:border-[var(--line)] sm:max-w-2xl sm:rounded-[1.75rem]"
+    >
+      {/* 모바일 바텀시트 손잡이 */}
+      <span
+        aria-hidden
+        className="mx-auto mt-2.5 block h-1 w-10 shrink-0 rounded-full bg-[var(--line)] sm:hidden"
+      />
+
+      <div
+        className="relative shrink-0 touch-pan-y px-4 pt-3 sm:px-6 sm:pt-6"
+        onPointerDown={(e) => {
+          swipeStartRef.current = { x: e.clientX, y: e.clientY };
+        }}
+        onPointerUp={(e) => {
+          const start = swipeStartRef.current;
+          swipeStartRef.current = null;
+          if (!start) return;
+          // 버튼 위에서 끝난 스와이프는 버튼 클릭으로 둔다.
+          if ((e.target as HTMLElement).closest('button')) return;
+          const dx = e.clientX - start.x;
+          const dy = e.clientY - start.y;
+          if (Math.abs(dx) < 48 || Math.abs(dx) <= Math.abs(dy)) return;
+          if (dx < 0) onNext();
+          else onPrevious();
+        }}
+        onPointerCancel={() => {
+          swipeStartRef.current = null;
+        }}
+      >
+        <motion.div
+          key={item.id}
+          initial={{ opacity: 0, x: direction * 24 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.28, ease: EASE_OUT }}
+        >
+          <Image
+            src={item.imageUrl}
+            alt={item.title}
+            width={item.width}
+            height={item.height}
+            sizes="(max-width: 767px) 100vw, 672px"
+            className="h-auto max-h-[55dvh] w-full select-none rounded-2xl bg-[var(--hover-surface)] object-contain"
+            draggable={false}
+          />
+        </motion.div>
+
+        {total > 1 && (
+          <>
+            <button
+              type="button"
+              onClick={onPrevious}
+              aria-label={previousItem ? `이전 작품: ${previousItem.title}` : '이전 작품'}
+              className={`${navButtonClass} left-6 sm:left-8`}
+            >
+              <ChevronLeft size={22} aria-hidden />
+            </button>
+            <button
+              type="button"
+              onClick={onNext}
+              aria-label={nextItem ? `다음 작품: ${nextItem.title}` : '다음 작품'}
+              className={`${navButtonClass} right-6 sm:right-8`}
+            >
+              <ChevronRight size={22} aria-hidden />
+            </button>
+          </>
+        )}
+
+        <span
+          className="absolute bottom-3 right-7 rounded-full bg-black/55 px-2.5 py-1 text-xs font-bold tabular-nums text-white sm:right-9"
+          aria-live="polite"
+        >
+          {index + 1} / {total}
+        </span>
+      </div>
+
+      <div className="min-h-0 grow overflow-y-auto px-4 pb-5 pt-4 sm:px-6 sm:pb-6">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="text-xl font-black tracking-tight text-[var(--ink)] [word-break:keep-all] sm:text-2xl">
+              {item.title}
+            </h2>
+            <p className="mt-1.5 flex items-center gap-1.5 text-sm font-semibold text-[var(--muted-strong)]">
+              <User size={15} aria-hidden />
+              <span className="truncate">{item.artist}</span>
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="갤러리 닫기"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-[1.5px] border-[var(--line)] text-[var(--ink-body)] transition-colors hover:border-miku-400 hover:bg-miku-400 hover:text-miku-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-miku-400"
+          >
+            <X size={20} aria-hidden />
+          </button>
+        </div>
+
+        <p className="mt-3 whitespace-pre-line leading-relaxed text-[var(--muted-strong)] [word-break:keep-all]">
+          {item.content ||
+            '이 이미지에 대한 설명이 아직 없습니다. 원본 게시물에서 자세한 내용을 확인해보세요.'}
+        </p>
+
+        <div className="mt-5 flex gap-2">
+          <Link
+            href={item.sourceUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full bg-miku-400 px-4 py-2.5 text-sm font-extrabold text-miku-ink transition-colors hover:bg-miku-300"
+          >
+            <ExternalLink size={16} aria-hidden />
+            원본 보기
+          </Link>
+          <Link
+            href={item.artistUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full border-[1.5px] border-neutral-300 px-4 py-2.5 text-sm font-bold text-[var(--ink-body)] transition-colors hover:border-miku-400 hover:text-miku-600 dark:border-[var(--line)] dark:hover:text-miku-400"
+          >
+            <User size={16} aria-hidden />
+            아티스트 링크
+          </Link>
+        </div>
+      </div>
+    </AnimatedOverlay>
   );
 }
 

@@ -10,6 +10,7 @@ import {
 
 const SOFT_DELETE_RESOURCES: SoftDeleteResource[] = [
   "picks",
+  "classics",
   "playlists",
   "albums",
   "events",
@@ -33,6 +34,11 @@ function revalidateResource(resource: SoftDeleteResource) {
     case "picks":
       revalidateTag("voca-picks");
       revalidatePath("/");
+      break;
+    case "classics":
+      revalidateTag("voca-classics");
+      revalidatePath("/");
+      revalidatePath("/music");
       break;
     case "playlists":
       revalidateTag("voca-playlists");

@@ -8,6 +8,13 @@ import {
 } from '@/lib/albumArtist';
 import { albumAnchorId } from '@/lib/albumAnchor';
 import {
+  albumGenres,
+  albumVocalists,
+  discTypeLabel,
+  parseNameList,
+  type AlbumTagEntry,
+} from '@/lib/albumMeta';
+import {
   selectAlbumLinkCandidates,
   type AlbumLinkCandidate,
 } from '@/lib/albumLinks';
@@ -41,6 +48,10 @@ export interface VocaAlbumRow {
   cover_url?: string | null;
   tracks?: unknown;
   purchase_links?: unknown;
+  disc_type?: string | null;
+  genres?: string | null;
+  vocalists?: string | null;
+  producers?: string | null;
 }
 
 /** 어드민 수정본 저장 데이터. undefined인 필드는 건드리지 않는다. */
@@ -52,6 +63,10 @@ export interface AlbumEditData {
   cover_url?: string | null;
   tracks?: AlbumTrack[] | null;
   purchase_links?: AlbumLink[] | null;
+  disc_type?: string | null;
+  genres?: string | null;
+  vocalists?: string | null;
+  producers?: string | null;
 }
 
 export interface AlbumDelegate {
@@ -156,7 +171,10 @@ export interface CuratedAlbum {
   coverUrl: string | null;
   releaseYear: number | null;
   releaseDate: string | null;
+  /** 종류 라벨 (예: 컴필레이션). 저장값이 없으면 VocaDB discType 변환. */
   discType: string;
+  genres: string[];
+  vocalists: string[];
   ratingAverage: number | null;
   comment: string | null;
   isFeatured: boolean;
@@ -176,6 +194,9 @@ export interface AlbumDetail {
   coverUrl: string | null;
   releaseYear: number | null;
   releaseDate: string | null;
+  discType: string;
+  genres: string[];
+  vocalists: string[];
   producers: string[];
   tracks: AlbumTrack[];
   /** 폼 선택지 후보 (참조·비활성 제외 전부, 분류 포함). */
@@ -191,6 +212,7 @@ interface VocaDbAlbumResponse {
   releaseDate?: { year?: number; month?: number; day?: number; isEmpty?: boolean } | null;
   mainPicture?: { urlOriginal?: string } | null;
   artists?: AlbumArtistEntry[];
+  tags?: AlbumTagEntry[];
   tracks?: Array<{
     name: string;
     song?: { artistString?: string; lengthSeconds?: number } | null;
@@ -224,7 +246,7 @@ async function fetchVocaDbAlbum(
 ): Promise<VocaDbAlbumResponse | null> {
   const url =
     `https://vocadb.net/api/albums/${vocadbId}` +
-    '?fields=MainPicture,Artists,WebLinks,Tracks&lang=Default';
+    '?fields=MainPicture,Artists,WebLinks,Tracks,Tags&lang=Default';
 
   // 일시 오류(403/429/5xx·네트워크·깨진 응답)만 공통 재시도로 다시 시도하고,
   // 404는 null, 그 외 4xx는 바로 throw한다.
@@ -276,7 +298,7 @@ async function fetchVocaDbAlbum(
 const getVocaDbAlbumData = unstable_cache(
   fetchVocaDbAlbum,
   // v2: fetch 캐시와 겹치던 v1 항목을 버리고 태그를 분리한다.
-  ['voca-album-data-v2'],
+  ['voca-album-data-v3'],
   { revalidate: 21600, tags: ['voca-album-data'] },
 );
 
@@ -394,6 +416,9 @@ export async function getVocaDbAlbumDetail(
         artists: data.artists,
         albumName: data.name,
       }),
+      discType: discTypeLabel(data.discType),
+      genres: albumGenres(data.tags),
+      vocalists: albumVocalists(data.artists),
       producers: albumProducers(data.artists),
       coverUrl: data.mainPicture?.urlOriginal ?? null,
       releaseYear:
@@ -433,7 +458,16 @@ function mapAlbum(
       artists: data?.artists,
       albumName: name,
     }),
-    producers: albumProducers(data?.artists),
+    // 저장값(쉼표 구분)이 있으면 그 값을, 없으면 VocaDB 값을 표시한다.
+    producers: parseNameList(row.producers).length
+      ? parseNameList(row.producers)
+      : albumProducers(data?.artists),
+    genres: parseNameList(row.genres).length
+      ? parseNameList(row.genres)
+      : albumGenres(data?.tags),
+    vocalists: parseNameList(row.vocalists).length
+      ? parseNameList(row.vocalists)
+      : albumVocalists(data?.artists),
     coverUrl: row.cover_url?.trim() || data?.mainPicture?.urlOriginal || null,
     releaseYear:
       row.release_year ??
@@ -443,7 +477,7 @@ function mapAlbum(
     releaseDate:
       storedReleaseDate(row.release_date) ??
       formatReleaseDate(data?.releaseDate),
-    discType: data?.discType ?? 'Album',
+    discType: row.disc_type?.trim() || discTypeLabel(data?.discType),
     ratingAverage: data?.ratingAverage ?? null,
     comment: row.comment,
     isFeatured: row.is_featured,
@@ -463,7 +497,7 @@ const getVocaAlbumRows = unstable_cache(
     return findAlbumRows(delegate);
   },
   // v5: 프로덕션에서 빈 목록이 캐시된 v4를 버린다.
-  ['voca-album-rows-v6'],
+  ['voca-album-rows-v7'],
   { revalidate: 21600, tags: ['voca-albums'] },
 );
 

@@ -379,3 +379,42 @@ describe('albumAnchorId', () => {
     assert.notEqual(albumAnchorId(132, null), albumAnchorId(1, 132));
   });
 });
+
+import {
+  albumGenres,
+  albumVocalists,
+  discTypeLabel,
+  parseNameList,
+} from '../src/lib/albumMeta.ts';
+
+describe('albumMeta', () => {
+  it('장르 태그만 추리고 색상 등 비장르는 제외한다', () => {
+    assert.deepEqual(
+      albumGenres([
+        { tag: { name: 'instrumental', categoryName: 'Vocalists' } },
+        { tag: { name: 'trance', categoryName: 'Genres' } },
+        { tag: { name: 'blue', categoryName: 'Design' } },
+        { tag: { name: 'trance', categoryName: 'Genres' } },
+      ]),
+      ['trance'],
+    );
+  });
+  it('사용 보컬로이드는 서포트를 빼고 한국어 표기로 바꾼다', () => {
+    assert.deepEqual(
+      albumVocalists([
+        { categories: 'Vocalist', name: '初音ミク' },
+        { categories: 'Vocalist', name: 'うさ', isSupport: true },
+        { categories: 'Producer', name: 'DECO*27' },
+        { categories: 'Vocalist', name: 'GUMI' },
+      ]),
+      ['하츠네 미쿠', 'GUMI'],
+    );
+  });
+  it('종류 라벨과 쉼표 목록을 변환한다', () => {
+    assert.equal(discTypeLabel('Compilation'), '컴필레이션');
+    assert.equal(discTypeLabel('Album'), '정규 앨범');
+    assert.equal(discTypeLabel(undefined), '');
+    assert.deepEqual(parseNameList(' trance, pop ,trance '), ['trance', 'pop']);
+    assert.deepEqual(parseNameList(null), []);
+  });
+});

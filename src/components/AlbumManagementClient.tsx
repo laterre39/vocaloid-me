@@ -52,6 +52,10 @@ export interface AlbumRow {
     lengthSeconds: number | null;
   }> | null;
   purchase_links?: Array<{ description: string; url: string }> | null;
+  disc_type?: string | null;
+  genres?: string | null;
+  vocalists?: string | null;
+  producers?: string | null;
   // 순서 조정 화면 표시용 메타데이터 (VocaDB 조회 실패 시 없음)
   name?: string;
   artistString?: string;
@@ -65,6 +69,10 @@ interface AlbumDetail {
   coverUrl: string | null;
   releaseYear: number | null;
   releaseDate: string | null;
+  discType: string;
+  genres: string[];
+  vocalists: string[];
+  producers: string[];
   tracks: Array<{
     name: string;
     artistString: string;
@@ -258,6 +266,10 @@ export default function AlbumManagementClient({
     releaseYear: "",
     releaseDate: "",
     coverUrl: "",
+    discType: "",
+    genres: "",
+    vocalists: "",
+    producers: "",
   });
   const [allTracks, setAllTracks] = useState<AlbumDetail["tracks"]>([]);
   const [selectedTracks, setSelectedTracks] = useState<Set<number>>(new Set());
@@ -435,6 +447,17 @@ export default function AlbumManagementClient({
           overwrite || !f.releaseDate ? (detail.releaseDate ?? "") : f.releaseDate,
         coverUrl:
           overwrite || !f.coverUrl ? (detail.coverUrl ?? "") : f.coverUrl,
+        discType: overwrite || !f.discType ? detail.discType : f.discType,
+        genres:
+          overwrite || !f.genres ? detail.genres.join(", ") : f.genres,
+        vocalists:
+          overwrite || !f.vocalists
+            ? detail.vocalists.join(", ")
+            : f.vocalists,
+        producers:
+          overwrite || !f.producers
+            ? detail.producers.join(", ")
+            : f.producers,
       }));
       setAllLinks(detail.purchaseLinks);
       if (!overwrite && storedLinks) {
@@ -485,6 +508,10 @@ export default function AlbumManagementClient({
       releaseYear: "",
       releaseDate: "",
       coverUrl: "",
+      discType: "",
+      genres: "",
+      vocalists: "",
+      producers: "",
     });
     setAllTracks([]);
     setSelectedTracks(new Set());
@@ -521,6 +548,10 @@ export default function AlbumManagementClient({
         ? String(album.release_date).slice(0, 10)
         : "",
       coverUrl: album.cover_url ?? album.coverUrl ?? "",
+      discType: album.disc_type ?? "",
+      genres: album.genres ?? "",
+      vocalists: album.vocalists ?? "",
+      producers: album.producers ?? "",
     });
     setAllTracks([]);
     setSelectedTracks(new Set());
@@ -636,6 +667,10 @@ export default function AlbumManagementClient({
         releaseYear: form.releaseYear === "" ? null : Number(form.releaseYear),
         releaseDate: form.releaseDate || null,
         coverUrl: form.coverUrl,
+        discType: form.discType,
+        genres: form.genres,
+        vocalists: form.vocalists,
+        producers: form.producers,
         tracks: [
           ...allTracks.filter((_, index) => selectedTracks.has(index)),
           ...parsedCustomTracks,
@@ -1300,6 +1335,50 @@ export default function AlbumManagementClient({
             value={form.coverUrl}
             onChange={(e) => setForm((f) => ({ ...f, coverUrl: e.target.value }))}
             placeholder="https://…"
+            className="admin-input"
+          />
+        </AdminField>
+
+        <AdminField label="앨범 종류" hint="(예: 정규 앨범, 컴필레이션)">
+          <input
+            value={form.discType}
+            onChange={(e) =>
+              setForm((f) => ({ ...f, discType: e.target.value }))
+            }
+            placeholder="앨범 종류"
+            className="admin-input"
+          />
+        </AdminField>
+
+        <AdminField label="장르" hint="(쉼표로 구분)">
+          <input
+            value={form.genres}
+            onChange={(e) =>
+              setForm((f) => ({ ...f, genres: e.target.value }))
+            }
+            placeholder="예: trance, pop"
+            className="admin-input"
+          />
+        </AdminField>
+
+        <AdminField label="사용 보컬로이드" hint="(쉼표로 구분)">
+          <input
+            value={form.vocalists}
+            onChange={(e) =>
+              setForm((f) => ({ ...f, vocalists: e.target.value }))
+            }
+            placeholder="예: 하츠네 미쿠, GUMI"
+            className="admin-input"
+          />
+        </AdminField>
+
+        <AdminField label="참여 프로듀서" hint="(쉼표로 구분)">
+          <input
+            value={form.producers}
+            onChange={(e) =>
+              setForm((f) => ({ ...f, producers: e.target.value }))
+            }
+            placeholder="예: DECO*27"
             className="admin-input"
           />
         </AdminField>

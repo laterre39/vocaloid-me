@@ -190,6 +190,10 @@ model VocaAlbum {
   cover_url      String? // 수정 표지 이미지 URL
   tracks         Json? // 선택한 추천 트랙 [{name, artistString, lengthSeconds}]
   purchase_links Json? // 구매 사이트 [{description, url}] 최대 3개
+  disc_type      String? // 앨범 종류 (예: 컴필레이션)
+  genres         String? // 장르 (쉼표 구분)
+  vocalists      String? // 사용 보컬로이드 (쉼표 구분)
+  producers      String? // 참여 프로듀서 (쉼표 구분)
 
   @@map("voca_album") // 실제 테이블명 매핑
 }

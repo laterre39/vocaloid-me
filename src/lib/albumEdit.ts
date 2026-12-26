@@ -22,6 +22,10 @@ export function parseAlbumEditBody(
     "coverUrl",
     "tracks",
     "purchaseLinks",
+    "discType",
+    "genres",
+    "vocalists",
+    "producers",
   ] as const;
   if (!keys.some((key) => key in body)) return null;
 
@@ -155,6 +159,24 @@ export function parseAlbumEditBody(
     }
   }
 
+  const metaText = (
+    value: unknown,
+    label: string,
+  ): string | null | { error: string } => {
+    if (!isOptionalBoundedString(value, TEXT_LIMITS.description)) {
+      return { error: `${label}은(는) ${TEXT_LIMITS.description}자 이내로 입력해 주세요.` };
+    }
+    return typeof value === "string" && value.trim() ? value.trim() : null;
+  };
+  const discType = metaText(body.discType, "앨범 종류");
+  if (discType && typeof discType === "object") return discType;
+  const genres = metaText(body.genres, "장르");
+  if (genres && typeof genres === "object") return genres;
+  const vocalists = metaText(body.vocalists, "사용 보컬로이드");
+  if (vocalists && typeof vocalists === "object") return vocalists;
+  const producers = metaText(body.producers, "참여 프로듀서");
+  if (producers && typeof producers === "object") return producers;
+
   return {
     title,
     artist,
@@ -163,6 +185,10 @@ export function parseAlbumEditBody(
     cover_url: coverUrl,
     tracks,
     purchase_links: purchaseLinks,
+    disc_type: discType,
+    genres,
+    vocalists,
+    producers,
   };
 }
 

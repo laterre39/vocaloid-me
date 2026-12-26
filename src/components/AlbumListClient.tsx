@@ -181,6 +181,14 @@ export function AlbumListClient({ albums }: { albums: CuratedAlbum[] }) {
                   {album.artistString}
                   {releaseLabel(album) ? ` · ${releaseLabel(album)}` : ''}
                 </p>
+                {[album.discType, ...album.genres, ...album.vocalists]
+                  .filter(Boolean).length > 0 && (
+                  <p className="mt-0.5 text-[13px] text-[var(--muted)]">
+                    {[album.discType, ...album.genres, ...album.vocalists]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </p>
+                )}
                 {album.producers.length > 1 &&
                   formatProducerLine(album.producers) !==
                     album.artistString && (

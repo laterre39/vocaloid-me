@@ -941,7 +941,7 @@ export default function AlbumManagementClient({
             </p>
           )}
           {results.length > 0 && (
-            <ul className="mt-3 max-h-56 divide-y divide-[var(--line)] overflow-y-auto rounded-[11px] border-[1.5px] border-[var(--line)]">
+            <ul className="admin-scroll-list mt-3 max-h-56 divide-y divide-[var(--line)] overflow-y-auto overscroll-contain rounded-[11px] border-[1.5px] border-[var(--line)]">
               {results.map((result) => (
                 <li key={result.vocadbId}>
                   <button

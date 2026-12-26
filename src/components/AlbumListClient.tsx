@@ -6,6 +6,7 @@ import { ExternalLink } from 'lucide-react';
 import Pagination from '@/components/Pagination';
 import { ListTransition } from '@/components/motion';
 import type { CuratedAlbum } from '@/services/albumService';
+import { formatProducerLine } from '@/lib/albumArtist';
 import {
   parsePageParam,
   useUrlChangeEffect,
@@ -14,10 +15,23 @@ import {
 
 
 const ITEMS_PER_PAGE = 10;
+const VISIBLE_LINK_COUNT = 4;
+
+/** 발매일 '2009-10-11' → '2009. 10. 11.', 없으면 연도만. */
+function releaseLabel(album: CuratedAlbum): string {
+  if (album.releaseDate) {
+    const [year, month, day] = album.releaseDate.split('-');
+    if (year && month && day) {
+      return `${year}. ${Number(month)}. ${Number(day)}.`;
+    }
+  }
+  return album.releaseYear ? String(album.releaseYear) : '';
+}
 
 /**
  * 앨범 목록 (페이지당 10개).
- * 추천 쇼케이스 앵커(#album-{vocadbId})가 다른 페이지의 앨범을 가리키면
+ * 추천 쇼케이스 앵커(#album-{vocadbId} 또는 직접 등록 #album-manual-{id})가
+ * 다른 페이지의 앨범을 가리키면
  * 해당 페이지로 전환한 뒤 그 앨범 위치로 스크롤한다.
  */
 export function AlbumListClient({ albums }: { albums: CuratedAlbum[] }) {
@@ -27,6 +41,9 @@ export function AlbumListClient({ albums }: { albums: CuratedAlbum[] }) {
   );
   useUrlChangeEffect(onUrlChange, (params) =>
     setCurrentPage(parsePageParam(params.get('page'))),
+  );
+  const [expandedLinkIds, setExpandedLinkIds] = useState<Set<number>>(
+    () => new Set(),
   );
   const listTopRef = useRef<HTMLDivElement>(null);
   const pendingScrollIdRef = useRef<string | null>(null);
@@ -49,11 +66,11 @@ export function AlbumListClient({ albums }: { albums: CuratedAlbum[] }) {
   );
 
   const goToAlbum = useCallback(
-    (vocadbId: number, mode: 'push' | 'replace' = 'replace') => {
-      const index = albums.findIndex((album) => album.vocadbId === vocadbId);
+    (anchorId: string, mode: 'push' | 'replace' = 'replace') => {
+      const index = albums.findIndex((album) => album.anchorId === anchorId);
       if (index < 0) return false;
       const targetPage = Math.floor(index / ITEMS_PER_PAGE) + 1;
-      const elementId = `album-${vocadbId}`;
+      const elementId = anchorId;
       if (targetPage === effectivePage) {
         document.getElementById(elementId)?.scrollIntoView();
       } else {
@@ -86,8 +103,8 @@ export function AlbumListClient({ albums }: { albums: CuratedAlbum[] }) {
   goToAlbumRef.current = goToAlbum;
   useEffect(() => {
     const syncFromHash = () => {
-      const match = window.location.hash.match(/^#album-(\d+)$/);
-      if (match) goToAlbumRef.current(Number(match[1]));
+      const match = window.location.hash.match(/^#(album-(?:manual-)?\d+)$/);
+      if (match) goToAlbumRef.current(match[1]);
     };
     syncFromHash();
     window.addEventListener('hashchange', syncFromHash);
@@ -101,9 +118,11 @@ export function AlbumListClient({ albums }: { albums: CuratedAlbum[] }) {
         'a[href^="#album-"]',
       );
       if (!anchor) return;
-      const match = anchor.getAttribute('href')?.match(/^#album-(\d+)$/);
+      const match = anchor
+        .getAttribute('href')
+        ?.match(/^#(album-(?:manual-)?\d+)$/);
       if (!match) return;
-      if (goToAlbum(Number(match[1]), 'push')) {
+      if (goToAlbum(match[1], 'push')) {
         event.preventDefault();
       }
     };
@@ -148,8 +167,8 @@ export function AlbumListClient({ albums }: { albums: CuratedAlbum[] }) {
           {paginatedAlbums.map((album) => (
             <li
               key={album.id}
-              id={`album-${album.vocadbId}`}
-              className="grid scroll-mt-24 grid-cols-[96px_minmax(0,1fr)] gap-4 border-t border-[var(--line)] py-6 first:border-t-0 first:pt-0 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6"
+              id={album.anchorId}
+              className="grid scroll-mt-24 grid-cols-[80px_minmax(0,1fr)] gap-3.5 border-t border-[var(--line)] py-5 first:border-t-0 first:pt-0 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6 sm:py-6"
             >
               {album.coverUrl ? (
                 <Image
@@ -169,50 +188,110 @@ export function AlbumListClient({ albums }: { albums: CuratedAlbum[] }) {
                 </div>
               )}
               <div className="min-w-0">
-                <h2 className="text-lg font-extrabold tracking-tight text-[var(--ink)] sm:text-xl">
+                <h2 className="text-base leading-snug font-extrabold tracking-tight break-keep text-[var(--ink)] sm:text-xl">
                   {album.name}
                 </h2>
-                <p className="mt-1 text-sm text-[var(--muted)]">
+                <p className="mt-1 text-[13px] leading-relaxed break-keep text-[var(--muted)] sm:text-sm">
                   {album.artistString}
-                  {album.releaseYear ? ` · ${album.releaseYear}` : ''}
+                  {releaseLabel(album) ? ` · ${releaseLabel(album)}` : ''}
                 </p>
+                {(() => {
+                  // 메타 한 줄이 길어지지 않게 장르 3개·보컬로이드 4명까지만.
+                  const vocalists =
+                    album.vocalists.length > 4
+                      ? [
+                          ...album.vocalists.slice(0, 4),
+                          `외 ${album.vocalists.length - 4}명`,
+                        ]
+                      : album.vocalists;
+                  const meta = [
+                    album.discType,
+                    ...album.genres.slice(0, 3),
+                    ...vocalists,
+                  ].filter(Boolean);
+                  return meta.length > 0 ? (
+                    <p className="mt-0.5 line-clamp-2 text-[13px] leading-relaxed break-keep text-[var(--muted)] sm:line-clamp-none">
+                      {meta.join(' · ')}
+                    </p>
+                  ) : null;
+                })()}
+                {album.producers.length > 1 &&
+                  formatProducerLine(album.producers) !==
+                    album.artistString && (
+                    <p className="mt-0.5 line-clamp-2 text-[13px] leading-relaxed break-keep text-[var(--muted)] sm:line-clamp-none">
+                      참여 프로듀서 {formatProducerLine(album.producers)}
+                    </p>
+                  )}
                 {album.comment && (
-                  <p className="mt-3 max-w-2xl text-sm leading-[1.75] break-keep text-[var(--ink)]">
+                  <p className="mt-2.5 max-w-2xl text-sm leading-[1.7] break-keep text-[var(--ink)] sm:mt-3 sm:leading-[1.75]">
                     {album.comment}
                   </p>
                 )}
                 {album.tracks.length > 0 && (
                   <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                    <span className="mr-1 text-[13px] font-bold text-[var(--ink)]">
+                    <span className="w-full text-[13px] font-bold text-[var(--ink)] sm:mr-1 sm:w-auto">
                       추천 트랙
                     </span>
-                    {album.tracks.slice(0, 3).map((track) => (
+                    {album.tracks.map((track, index) => (
                       <span
-                        key={track.name}
-                        className="inline-flex items-center rounded-full bg-[var(--surface)] px-2.5 py-1 text-xs font-bold text-[var(--muted)]"
+                        key={`${track.name}-${index}`}
+                        className="inline-flex max-w-full items-center rounded-full bg-[var(--surface)] px-2.5 py-1 text-xs font-bold break-keep text-[var(--muted)]"
                       >
                         {track.name}
                       </span>
                     ))}
                   </div>
                 )}
-                {album.links.length > 0 && (
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    {album.links.map((link) => (
-                      <a
-                        key={link.description}
-                        href={link.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label={`${album.name} ${link.description} (새 창)`}
-                        className="inline-flex min-h-11 items-center gap-1.5 rounded-full border-[1.5px] border-[var(--line)] px-3 text-[13px] font-bold text-[var(--ink)] transition-colors hover:border-miku-400 hover:text-[var(--accent)]"
-                      >
-                        {link.description}
-                        <ExternalLink size={13} aria-hidden />
-                      </a>
-                    ))}
-                  </div>
-                )}
+                {album.purchaseLinks.length > 0 &&
+                  (() => {
+                    const expanded = expandedLinkIds.has(album.id);
+                    const visibleLinks = expanded
+                      ? album.purchaseLinks
+                      : album.purchaseLinks.slice(0, VISIBLE_LINK_COUNT);
+                    const hiddenCount =
+                      album.purchaseLinks.length - VISIBLE_LINK_COUNT;
+                    return (
+                      <div className="mt-3.5 flex flex-wrap gap-1.5 sm:mt-4 sm:gap-2">
+                        {visibleLinks.map((link, index) => (
+                          <a
+                            key={`${link.description}-${index}`}
+                            href={link.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={`${album.name} ${link.description} (새 창)`}
+                            className="inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full border-[1.5px] border-[var(--line)] px-2.5 text-[13px] font-bold text-[var(--ink)] transition-colors hover:border-miku-400 hover:text-[var(--accent)] sm:px-3"
+                          >
+                            <span className="truncate">{link.description}</span>
+                            <ExternalLink
+                              size={13}
+                              aria-hidden
+                              className="shrink-0"
+                            />
+                          </a>
+                        ))}
+                        {hiddenCount > 0 && (
+                          <button
+                            type="button"
+                            aria-expanded={expanded}
+                            onClick={() =>
+                              setExpandedLinkIds((prev) => {
+                                const next = new Set(prev);
+                                if (next.has(album.id)) {
+                                  next.delete(album.id);
+                                } else {
+                                  next.add(album.id);
+                                }
+                                return next;
+                              })
+                            }
+                            className="inline-flex min-h-11 items-center rounded-full border-[1.5px] border-dashed border-[var(--line)] px-2.5 text-[13px] font-bold text-[var(--muted)] transition-colors hover:border-miku-400 hover:text-[var(--accent)] sm:px-3"
+                          >
+                            {expanded ? '접기' : `+${hiddenCount}개 더 보기`}
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })()}
               </div>
             </li>
           ))}

@@ -257,6 +257,164 @@ describe('fetchWithRetry', () => {
   });
 });
 
+import {
+  albumProducers,
+  formatProducerLine,
+  resolveAlbumArtist,
+} from '../src/lib/albumArtist.ts';
+
+describe('resolveAlbumArtist', () => {
+  const compilation = [
+    { categories: 'Producer', name: 'fmy.' },
+    { categories: 'Producer', name: 'xaryan' },
+    { categories: 'Producer', name: 'レンジャクP' },
+    { categories: 'Producer', name: 'General' },
+    { categories: 'Circle', name: 'outorbit' },
+    { categories: 'Circle', name: 'Altanaphixx' },
+    { categories: 'Vocalist', name: 'うさ', isSupport: true },
+    { categories: 'Producer', name: '게스트', isSupport: true },
+  ];
+
+  it('저장된 수정본이 최우선이다', () => {
+    assert.equal(
+      resolveAlbumArtist({ stored: '수정본', artistString: '원본' }),
+      '수정본',
+    );
+  });
+
+  it('일반 artistString은 그대로 쓴다', () => {
+    assert.equal(
+      resolveAlbumArtist({
+        artistString: 'DECO*27 feat. GUMI',
+        artists: compilation,
+      }),
+      'DECO*27 feat. GUMI',
+    );
+  });
+
+  it('Various artists면 앨범명에 들어간 서클명을 쓴다', () => {
+    assert.equal(
+      resolveAlbumArtist({
+        artistString: 'Various artists',
+        artists: compilation,
+        albumName: 'Altanaphixx Opus IV : tranquilize tuneD',
+      }),
+      'Altanaphixx',
+    );
+  });
+
+  it('서클이 없으면 서포트 제외 프로듀서를 최대 3명+외 N명으로 나열한다', () => {
+    assert.equal(
+      resolveAlbumArtist({
+        artistString: 'Various artists',
+        artists: compilation.filter((a) => a.categories !== 'Circle'),
+      }),
+      'fmy. · xaryan · レンジャクP 외 1명',
+    );
+  });
+
+  it('복수 categories와 서포트 제외를 처리한다', () => {
+    assert.deepEqual(
+      albumProducers([
+        { categories: 'Vocalist, Producer', name: 'A' },
+        { categories: 'Producer', name: 'B', isSupport: true },
+      ]),
+      ['A'],
+    );
+    assert.equal(formatProducerLine(['A', 'B']), 'A · B');
+  });
+});
+
+import {
+  albumLinkCategoryLabel,
+  selectAlbumLinkCandidates,
+} from '../src/lib/albumLinks.ts';
+
+describe('selectAlbumLinkCandidates', () => {
+  it('참조·비활성만 빼고 전부 후보로 남긴다', () => {
+    const candidates = selectAlbumLinkCandidates([
+      { category: 'Commercial', description: 'BOOTH', url: 'https://booth.pm/a' },
+      { category: 'Commercial', description: 'Spotify', url: 'https://open.spotify.com/a' },
+      { category: 'Commercial', description: 'Amazon', url: 'https://amazon.co.jp/a' },
+      { category: 'Commercial', description: 'mora', url: 'https://mora.jp/a' },
+      { category: 'Official', description: 'Website', url: 'https://example.com' },
+      { category: 'Reference', description: 'Wiki', url: 'https://wiki.example.com' },
+      { category: 'Commercial', description: 'Old', url: 'https://old.example.com', disabled: true },
+    ]);
+    assert.deepEqual(
+      candidates.map((link) => link.description),
+      ['BOOTH', 'Spotify', 'Amazon', 'mora', 'Website'],
+    );
+    assert.equal(candidates[4].category, 'Official');
+  });
+
+  it('같은 주소는 한 번만, 같은 이름 다른 주소는 둘 다 남긴다', () => {
+    const candidates = selectAlbumLinkCandidates([
+      { category: 'Commercial', description: 'Amazon', url: 'https://amazon.co.jp/a' },
+      { category: 'Commercial', description: 'Amazon', url: 'https://amazon.com/a' },
+      { category: 'Commercial', description: 'Amazon US', url: 'https://amazon.com/a' },
+    ]);
+    assert.equal(candidates.length, 2);
+  });
+
+  it('분류 라벨을 한국어로 바꾼다', () => {
+    assert.equal(albumLinkCategoryLabel('Commercial'), '구매·스트리밍');
+    assert.equal(albumLinkCategoryLabel('Official'), '공식');
+    assert.equal(albumLinkCategoryLabel('Other'), '기타');
+  });
+});
+
+import { albumAnchorId } from '../src/lib/albumAnchor.ts';
+
+describe('albumAnchorId', () => {
+  it('VocaDB 앨범은 기존 앵커를 유지한다', () => {
+    assert.equal(albumAnchorId(3, 132), 'album-132');
+  });
+  it('직접 등록 앨범은 내부 id 앵커로 충돌을 피한다', () => {
+    assert.equal(albumAnchorId(132, null), 'album-manual-132');
+    assert.notEqual(albumAnchorId(132, null), albumAnchorId(1, 132));
+  });
+});
+
+import {
+  albumGenres,
+  albumVocalists,
+  discTypeLabel,
+  parseNameList,
+} from '../src/lib/albumMeta.ts';
+
+describe('albumMeta', () => {
+  it('장르 태그만 추리고 색상 등 비장르는 제외한다', () => {
+    assert.deepEqual(
+      albumGenres([
+        { tag: { name: 'instrumental', categoryName: 'Vocalists' } },
+        { tag: { name: 'trance', categoryName: 'Genres' } },
+        { tag: { name: 'blue', categoryName: 'Design' } },
+        { tag: { name: 'trance', categoryName: 'Genres' } },
+      ]),
+      ['trance'],
+    );
+  });
+  it('사용 보컬로이드는 서포트를 빼고 한국어 표기로 바꾼다', () => {
+    assert.deepEqual(
+      albumVocalists([
+        { categories: 'Vocalist', name: '初音ミク' },
+        { categories: 'Vocalist', name: 'うさ', isSupport: true },
+        { categories: 'Producer', name: 'DECO*27' },
+        { categories: 'Vocalist', name: 'GUMI' },
+      ]),
+      ['하츠네 미쿠', 'GUMI'],
+    );
+  });
+  it('종류 라벨과 쉼표 목록을 변환한다', () => {
+    assert.equal(discTypeLabel('Compilation'), '컴필레이션');
+    assert.equal(discTypeLabel('Album'), '정규 앨범');
+    assert.equal(discTypeLabel(undefined), '');
+    assert.deepEqual(parseNameList(' trance, pop ,trance '), ['trance', 'pop']);
+    assert.deepEqual(parseNameList(null), []);
+  });
+});
+
 describe('secrets', () => {
   it('Bearer 시크릿을 상수 시간으로 비교한다', () => {
     const headers = (value) =>

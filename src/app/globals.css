@@ -328,3 +328,13 @@
     }
   }
 }
+
+/* 어드민 선택 목록: 오버레이 스크롤바 환경에서는 기본 스크롤바가
+   스크롤할 때만 나타나므로 숨기고, ScrollableList가 넘칠 때만
+   토큰 색상 track/thumb를 직접 그려 항상 보이게 한다. */
+.admin-scroll-list {
+  scrollbar-width: none;
+}
+.admin-scroll-list::-webkit-scrollbar {
+  display: none;
+}

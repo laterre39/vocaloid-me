@@ -37,14 +37,14 @@ export default async function AlbumsPage() {
       />
 
       {featured.length > 0 && (
-        <section aria-label="추천 앨범" className="mb-12">
+        <section aria-label="추천 앨범" className="mb-10 sm:mb-12">
           <h2 className="text-lg font-extrabold tracking-tight text-[var(--ink)]">
             추천 앨범
           </h2>
-          <div className="mt-6 grid gap-5 md:grid-cols-2">
+          <div className="mt-4 grid gap-4 sm:mt-6 sm:gap-5 md:grid-cols-2">
             {featured[0] && (
               <a
-                href={`#album-${featured[0].vocadbId}`}
+                href={`#${featured[0].anchorId}`}
                 className="group relative block overflow-hidden rounded-2xl ring-[1.5px] ring-black/10 dark:ring-white/10"
               >
                 {featured[0].coverUrl ? (
@@ -62,8 +62,8 @@ export default async function AlbumsPage() {
                   </div>
                 )}
                 <span aria-hidden className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-black/75 via-black/35 to-transparent" />
-                <span className="absolute inset-x-0 bottom-0 p-5 text-white sm:p-6">
-                  <span className="block truncate text-xl font-extrabold tracking-tight">
+                <span className="absolute inset-x-0 bottom-0 p-4 text-white sm:p-6">
+                  <span className="line-clamp-2 text-lg leading-snug font-extrabold tracking-tight break-keep sm:truncate sm:text-xl">
                     {featured[0].name}
                   </span>
                   <span className="mt-1 block truncate text-sm text-white/85">
@@ -71,17 +71,17 @@ export default async function AlbumsPage() {
                     {featured[0].releaseYear ? ` · ${featured[0].releaseYear}` : ''}
                   </span>
                   {featured[0].comment && (
-                    <span className="mt-2 line-clamp-2 block text-sm leading-relaxed break-keep text-white/90">
+                    <span className="mt-1.5 line-clamp-2 block text-[13px] leading-relaxed break-keep text-white/90 sm:mt-2 sm:text-sm">
                       {featured[0].comment}
                     </span>
                   )}
                 </span>
               </a>
             )}
-            <ul className="grid grid-cols-2 gap-4 sm:gap-5">
+            <ul className="grid grid-cols-2 gap-3.5 sm:gap-5">
               {featured.slice(1).map((album) => (
                 <li key={album.id}>
-                  <a href={`#album-${album.vocadbId}`} className="group block">
+                  <a href={`#${album.anchorId}`} className="group block">
                     {album.coverUrl ? (
                       <Image
                         unoptimized
@@ -96,7 +96,7 @@ export default async function AlbumsPage() {
                         ♪
                       </div>
                     )}
-                    <span className="mt-2.5 block truncate text-sm font-extrabold tracking-tight text-[var(--ink)]">
+                    <span className="mt-2 line-clamp-2 block text-[13px] leading-snug font-extrabold tracking-tight break-keep text-[var(--ink)] sm:mt-2.5 sm:truncate sm:text-sm">
                       {album.name}
                     </span>
                     <span className="mt-0.5 block truncate text-[13px] text-[var(--muted)]">

@@ -116,11 +116,14 @@ const REGISTRY: Record<SoftDeleteResource, ResourceConfig> = {
   albums: {
     delegate: "vocaAlbum",
     label: RESOURCE_LABELS.albums,
-    labelFields: ["vocadb_id"],
+    labelFields: ["title", "vocadb_id"],
     formatLabel: (row) =>
       fallbackLabel(
         row,
-        row.vocadb_id != null ? `VocaDB 앨범 #${String(row.vocadb_id)}` : "",
+        text(row.title) ||
+          (row.vocadb_id != null
+            ? `VocaDB 앨범 #${String(row.vocadb_id)}`
+            : ""),
       ),
   },
   events: {
@@ -183,6 +186,29 @@ function labelSelect(
   }
   if (includeDeletedAt) select.deleted_at = true;
   return select;
+}
+
+/**
+ * 라벨 행 조회. 앨범 title 컬럼(수정본 마이그레이션)이 아직 없으면
+ * title을 빼고 다시 조회해 삭제·복구가 깨지지 않게 한다.
+ */
+async function findLabelRows(
+  delegate: Delegate,
+  resource: SoftDeleteResource,
+  args: Row,
+  includeDeletedAt: boolean,
+): Promise<Row[]> {
+  try {
+    return await delegate.findMany({
+      ...args,
+      select: labelSelect(resource, includeDeletedAt),
+    });
+  } catch (error) {
+    if (resource !== "albums") throw error;
+    const select = labelSelect(resource, includeDeletedAt);
+    delete select.title;
+    return delegate.findMany({ ...args, select });
+  }
 }
 
 function sanitizeIds(ids: number[]): number[] {
@@ -258,10 +284,12 @@ export async function softDeleteResources(
 
   // 확장 클라이언트로 조회하면 deleted_at: null이 주입돼 활성 행만 잡히고,
   // 컬럼이 없으면 주입 없이 재시도돼 폴백 삭제에 쓸 라벨도 확보된다.
-  const rows = await getDelegate(prisma, resource).findMany({
-    where: { id: { in: targetIds } },
-    select: labelSelect(resource, false),
-  });
+  const rows = await findLabelRows(
+    getDelegate(prisma, resource),
+    resource,
+    { where: { id: { in: targetIds } } },
+    false,
+  );
   if (rows.length === 0) return 0;
   const idsToDelete = rowIds(rows);
 
@@ -319,10 +347,12 @@ export async function restoreResources(
   if (targetIds.length === 0) return 0;
 
   const delegate = getDelegate(prismaBase, resource);
-  const rows = await delegate.findMany({
-    where: { id: { in: targetIds }, deleted_at: { not: null } },
-    select: labelSelect(resource, false),
-  });
+  const rows = await findLabelRows(
+    delegate,
+    resource,
+    { where: { id: { in: targetIds }, deleted_at: { not: null } } },
+    false,
+  );
   if (rows.length === 0) return 0;
 
   if (actor?.role !== "ADMIN") {
@@ -365,10 +395,12 @@ export async function purgeResources(
   if (targetIds.length === 0) return 0;
 
   const delegate = getDelegate(prismaBase, resource);
-  const rows = await delegate.findMany({
-    where: { id: { in: targetIds }, deleted_at: { not: null } },
-    select: labelSelect(resource, false),
-  });
+  const rows = await findLabelRows(
+    delegate,
+    resource,
+    { where: { id: { in: targetIds }, deleted_at: { not: null } } },
+    false,
+  );
   if (rows.length === 0) return 0;
 
   const result = await delegate.deleteMany({
@@ -423,11 +455,15 @@ export async function listTrash(
     SOFT_DELETE_RESOURCES.map(async (resource) => {
       const config = REGISTRY[resource];
       try {
-        const rows = await getDelegate(prismaBase, resource).findMany({
-          where: { deleted_at: { not: null } },
-          select: labelSelect(resource, true),
-          orderBy: { deleted_at: "desc" },
-        });
+        const rows = await findLabelRows(
+          getDelegate(prismaBase, resource),
+          resource,
+          {
+            where: { deleted_at: { not: null } },
+            orderBy: { deleted_at: "desc" },
+          },
+          true,
+        );
         const items = await Promise.all(
           rows
             .filter(

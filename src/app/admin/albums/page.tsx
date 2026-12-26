@@ -1,6 +1,10 @@
 import { redirect } from "next/navigation";
 import { getCachedSession } from "@/lib/session";
-import { getAlbumDelegate, getVocaAlbums } from "@/services/albumService";
+import {
+  findAlbumRows,
+  getAlbumDelegate,
+  getVocaAlbums,
+} from "@/services/albumService";
 import AlbumManagementClient, {
   type AlbumRow,
 } from "@/components/AlbumManagementClient";
@@ -25,9 +29,18 @@ export default async function AlbumManagementPage() {
   const delegate = getAlbumDelegate();
   if (delegate) {
     try {
-      albums = await delegate.findMany({
-        orderBy: [{ order: "asc" }, { id: "desc" }],
-      });
+      albums = (await findAlbumRows(delegate)).map((row) => ({
+        ...row,
+        release_date: row.release_date
+          ? new Date(row.release_date).toISOString().slice(0, 10)
+          : null,
+        tracks: Array.isArray(row.tracks)
+          ? (row.tracks as AlbumRow["tracks"])
+          : null,
+        purchase_links: Array.isArray(row.purchase_links)
+          ? (row.purchase_links as AlbumRow["purchase_links"])
+          : null,
+      }));
     } catch (error) {
       console.error("앨범 목록 조회 실패:", error);
     }

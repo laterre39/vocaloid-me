@@ -245,7 +245,13 @@ export function changedFieldsDetail<T extends object>(
   const normalize = (value: unknown): string => {
     if (value === null || value === undefined || value === "") return "";
     if (value instanceof Date) return String(value.getTime());
-    if (Array.isArray(value)) return [...value].sort().join(",");
+    if (Array.isArray(value)) {
+      // 문자열 배열(권한 등)은 순서 무관, 객체 배열(트랙·링크)은 JSON 비교.
+      return value.every((item) => typeof item === "string")
+        ? [...value].sort().join(",")
+        : JSON.stringify(value);
+    }
+    if (typeof value === "object") return JSON.stringify(value);
     return String(value);
   };
   const changed: string[] = [];

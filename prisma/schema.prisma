@@ -176,12 +176,24 @@ model VocaRankingSnapshot {
 // DB에는 큐레이션 정보만 저장한다.
 
 model VocaAlbum {
-  id          Int     @id @default(autoincrement()) // 큐레이션 식별자 (PK)
-  vocadb_id   Int     @unique // VocaDB 앨범 ID
-  comment     String? // 큐레이터 추천 코멘트 (한국어)
-  is_featured Boolean @default(false) // 메인 위젯 노출 여부
-  order       Int     @default(0) // 표시 순서
-  deleted_at DateTime? // 소프트 삭제 시각 (null이면 활성)
+  id             Int       @id @default(autoincrement()) // 큐레이션 식별자 (PK)
+  vocadb_id      Int?      @unique // VocaDB 앨범 ID (null이면 직접 등록)
+  comment        String? // 큐레이터 추천 코멘트 (한국어)
+  is_featured    Boolean   @default(false) // 메인 위젯 노출 여부
+  order          Int       @default(0) // 표시 순서
+  deleted_at     DateTime? // 소프트 삭제 시각 (null이면 활성)
+  // 어드민 수정본 (null이면 VocaDB 값 사용). 저장하면 원본 변경과 무관하게 유지된다.
+  title          String? // 수정 제목
+  artist         String? // 수정 아티스트
+  release_year   Int? // 수정 발매 연도
+  release_date   DateTime? @db.Date // 수정 발매일 (선택)
+  cover_url      String? // 수정 표지 이미지 URL
+  tracks         Json? // 선택한 추천 트랙 [{name, artistString, lengthSeconds}]
+  purchase_links Json? // 구매 사이트 [{description, url}] 최대 3개
+  disc_type      String? // 앨범 종류 (예: 컴필레이션)
+  genres         String? // 장르 (쉼표 구분)
+  vocalists      String? // 사용 보컬로이드 (쉼표 구분)
+  producers      String? // 참여 프로듀서 (쉼표 구분)
 
   @@map("voca_album") // 실제 테이블명 매핑
 }

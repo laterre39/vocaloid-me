@@ -260,3 +260,71 @@ describe('secrets', () => {
     assert.equal(isAuthorizedBearer(headers('Bearer secret'), undefined), false);
   });
 });
+
+import {
+  albumProducers,
+  formatProducerLine,
+  resolveAlbumArtist,
+} from '../src/lib/albumArtist.ts';
+
+describe('resolveAlbumArtist', () => {
+  const compilation = [
+    { categories: 'Producer', name: 'fmy.' },
+    { categories: 'Producer', name: 'xaryan' },
+    { categories: 'Producer', name: 'レンジャクP' },
+    { categories: 'Producer', name: 'General' },
+    { categories: 'Circle', name: 'outorbit' },
+    { categories: 'Circle', name: 'Altanaphixx' },
+    { categories: 'Vocalist', name: 'うさ', isSupport: true },
+    { categories: 'Producer', name: '게스트', isSupport: true },
+  ];
+
+  it('저장된 수정본이 최우선이다', () => {
+    assert.equal(
+      resolveAlbumArtist({ stored: '수정본', artistString: '원본' }),
+      '수정본',
+    );
+  });
+
+  it('일반 artistString은 그대로 쓴다', () => {
+    assert.equal(
+      resolveAlbumArtist({
+        artistString: 'DECO*27 feat. GUMI',
+        artists: compilation,
+      }),
+      'DECO*27 feat. GUMI',
+    );
+  });
+
+  it('Various artists면 앨범명에 들어간 서클명을 쓴다', () => {
+    assert.equal(
+      resolveAlbumArtist({
+        artistString: 'Various artists',
+        artists: compilation,
+        albumName: 'Altanaphixx Opus IV : tranquilize tuneD',
+      }),
+      'Altanaphixx',
+    );
+  });
+
+  it('서클이 없으면 서포트 제외 프로듀서를 최대 3명+외 N명으로 나열한다', () => {
+    assert.equal(
+      resolveAlbumArtist({
+        artistString: 'Various artists',
+        artists: compilation.filter((a) => a.categories !== 'Circle'),
+      }),
+      'fmy. · xaryan · レンジャクP 외 1명',
+    );
+  });
+
+  it('복수 categories와 서포트 제외를 처리한다', () => {
+    assert.deepEqual(
+      albumProducers([
+        { categories: 'Vocalist, Producer', name: 'A' },
+        { categories: 'Producer', name: 'B', isSupport: true },
+      ]),
+      ['A'],
+    );
+    assert.equal(formatProducerLine(['A', 'B']), 'A · B');
+  });
+});

@@ -1,6 +1,11 @@
 import prisma from '@/lib/prisma';
 import { isTransientStatus, withRetry } from '@/lib/fetchWithRetry';
 import { unstable_cache } from 'next/cache';
+import {
+  albumProducers,
+  resolveAlbumArtist,
+  type AlbumArtistEntry,
+} from '@/lib/albumArtist';
 
 /**
  * 앨범 큐레이션 (하이브리드).
@@ -140,6 +145,8 @@ export interface CuratedAlbum {
   isFeatured: boolean;
   order: number;
   tracks: AlbumTrack[];
+  /** 서포트 제외 참여 프로듀서 (목록 행 표기용). */
+  producers: string[];
   links: AlbumLink[];
   purchaseLinks: AlbumLink[];
 }
@@ -152,6 +159,7 @@ export interface AlbumDetail {
   coverUrl: string | null;
   releaseYear: number | null;
   releaseDate: string | null;
+  producers: string[];
   tracks: AlbumTrack[];
   purchaseLinks: AlbumLink[];
 }
@@ -164,6 +172,7 @@ interface VocaDbAlbumResponse {
   ratingAverage?: number;
   releaseDate?: { year?: number; month?: number; day?: number; isEmpty?: boolean } | null;
   mainPicture?: { urlOriginal?: string } | null;
+  artists?: AlbumArtistEntry[];
   tracks?: Array<{
     name: string;
     song?: { artistString?: string; lengthSeconds?: number } | null;
@@ -263,7 +272,14 @@ export async function getVocaDbAlbumName(
   try {
     const data = await getVocaDbAlbumData(vocadbId);
     return data
-      ? { name: data.name, artistString: data.artistString ?? "" }
+      ? {
+          name: data.name,
+          artistString: resolveAlbumArtist({
+            artistString: data.artistString,
+            artists: data.artists,
+            albumName: data.name,
+          }),
+        }
       : null;
   } catch {
     return null;
@@ -361,7 +377,12 @@ export async function getVocaDbAlbumDetail(
     return {
       vocadbId,
       name: data.name,
-      artistString: data.artistString ?? '',
+      artistString: resolveAlbumArtist({
+        artistString: data.artistString,
+        artists: data.artists,
+        albumName: data.name,
+      }),
+      producers: albumProducers(data.artists),
       coverUrl: data.mainPicture?.urlOriginal ?? null,
       releaseYear:
         data.releaseDate && !data.releaseDate.isEmpty
@@ -415,7 +436,13 @@ function mapAlbum(
     id: row.id,
     vocadbId: row.vocadb_id,
     name,
-    artistString: row.artist?.trim() || data?.artistString || '',
+    artistString: resolveAlbumArtist({
+      stored: row.artist,
+      artistString: data?.artistString,
+      artists: data?.artists,
+      albumName: name,
+    }),
+    producers: albumProducers(data?.artists),
     coverUrl: row.cover_url?.trim() || data?.mainPicture?.urlOriginal || null,
     releaseYear:
       row.release_year ??

@@ -6,6 +6,7 @@ import { ExternalLink } from 'lucide-react';
 import Pagination from '@/components/Pagination';
 import { ListTransition } from '@/components/motion';
 import type { CuratedAlbum } from '@/services/albumService';
+import { formatProducerLine } from '@/lib/albumArtist';
 import {
   parsePageParam,
   useUrlChangeEffect,
@@ -14,6 +15,24 @@ import {
 
 
 const ITEMS_PER_PAGE = 10;
+
+/** 발매일 '2009-10-11' → '2009. 10. 11.', 없으면 연도만. */
+function releaseLabel(album: CuratedAlbum): string {
+  if (album.releaseDate) {
+    const [year, month, day] = album.releaseDate.split('-');
+    if (year && month && day) {
+      return `${year}. ${Number(month)}. ${Number(day)}.`;
+    }
+  }
+  return album.releaseYear ? String(album.releaseYear) : '';
+}
+
+function trackLengthLabel(seconds: number | null): string {
+  if (!seconds || seconds <= 0) return '';
+  const minutes = Math.floor(seconds / 60);
+  const rest = seconds % 60;
+  return ` · ${minutes}:${String(rest).padStart(2, '0')}`;
+}
 
 /**
  * 앨범 목록 (페이지당 10개).
@@ -164,8 +183,15 @@ export function AlbumListClient({ albums }: { albums: CuratedAlbum[] }) {
                 </h2>
                 <p className="mt-1 text-sm text-[var(--muted)]">
                   {album.artistString}
-                  {album.releaseYear ? ` · ${album.releaseYear}` : ''}
+                  {releaseLabel(album) ? ` · ${releaseLabel(album)}` : ''}
                 </p>
+                {album.producers.length > 1 &&
+                  formatProducerLine(album.producers) !==
+                    album.artistString && (
+                    <p className="mt-0.5 text-[13px] text-[var(--muted)]">
+                      참여 프로듀서 {formatProducerLine(album.producers)}
+                    </p>
+                  )}
                 {album.comment && (
                   <p className="mt-3 max-w-2xl text-sm leading-[1.75] break-keep text-[var(--ink)]">
                     {album.comment}
@@ -181,7 +207,8 @@ export function AlbumListClient({ albums }: { albums: CuratedAlbum[] }) {
                         key={`${track.name}-${index}`}
                         className="inline-flex items-center rounded-full bg-[var(--surface)] px-2.5 py-1 text-xs font-bold text-[var(--muted)]"
                       >
-                        {track.name}
+                        {index + 1}. {track.name}
+                        {trackLengthLabel(track.lengthSeconds)}
                       </span>
                     ))}
                   </div>

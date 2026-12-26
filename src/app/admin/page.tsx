@@ -371,7 +371,7 @@ export default async function AdminDashboard() {
   // 대시보드 보드 구성: 새 보드는 아래 좌/우 배열에만 추가한다.
   // 캐시 관리 보드는 배열에 넣지 않고 렌더링 맨 마지막에 따로 붙여,
   // 보드가 늘어나도 항상 제일 하단에 위치하는 것을 구조로 보장한다.
-  const leftBoards = [
+  const leftBoards: ReactNode[] = [
     quickLinks.length > 0 ? (
           <DashCard title="빠른 등록" description="누르면 해당 관리 화면의 등록 창이 바로 열립니다.">
             <div className="grid flex-1 auto-rows-fr grid-cols-1 gap-2 min-[480px]:grid-cols-2">
@@ -415,8 +415,8 @@ export default async function AdminDashboard() {
             )}
           </DashCard>
         ) : null,
-  ].filter((board): board is ReactNode => board !== null);
-  const rightBoards = [
+  ].filter((board) => board !== null);
+  const rightBoards: ReactNode[] = [
     can("events") ? (
           <DashCard title="다가오는 이벤트" description="시작일 순">
             {upcomingEvents && upcomingEvents.length > 0 ? (
@@ -477,7 +477,7 @@ export default async function AdminDashboard() {
             )}
           </DashCard>
         ) : null,
-  ].filter((board): board is ReactNode => board !== null);
+  ].filter((board) => board !== null);
   const hasBothColumns = leftBoards.length > 0 && rightBoards.length > 0;
 
   return (

@@ -103,14 +103,13 @@ export function AdminShell({
   counts?: Partial<Record<string, number>>;
   /** 행사 가능한 권한 목록. 없으면 전체 메뉴를 보여준다. */
   permissions?: string[];
-  /** 휴지통 메뉴는 관리자(ADMIN) 역할에게만 보여준다. 감사 로그는 권한이 하나라도 있으면 보인다. */
+  /** 관리자(ADMIN) 여부. 휴지통·감사 로그 메뉴는 권한이 하나라도 있으면 보인다. */
   isAdmin?: boolean;
   children: ReactNode;
   showLogout?: boolean;
 }) {
   const navItems = ADMIN_NAV.filter((item) => {
-    if (item.id === "trash") return !!isAdmin;
-    if (item.id === "auditLogs")
+    if (item.id === "trash" || item.id === "auditLogs")
       return !!isAdmin || !permissions || permissions.length > 0;
     if (!permissions) return true;
     return item.id === "dashboard" || permissions.includes(item.id);

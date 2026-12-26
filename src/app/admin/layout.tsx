@@ -49,12 +49,11 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   const segment = pathname.replace(/^\/admin\/?/, "").split("/")[0];
   const isDashboard = segment === "";
   const requiredPermission = ROUTE_PERMISSIONS[segment];
-  // 휴지통은 관리자(ADMIN) 역할 전용, 감사 로그는 권한 1개 이상이면 볼 수 있다.
-  const isAdminOnlyRoute = segment === "trash";
+  // 휴지통·감사 로그는 특정 기능 권한이 아니라 권한 1개 이상이면 볼 수 있다.
   const isKnownRoute =
     isDashboard ||
     requiredPermission !== undefined ||
-    isAdminOnlyRoute ||
+    segment === "trash" ||
     segment === "audit-logs";
 
   if (!session) {
@@ -132,8 +131,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
         users,
       }}
     >
-      {(requiredPermission && !hasPermission(session.user, requiredPermission)) ||
-      (isAdminOnlyRoute && session.user.role !== "ADMIN") ? (
+      {requiredPermission && !hasPermission(session.user, requiredPermission) ? (
         <AccessDenied inAdminShell loggedIn />
       ) : (
         children

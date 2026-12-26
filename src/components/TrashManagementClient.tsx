@@ -38,11 +38,14 @@ interface TrashManagementClientProps {
   initialItems: TrashItem[];
   /** 삭제 일시 컬럼 마이그레이션이 아직 적용되지 않아 휴지통을 쓸 수 없는 상태 */
   unavailable: boolean;
+  /** 영구 삭제 가능 여부 (ADMIN 전용). 에디터에게는 버튼을 숨긴다. */
+  canPurge: boolean;
 }
 
 export default function TrashManagementClient({
   initialItems,
   unavailable,
+  canPurge,
 }: TrashManagementClientProps) {
   const router = useRouter();
   const { initialParams, updateParams, onUrlChange } = useUrlParamsSync();
@@ -283,7 +286,11 @@ export default function TrashManagementClient({
     <div>
       <AdminPageHead
         title="휴지통"
-        description="삭제한 항목을 복구하거나 영구 삭제합니다. 삭제·복구·영구 삭제 기록은 감사 로그 메뉴에서 확인할 수 있습니다."
+        description={
+          canPurge
+            ? "삭제한 항목을 복구하거나 영구 삭제합니다. 삭제·복구·영구 삭제 기록은 감사 로그 메뉴에서 확인할 수 있습니다."
+            : "삭제한 항목을 복구합니다. 영구 삭제는 관리자만 할 수 있습니다."
+        }
       />
 
       {unavailable && (
@@ -336,20 +343,22 @@ export default function TrashManagementClient({
               <RotateCcw className="h-4 w-4" aria-hidden />
               선택 복구 ({selectedItems.length})
             </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() =>
-                requestPurge(
-                  selectedItems,
-                  `선택한 ${selectedItems.length}개 항목`,
-                )
-              }
-              className="admin-btn !border-[var(--danger)]/40 text-[var(--danger-ink)] hover:!border-[var(--danger)]"
-            >
-              <Trash2 className="h-4 w-4" aria-hidden />
-              선택 영구 삭제 ({selectedItems.length})
-            </button>
+            {canPurge && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  requestPurge(
+                    selectedItems,
+                    `선택한 ${selectedItems.length}개 항목`,
+                  )
+                }
+                className="admin-btn !border-[var(--danger)]/40 text-[var(--danger-ink)] hover:!border-[var(--danger)]"
+              >
+                <Trash2 className="h-4 w-4" aria-hidden />
+                선택 영구 삭제 ({selectedItems.length})
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -423,15 +432,17 @@ export default function TrashManagementClient({
                         >
                           복구
                         </button>
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => requestPurge([item], item.label)}
-                          aria-label={`${item.label} 영구 삭제`}
-                          className="admin-small-btn admin-small-btn-danger"
-                        >
-                          영구 삭제
-                        </button>
+                        {canPurge && (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => requestPurge([item], item.label)}
+                            aria-label={`${item.label} 영구 삭제`}
+                            className="admin-small-btn admin-small-btn-danger"
+                          >
+                            영구 삭제
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -458,7 +469,7 @@ export default function TrashManagementClient({
                 checkLabel: `${item.label} 선택`,
                 onEdit: () => requestRestore([item], item.label),
                 editLabel: "복구",
-                onDelete: () => requestPurge([item], item.label),
+                onDelete: canPurge ? () => requestPurge([item], item.label) : undefined,
                 deleteLabel: "영구 삭제",
                 details: [
                   { label: "종류", value: item.resourceLabel },

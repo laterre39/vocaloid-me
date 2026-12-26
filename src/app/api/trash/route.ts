@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { getCachedSession } from "@/lib/session";
 import { isValidIds } from "@/lib/validation";
+import { hasAnyPermission } from "@/lib/permissions";
 import {
   purgeResources,
   restoreResources,
@@ -71,10 +72,10 @@ function revalidateResource(resource: SoftDeleteResource) {
   }
 }
 
-// 휴지통 복구·영구 삭제 (관리자 전용)
+// 휴지통 복구는 권한 보유자, 영구 삭제는 관리자(ADMIN) 전용
 export async function POST(request: NextRequest) {
   const session = await getCachedSession();
-  if (!session || session.user.role !== "ADMIN") {
+  if (!session || !hasAnyPermission(session.user)) {
     return NextResponse.json({ message: "권한이 없습니다." }, { status: 403 });
   }
 
@@ -86,6 +87,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         { message: "올바른 동작을 지정해 주세요." },
         { status: 400 },
+      );
+    }
+    if (action === "purge" && session.user.role !== "ADMIN") {
+      return NextResponse.json(
+        { message: "영구 삭제는 관리자만 할 수 있습니다." },
+        { status: 403 },
       );
     }
     if (!isSoftDeleteResource(resource)) {

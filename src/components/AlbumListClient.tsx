@@ -27,13 +27,6 @@ function releaseLabel(album: CuratedAlbum): string {
   return album.releaseYear ? String(album.releaseYear) : '';
 }
 
-function trackLengthLabel(seconds: number | null): string {
-  if (!seconds || seconds <= 0) return '';
-  const minutes = Math.floor(seconds / 60);
-  const rest = seconds % 60;
-  return ` · ${minutes}:${String(rest).padStart(2, '0')}`;
-}
-
 /**
  * 앨범 목록 (페이지당 10개).
  * 추천 쇼케이스 앵커(#album-{vocadbId})가 다른 페이지의 앨범을 가리키면
@@ -207,47 +200,29 @@ export function AlbumListClient({ albums }: { albums: CuratedAlbum[] }) {
                         key={`${track.name}-${index}`}
                         className="inline-flex items-center rounded-full bg-[var(--surface)] px-2.5 py-1 text-xs font-bold text-[var(--muted)]"
                       >
-                        {index + 1}. {track.name}
-                        {trackLengthLabel(track.lengthSeconds)}
+                        {track.name}
                       </span>
                     ))}
                   </div>
                 )}
-                {album.purchaseLinks.length > 0 && (
-                  <div className="mt-4 flex flex-wrap items-center gap-2">
-                    <span className="mr-1 text-[13px] font-bold text-[var(--ink)]">
-                      구매·스트리밍
-                    </span>
-                    {album.purchaseLinks.map((link, index) => (
-                      <a
-                        key={`${link.description}-${index}`}
-                        href={link.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label={`${album.name} ${link.description} 구매·스트리밍 (새 창)`}
-                        className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[var(--mint-chip)] px-3 text-[13px] font-bold text-[var(--accent)] transition-colors hover:underline"
-                      >
-                        {link.description}
-                        <ExternalLink size={13} aria-hidden />
-                      </a>
-                    ))}
-                  </div>
-                )}
-                {album.links.length > 0 && (
+                {(album.purchaseLinks.length > 0 ||
+                  album.links.length > 0) && (
                   <div className="mt-4 flex flex-wrap gap-2">
-                    {album.links.map((link, index) => (
-                      <a
-                        key={`${link.description}-${index}`}
-                        href={link.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label={`${album.name} ${link.description} (새 창)`}
-                        className="inline-flex min-h-11 items-center gap-1.5 rounded-full border-[1.5px] border-[var(--line)] px-3 text-[13px] font-bold text-[var(--ink)] transition-colors hover:border-miku-400 hover:text-[var(--accent)]"
-                      >
-                        {link.description}
-                        <ExternalLink size={13} aria-hidden />
-                      </a>
-                    ))}
+                    {[...album.purchaseLinks, ...album.links].map(
+                      (link, index) => (
+                        <a
+                          key={`${link.description}-${index}`}
+                          href={link.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`${album.name} ${link.description} (새 창)`}
+                          className="inline-flex min-h-11 items-center gap-1.5 rounded-full border-[1.5px] border-[var(--line)] px-3 text-[13px] font-bold text-[var(--ink)] transition-colors hover:border-miku-400 hover:text-[var(--accent)]"
+                        >
+                          {link.description}
+                          <ExternalLink size={13} aria-hidden />
+                        </a>
+                      ),
+                    )}
                   </div>
                 )}
               </div>

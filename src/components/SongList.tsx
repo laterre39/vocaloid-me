@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Image from 'next/image';
 import { ImageOff } from 'lucide-react';
 import { PlayBadge } from './PlayBadge';
-import { TOP_RANK_NUMBER_CLASS, TopRankBadge } from './RankBars';
+import { TopRankOutline } from './RankBars';
 import { RankChange } from './RankChange';
 import type { Song } from '@/types/song';
 import { isYouTubePlaceholderThumb, youTubeHqThumbUrl } from '@/lib/youtubeThumbnail';
@@ -15,7 +15,7 @@ interface SongListProps {
   metaTrailing?: React.ReactNode;
   /** 메타 줄 왼쪽 문구 (시즌 랭킹 설명 등). 없으면 발표일을 표시한다. */
   metaText?: string | null;
-  /** 1·2·3위 숫자에 색+오프셋 그림자를 주고 썸네일에 피아노롤 배지를 단다 (메인 시즌 랭킹 전용). */
+  /** 1·2·3위를 썸네일 좌상단 아웃라인 숫자로 표시한다 (메인 시즌 랭킹 전용). */
   topRankAccent?: boolean;
 }
 
@@ -69,12 +69,9 @@ export function SongList({ song, metaTrailing, metaText, topRankAccent = false }
   const titleColor = 'text-neutral-900 dark:text-neutral-50';
   const mutedColor = 'text-neutral-500 dark:text-neutral-400';
   const isTopRank = song.rank >= 1 && song.rank <= 3;
+  const showOutline = topRankAccent && isTopRank;
   const rankColor =
-    topRankAccent && isTopRank
-      ? TOP_RANK_NUMBER_CLASS[song.rank]
-      : song.rank === 1
-        ? 'text-miku-600 dark:text-miku-400'
-        : titleColor;
+    song.rank === 1 ? 'text-miku-600 dark:text-miku-400' : titleColor;
 
   return (
     <article className="group flex h-full flex-col">
@@ -82,9 +79,17 @@ export function SongList({ song, metaTrailing, metaText, topRankAccent = false }
         href={song.mainUrl}
         target="_blank"
         rel="noopener noreferrer"
-        className="relative block aspect-video w-full overflow-hidden rounded-xl bg-neutral-200 dark:bg-[var(--surface)]"
+        className="relative block aspect-video w-full"
         aria-label={`${song.rank}위 ${song.title} - ${song.artist} (새 창)`}
       >
+        {showOutline && <TopRankOutline rank={song.rank as 1 | 2 | 3} />}
+        {/* 1·2·3위는 썸네일을 오른쪽으로 밀어 아웃라인 숫자와 겹치게 하고,
+            아래쪽 경계는 다른 카드와 맞춰 카드 높이를 유지한다. */}
+        <span
+          className={`absolute bottom-0 right-0 block aspect-video overflow-hidden rounded-xl bg-neutral-200 dark:bg-[var(--surface)] ${
+            showOutline ? 'w-[calc(100%-24px)] sm:w-[calc(100%-30px)]' : 'w-full'
+          }`}
+        >
         {!imageError && imageUrl ? (
           <Image
             src={imageUrl}
@@ -102,10 +107,6 @@ export function SongList({ song, metaTrailing, metaText, topRankAccent = false }
           </span>
         )}
 
-        {topRankAccent && isTopRank && (
-          <TopRankBadge rank={song.rank as 1 | 2 | 3} />
-        )}
-
         {hasDuration && (
           <span className="absolute bottom-2 right-2 rounded-md bg-black/75 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-white">
             {song.duration}
@@ -119,17 +120,24 @@ export function SongList({ song, metaTrailing, metaText, topRankAccent = false }
         >
           <PlayBadge size="md" className="group-hover:scale-105" />
         </span>
+        </span>
       </a>
 
       <div className="flex flex-1 gap-3 pt-3">
-        {/* 순위: 고정 너비 열, 큰 평면 숫자 (메인 1·2·3위는 색+오프셋 그림자) */}
+        {/* 순위: 고정 너비 열, 큰 평면 숫자.
+            메인 1·2·3위는 아웃라인 숫자가 대신하므로 자리만 비워
+            순위 변동 표시 위치를 다른 카드와 맞춘다. */}
         <span className="w-12 shrink-0 sm:w-[52px]">
-          <span
-            aria-hidden
-            className={`block text-[34px] font-extrabold leading-none tabular-nums sm:text-[40px] ${rankColor}`}
-          >
-            {song.rank}
-          </span>
+          {showOutline ? (
+            <span aria-hidden className="block h-[34px] sm:h-[40px]" />
+          ) : (
+            <span
+              aria-hidden
+              className={`block text-[34px] font-extrabold leading-none tabular-nums sm:text-[40px] ${rankColor}`}
+            >
+              {song.rank}
+            </span>
+          )}
           <RankChange rankChange={song.rankChange} isNewEntry={song.isNewEntry} />
         </span>
 

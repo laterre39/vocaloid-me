@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import Image from 'next/image';
 import { ImageOff, TriangleAlert } from 'lucide-react';
 import { PlayBadge } from './PlayBadge';
-import { TOP_RANK_NUMBER_CLASS, TopRankBadge } from './RankBars';
+import { TopRankOutline } from './RankBars';
 import { RankChange } from './RankChange';
 import { fetchRankingWithRetry } from '@/lib/rankingFetch';
 import {
@@ -69,8 +69,19 @@ function RankingCard({ song }: { song: RankingSong }) {
       className="group block"
       aria-label={`${song.rank}위 ${song.title} - ${song.artistLine} (새 창)`}
     >
-      {/* 썸네일: 재생시간만 표시 */}
-      <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-neutral-200 dark:bg-[var(--surface)]">
+      {/* 썸네일: 1·2·3위는 오른쪽으로 밀어 아웃라인 숫자와 겹치게 하고,
+          아래쪽 경계는 다른 카드와 맞춰 카드 높이를 유지한다. */}
+      <div className="relative aspect-video w-full">
+        {song.rank >= 1 && song.rank <= 3 && (
+          <TopRankOutline rank={song.rank as 1 | 2 | 3} />
+        )}
+        <div
+          className={`absolute bottom-0 right-0 aspect-video overflow-hidden rounded-xl bg-neutral-200 dark:bg-[var(--surface)] ${
+            song.rank >= 1 && song.rank <= 3
+              ? 'w-[calc(100%-24px)] sm:w-[calc(100%-30px)]'
+              : 'w-full'
+          }`}
+        >
         {!imageError && imageUrl ? (
           <Image
             src={imageUrl}
@@ -87,9 +98,6 @@ function RankingCard({ song }: { song: RankingSong }) {
             <ImageOff className="h-8 w-8 text-neutral-400" aria-hidden />
           </div>
         )}
-        {song.rank >= 1 && song.rank <= 3 && (
-          <TopRankBadge rank={song.rank as 1 | 2 | 3} />
-        )}
         {hasDuration && (
           <span className="absolute bottom-1.5 right-1.5 rounded bg-black/75 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-white">
             {song.duration}
@@ -101,20 +109,24 @@ function RankingCard({ song }: { song: RankingSong }) {
         >
           <PlayBadge size="md" className="group-hover:scale-105" />
         </span>
+        </div>
       </div>
 
-      {/* 썸네일 아래: 왼쪽 고정 너비 열의 큰 평면 순위 숫자(1·2·3위는 색+오프셋 그림자) + 곡 정보 */}
+      {/* 썸네일 아래: 왼쪽 고정 너비 열의 큰 평면 순위 숫자 + 곡 정보.
+          1·2·3위는 아웃라인 숫자가 대신하므로 자리만 비워
+          순위 변동 표시 위치를 다른 카드와 맞춘다. */}
       <div className="flex gap-2.5 pt-3 sm:gap-3">
         <div className="w-11 shrink-0 sm:w-[52px]">
-          <span
-            aria-hidden
-            className={`block text-[38px] font-black leading-none tabular-nums sm:text-[44px] ${
-              TOP_RANK_NUMBER_CLASS[song.rank] ??
-              'text-neutral-900 dark:text-neutral-50'
-            }`}
-          >
-            {song.rank}
-          </span>
+          {song.rank >= 1 && song.rank <= 3 ? (
+            <span aria-hidden className="block h-[38px] sm:h-11" />
+          ) : (
+            <span
+              aria-hidden
+              className="block text-[38px] font-black leading-none tabular-nums text-neutral-900 dark:text-neutral-50 sm:text-[44px]"
+            >
+              {song.rank}
+            </span>
+          )}
           <RankChange rankChange={song.rankChange} isNewEntry={song.isNewEntry} />
         </div>
         <div className="min-w-0 flex-1">

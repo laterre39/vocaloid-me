@@ -13,6 +13,7 @@ import {
 } from "@/lib/validation";
 import { requirePermission } from "@/lib/adminAuth";
 import { softDeleteResources } from "@/lib/softDelete";
+import { changedFieldsDetail, recordAudit } from "@/lib/auditLog";
 
 // 이벤트 수정
 export async function PATCH(
@@ -48,6 +49,7 @@ export async function PATCH(
 
     // 보내지 않은 필드는 기존 값을 유지한다 (undefined 날짜로 Invalid Date가
     // 만들어져 500이 나던 문제 방지).
+    const beforeEvent = await prisma.vocaEvent.findUnique({ where: { id: eventId } });
     const updatedEvent = await prisma.vocaEvent.update({
       where: { id: eventId },
       data: {
@@ -64,6 +66,7 @@ export async function PATCH(
     revalidateTag("voca-events");
     revalidatePath("/");
 
+    await recordAudit(session.user, "update", "events", updatedEvent.id, updatedEvent.name, changedFieldsDetail(beforeEvent, updatedEvent, { name: "이름", start_date: "시작일", end_date: "종료일", url: "URL", comment: "코멘트" }));
     return NextResponse.json(updatedEvent);
   } catch (error) {
     console.error("Error updating event:", error);

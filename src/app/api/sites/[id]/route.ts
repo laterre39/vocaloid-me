@@ -11,6 +11,7 @@ import {
   TEXT_LIMITS,
 } from "@/lib/validation";
 import { softDeleteResources } from "@/lib/softDelete";
+import { changedFieldsDetail, recordAudit } from "@/lib/auditLog";
 
 // 사이트 수정
 export async function PATCH(
@@ -42,6 +43,7 @@ export async function PATCH(
       );
     }
 
+    const beforeSite = await prisma.vocaSite.findUnique({ where: { id: siteId } });
     const updatedSite = await prisma.vocaSite.update({
       where: { id: siteId },
       data: {
@@ -54,6 +56,7 @@ export async function PATCH(
     revalidateTag("voca-sites");
     revalidatePath("/", "layout"); // 모든 페이지의 푸터 갱신
 
+    await recordAudit(session.user, "update", "sites", updatedSite.id, updatedSite.name, changedFieldsDetail(beforeSite, updatedSite, { name: "이름", url: "URL", show: { label: "푸터 표시", toggle: true } }));
     return NextResponse.json(updatedSite);
   } catch (error) {
     console.error("Error updating site:", error);

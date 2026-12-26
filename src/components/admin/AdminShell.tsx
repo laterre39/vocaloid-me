@@ -55,7 +55,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
   { id: "sites", label: "사이트", href: "/admin/sites", icon: Globe, group: "링크" },
   { id: "users", label: "유저", href: "/admin/users", icon: ShieldCheck, group: "관리" },
   { id: "auditLogs", label: "감사 로그", href: "/admin/audit-logs", icon: ScrollText, group: "관리" },
-  { id: "trash", label: "휴지통", href: "/admin/trash", icon: Trash2, group: "관리" },
+  { id: "trash", label: "복구 관리", href: "/admin/trash", icon: Trash2, group: "관리" },
 ];
 
 export interface AdminShellUser {
@@ -105,13 +105,14 @@ export function AdminShell({
   counts?: Partial<Record<string, number>>;
   /** 행사 가능한 권한 목록. 없으면 전체 메뉴를 보여준다. */
   permissions?: string[];
-  /** 휴지통·감사 로그 메뉴는 기능 권한이 아니라 관리자(ADMIN) 역할에게만 보여준다. */
+  /** 관리자(ADMIN) 여부. 복구 관리·감사 로그 메뉴는 권한이 하나라도 있으면 보인다. */
   isAdmin?: boolean;
   children: ReactNode;
   showLogout?: boolean;
 }) {
   const navItems = ADMIN_NAV.filter((item) => {
-    if (item.id === "trash" || item.id === "auditLogs") return !!isAdmin;
+    if (item.id === "trash" || item.id === "auditLogs")
+      return !!isAdmin || !permissions || permissions.length > 0;
     if (!permissions) return true;
     return item.id === "dashboard" || permissions.includes(item.id);
   });

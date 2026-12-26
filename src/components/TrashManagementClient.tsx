@@ -36,13 +36,16 @@ function itemKey(item: TrashItem): string {
 
 interface TrashManagementClientProps {
   initialItems: TrashItem[];
-  /** 삭제 일시 컬럼 마이그레이션이 아직 적용되지 않아 휴지통을 쓸 수 없는 상태 */
+  /** 삭제 일시 컬럼 마이그레이션이 아직 적용되지 않아 복구 관리를 쓸 수 없는 상태 */
   unavailable: boolean;
+  /** 영구 삭제 가능 여부 (ADMIN 전용). 에디터에게는 버튼을 숨긴다. */
+  canPurge: boolean;
 }
 
 export default function TrashManagementClient({
   initialItems,
   unavailable,
+  canPurge,
 }: TrashManagementClientProps) {
   const router = useRouter();
   const { initialParams, updateParams, onUrlChange } = useUrlParamsSync();
@@ -118,21 +121,34 @@ export default function TrashManagementClient({
     () => items.filter((item) => selectedKeys.has(itemKey(item))),
     [items, selectedKeys],
   );
+  // 에디터는 자기가 삭제한 항목만 선택·복구할 수 있다 (ADMIN은 전부).
+  const selectableRows = trashPageRows.filter(
+    (item) => canPurge || item.canRestore,
+  );
   const isAllSelected =
-    trashPageRows.length > 0 &&
-    trashPageRows.every((item) => selectedKeys.has(itemKey(item)));
+    selectableRows.length > 0 &&
+    selectableRows.every((item) => selectedKeys.has(itemKey(item)));
   const isSomeSelected =
-    trashPageRows.some((item) => selectedKeys.has(itemKey(item))) &&
+    selectableRows.some((item) => selectedKeys.has(itemKey(item))) &&
     !isAllSelected;
 
   const handleSelectAll = (checked: boolean) => {
     setSelectedKeys((prev) => {
       const next = new Set(prev);
-      trashPageRows.forEach((item) =>
+      selectableRows.forEach((item) =>
         checked ? next.add(itemKey(item)) : next.delete(itemKey(item)),
       );
       return next;
     });
+  };
+
+  // 선택·복구할 수 없는 항목을 누르면 이유를 토스트로 알린다.
+  const notifyCannotRestore = (item: TrashItem) => {
+    adminToast.error(
+      item.deletedBy
+        ? "본인이 삭제한 항목만 복구할 수 있습니다."
+        : "삭제한 사람을 알 수 없어 관리자만 복구할 수 있습니다.",
+    );
   };
 
   const handleSelectOne = (item: TrashItem) => {
@@ -282,13 +298,17 @@ export default function TrashManagementClient({
   return (
     <div>
       <AdminPageHead
-        title="휴지통"
-        description="삭제한 항목을 복구하거나 영구 삭제합니다. 삭제·복구·영구 삭제 기록은 감사 로그 메뉴에서 확인할 수 있습니다."
+        title="복구 관리"
+        description={
+          canPurge
+            ? "삭제한 항목을 복구하거나 영구 삭제합니다. 삭제·복구·영구 삭제 기록은 감사 로그 메뉴에서 확인할 수 있습니다."
+            : "자기가 삭제한 항목만 복구할 수 있습니다. 영구 삭제는 관리자만 할 수 있습니다."
+        }
       />
 
       {unavailable && (
         <p className="mb-3.5 rounded-[10px] bg-amber-500/15 px-3.5 py-2.5 text-sm font-medium text-amber-700 dark:text-amber-400">
-          휴지통 기능을 사용하려면 DB 마이그레이션 SQL을 먼저 실행해야
+          복구 관리 기능을 사용하려면 DB 마이그레이션 SQL을 먼저 실행해야
           합니다. SQL 적용 전에는 삭제 항목 조회·복구·영구 삭제를 사용할 수
           없습니다.
         </p>
@@ -336,20 +356,22 @@ export default function TrashManagementClient({
               <RotateCcw className="h-4 w-4" aria-hidden />
               선택 복구 ({selectedItems.length})
             </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() =>
-                requestPurge(
-                  selectedItems,
-                  `선택한 ${selectedItems.length}개 항목`,
-                )
-              }
-              className="admin-btn !border-[var(--danger)]/40 text-[var(--danger-ink)] hover:!border-[var(--danger)]"
-            >
-              <Trash2 className="h-4 w-4" aria-hidden />
-              선택 영구 삭제 ({selectedItems.length})
-            </button>
+            {canPurge && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  requestPurge(
+                    selectedItems,
+                    `선택한 ${selectedItems.length}개 항목`,
+                  )
+                }
+                className="admin-btn !border-[var(--danger)]/40 text-[var(--danger-ink)] hover:!border-[var(--danger)]"
+              >
+                <Trash2 className="h-4 w-4" aria-hidden />
+                선택 영구 삭제 ({selectedItems.length})
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -359,7 +381,7 @@ export default function TrashManagementClient({
           <AdminEmpty
             message={
               filter === "전체"
-                ? "휴지통이 비어 있습니다"
+                ? "삭제된 항목이 없습니다"
                 : "해당 종류의 삭제 항목이 없습니다"
             }
             hint={
@@ -384,6 +406,7 @@ export default function TrashManagementClient({
                   </th>
                   <th>종류</th>
                   <th>항목</th>
+                  <th>삭제한 사람</th>
                   <th>삭제 일시</th>
                   <th className="text-right">관리</th>
                 </tr>
@@ -398,9 +421,28 @@ export default function TrashManagementClient({
                       <input
                         type="checkbox"
                         checked={selectedKeys.has(itemKey(item))}
-                        onChange={() => handleSelectOne(item)}
+                        onChange={
+                          !canPurge && !item.canRestore
+                            ? () => {}
+                            : () => handleSelectOne(item)
+                        }
+                        onClick={
+                          !canPurge && !item.canRestore
+                            ? (event) => {
+                                event.preventDefault();
+                                notifyCannotRestore(item);
+                              }
+                            : undefined
+                        }
+                        aria-disabled={
+                          (!canPurge && !item.canRestore) || undefined
+                        }
                         aria-label={`${item.label} 선택`}
-                        className="h-6 w-6 cursor-pointer accent-miku-400"
+                        className={`h-6 w-6 accent-miku-400 ${
+                          !canPurge && !item.canRestore
+                            ? "cursor-not-allowed opacity-40"
+                            : "cursor-pointer"
+                        }`}
                       />
                     </td>
                     <td>
@@ -408,6 +450,11 @@ export default function TrashManagementClient({
                     </td>
                     <td>
                       <b className="font-bold">{item.label}</b>
+                    </td>
+                    <td className="whitespace-nowrap">
+                      {item.deletedBy ?? (
+                        <span className="text-[var(--muted)]">알 수 없음</span>
+                      )}
                     </td>
                     <td className="whitespace-nowrap text-[var(--muted)]">
                       {formatAdminDateTime(item.deletedAt)}
@@ -417,21 +464,37 @@ export default function TrashManagementClient({
                         <button
                           type="button"
                           disabled={busy}
-                          onClick={() => requestRestore([item], item.label)}
+                          aria-disabled={!item.canRestore || undefined}
+                          title={
+                            item.canRestore
+                              ? undefined
+                              : "자기가 삭제한 항목만 복구할 수 있습니다"
+                          }
+                          onClick={() =>
+                            item.canRestore
+                              ? requestRestore([item], item.label)
+                              : notifyCannotRestore(item)
+                          }
                           aria-label={`${item.label} 복구`}
-                          className="admin-small-btn"
+                          className={`admin-small-btn ${
+                            item.canRestore
+                              ? ""
+                              : "cursor-not-allowed opacity-40"
+                          }`}
                         >
                           복구
                         </button>
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => requestPurge([item], item.label)}
-                          aria-label={`${item.label} 영구 삭제`}
-                          className="admin-small-btn admin-small-btn-danger"
-                        >
-                          영구 삭제
-                        </button>
+                        {canPurge && (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => requestPurge([item], item.label)}
+                            aria-label={`${item.label} 영구 삭제`}
+                            className="admin-small-btn admin-small-btn-danger"
+                          >
+                            영구 삭제
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -451,17 +514,27 @@ export default function TrashManagementClient({
                 itemName: item.label,
                 meta: <AdminBadge>{item.resourceLabel}</AdminBadge>,
                 meta2: (
-                  <span>삭제 {formatAdminDateTime(item.deletedAt)}</span>
+                  <span>
+                    {item.deletedBy ?? "알 수 없음"} · 삭제{" "}
+                    {formatAdminDateTime(item.deletedAt)}
+                  </span>
                 ),
                 checked: selectedKeys.has(itemKey(item)),
+                checkDisabled: !canPurge && !item.canRestore,
                 onCheck: () => handleSelectOne(item),
                 checkLabel: `${item.label} 선택`,
+                onDisabledAction: () => notifyCannotRestore(item),
                 onEdit: () => requestRestore([item], item.label),
                 editLabel: "복구",
-                onDelete: () => requestPurge([item], item.label),
+                editDisabled: !item.canRestore,
+                onDelete: canPurge ? () => requestPurge([item], item.label) : undefined,
                 deleteLabel: "영구 삭제",
                 details: [
                   { label: "종류", value: item.resourceLabel },
+                  {
+                    label: "삭제한 사람",
+                    value: item.deletedBy ?? "알 수 없음",
+                  },
                   {
                     label: "삭제 일시",
                     value: formatAdminDateTime(item.deletedAt),

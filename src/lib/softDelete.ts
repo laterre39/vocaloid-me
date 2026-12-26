@@ -1,15 +1,19 @@
 import { prisma, prismaBase, isDeletedAtColumnMissing } from "./prisma";
-import { recordAudits, type AuditActor } from "./auditLog";
+import {
+  getLatestDeleteActors,
+  recordAudits,
+  type AuditActor,
+} from "./auditLog";
 import { getYouTubeVideoMeta } from "@/services/pickService";
 import { getVocaDbAlbumName } from "@/services/albumService";
 
 /**
- * 콘텐츠 소프트 삭제/복구/영구 삭제와 휴지통 조회.
+ * 콘텐츠 소프트 삭제/복구/영구 삭제와 복구 관리 조회.
  *
  * 전역 소프트 삭제 주입은 prisma.ts 확장이 담당하고, 이 모듈은
- * 어드민 삭제·휴지통 화면이 쓰는 명시적 연산과 감사 로그 기록을 맡는다.
+ * 어드민 삭제·복구 관리 화면이 쓰는 명시적 연산과 감사 로그 기록을 맡는다.
  * deleted_at 컬럼이 아직 DB에 없으면 소프트 삭제는 실제 삭제로 폴백하고,
- * 휴지통 조회는 unavailable: true를 돌려 화면이 SQL 실행 안내를 띄울 수 있게 한다.
+ * 복구 관리 조회는 unavailable: true를 돌려 화면이 SQL 실행 안내를 띄울 수 있게 한다.
  */
 
 export type SoftDeleteResource =
@@ -315,13 +319,25 @@ export async function softDeleteResources(
     const result = await getDelegate(prismaBase, resource).deleteMany({
       where: { id: { in: idsToDelete } },
     });
-    // 컬럼이 없어 실제로 지워진 경우라 휴지통 삭제가 아닌 영구 삭제로 남긴다.
+    // 컬럼이 없어 실제로 지워진 경우라 복구 관리 삭제가 아닌 영구 삭제로 남긴다.
     await recordEach(actor, "purge", resource, rows);
     return result.count;
   }
 }
 
-/** 휴지통 행을 복구한다. 반환값은 처리 건수. */
+/** 남이 삭제한 항목을 에디터가 복구하려 할 때 던진다 (API가 403으로 바꾼다). */
+export class TrashRestoreForbiddenError extends Error {
+  constructor() {
+    super("자기가 삭제한 항목만 복구할 수 있습니다.");
+    this.name = "TrashRestoreForbiddenError";
+  }
+}
+
+/**
+ * 복구 관리 행을 복구한다. 반환값은 처리 건수.
+ * ADMIN은 전부 복구할 수 있고, 에디터는 감사 로그상 자기가 삭제한 항목만
+ * 복구할 수 있다. 삭제 행위자를 모르는 옛 항목은 ADMIN만 복구한다.
+ */
 export async function restoreResources(
   resource: SoftDeleteResource,
   ids: number[],
@@ -338,6 +354,16 @@ export async function restoreResources(
     false,
   );
   if (rows.length === 0) return 0;
+
+  if (actor?.role !== "ADMIN") {
+    const deleteActors = await getLatestDeleteActors(
+      rowIds(rows).map((id) => ({ resource, resourceId: id })),
+    );
+    const forbidden = rowIds(rows).some(
+      (id) => deleteActors.get(`${resource}:${id}`)?.id !== actor?.id,
+    );
+    if (forbidden) throw new TrashRestoreForbiddenError();
+  }
 
   const result = await delegate.updateMany({
     where: { id: { in: rowIds(rows) }, deleted_at: { not: null } },
@@ -359,7 +385,7 @@ export async function restoreResources(
   return result.count;
 }
 
-/** 휴지통 행을 영구 삭제한다. 반환값은 처리 건수. */
+/** 복구 관리 행을 영구 삭제한다. 반환값은 처리 건수. */
 export async function purgeResources(
   resource: SoftDeleteResource,
   ids: number[],
@@ -402,6 +428,10 @@ export interface TrashItem {
   id: number;
   label: string;
   deletedAt: string;
+  /** 삭제한 사람 닉네임 (감사 로그 기준, 모르면 null) */
+  deletedBy: string | null;
+  /** 현재 사용자가 복구할 수 있는지 (ADMIN 전부, 에디터는 자기가 삭제한 것만) */
+  canRestore: boolean;
 }
 
 export interface ListTrashResult {
@@ -413,12 +443,14 @@ export interface ListTrashResult {
 /**
  * 10개 테이블의 휴지통 행을 삭제일 최신순으로 모은다.
  * 개별 테이블 실패는 건너뛰되, deleted_at 컬럼 없음이 하나라도 있으면
- * 휴지통이 불완전하므로 unavailable: true를 돌려준다.
- * 테이블 자체가 없는 경우(voca_news 등)는 휴지통 대상이 없어 제외한다.
+ * 복구 관리가 불완전하므로 unavailable: true를 돌려준다.
+ * 테이블 자체가 없는 경우(voca_news 등)는 복구 관리 대상이 없어 제외한다.
  */
-export async function listTrash(): Promise<ListTrashResult> {
+export async function listTrash(
+  actor?: AuditActor | null,
+): Promise<ListTrashResult> {
   // 테이블 조회와 라벨 보강(유튜브/VocaDB 제목 조회)을 병렬로 돌린다.
-  // 순차로 하면 휴지통 행 수만큼 외부 조회가 직렬로 쌓인다.
+  // 순차로 하면 복구 관리 행 수만큼 외부 조회가 직렬로 쌓인다.
   const perResource = await Promise.all(
     SOFT_DELETE_RESOURCES.map(async (resource) => {
       const config = REGISTRY[resource];
@@ -449,6 +481,8 @@ export async function listTrash(): Promise<ListTrashResult> {
                   deletedAt instanceof Date
                     ? deletedAt.toISOString()
                     : String(deletedAt ?? ""),
+                deletedBy: null,
+                canRestore: actor?.role === "ADMIN",
               };
             }),
         );
@@ -464,6 +498,18 @@ export async function listTrash(): Promise<ListTrashResult> {
 
   const items = perResource.flatMap((result) => result.items);
   items.sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
+  // 삭제한 사람 표시와 에디터 복구 권한 판정은 감사 로그 삭제 기록 기준이다.
+  // 에디터는 자기가 삭제한 항목만 복구할 수 있다.
+  const deleteActors = await getLatestDeleteActors(
+    items.map((item) => ({ resource: item.resource, resourceId: item.id })),
+  );
+  for (const item of items) {
+    const deleteActor = deleteActors.get(`${item.resource}:${item.id}`);
+    item.deletedBy = deleteActor?.name ?? null;
+    if (actor?.role !== "ADMIN") {
+      item.canRestore = !!actor?.id && deleteActor?.id === actor.id;
+    }
+  }
   return {
     items,
     unavailable: perResource.some((result) => result.columnMissing),

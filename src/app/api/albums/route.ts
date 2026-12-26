@@ -9,6 +9,9 @@ import {
 } from "@/services/albumService";
 import { hasAlbumEditValues, parseAlbumEditBody } from "@/lib/albumEdit";
 import { requirePermission } from "@/lib/adminAuth";
+import { recordAudit } from "@/lib/auditLog";
+import { getVocaDbAlbumName } from "@/services/albumService";
+import { wasRevived } from "@/lib/prisma";
 import {
   isOptionalBoundedString,
   prismaErrorMessage,
@@ -17,7 +20,7 @@ import {
 } from "@/lib/validation";
 
 async function requireAdmin() {
-  return (await requirePermission("albums")) !== null;
+  return requirePermission("albums");
 }
 
 function parseAlbumBody(body: Record<string, unknown>) {
@@ -100,7 +103,8 @@ export async function GET() {
 
 // 앨범 큐레이션 추가
 export async function POST(request: NextRequest) {
-  if (!(await requireAdmin())) {
+  const session = await requireAdmin();
+  if (!session) {
     return NextResponse.json({ message: "권한이 없습니다." }, { status: 403 });
   }
   const delegate = getAlbumDelegate();
@@ -172,6 +176,13 @@ export async function POST(request: NextRequest) {
       album = await delegate.create({ data: baseData });
     }
     revalidateAlbums();
+    const albumMeta =
+      album.vocadb_id != null
+        ? await getVocaDbAlbumName(album.vocadb_id)
+        : null;
+    const albumLabel =
+      album.title ?? albumMeta?.name ?? `VocaDB 앨범 #${album.vocadb_id}`;
+    await recordAudit(session.user, wasRevived(album) ? "restore" : "create", "albums", album.id, albumLabel, wasRevived(album) ? "재등록 복구" : null);
     return NextResponse.json(album);
   } catch (error) {
     console.error("앨범 추가 실패:", error);
@@ -193,7 +204,8 @@ export async function POST(request: NextRequest) {
 // 추천 앨범 순서 일괄 변경 (PATCH)
 // 전체 앨범 목록은 등록순으로 표시하므로, 순서는 추천 노출 앨범끼리만 조정한다.
 export async function PATCH(request: NextRequest) {
-  if (!(await requireAdmin())) {
+  const session = await requireAdmin();
+  if (!session) {
     return NextResponse.json({ message: "권한이 없습니다." }, { status: 403 });
   }
   const delegate = getAlbumDelegate();
@@ -251,6 +263,7 @@ export async function PATCH(request: NextRequest) {
     }
 
     revalidateAlbums();
+    await recordAudit(session.user, "update", "albums", null, `추천 앨범 순서 변경 (${items.length}건)`);
     return NextResponse.json({ message: "순서 저장이 완료됐습니다." });
   } catch (error) {
     console.error("앨범 순서 저장 실패:", error);

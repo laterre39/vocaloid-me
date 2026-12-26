@@ -354,12 +354,19 @@ export interface AdminMobileItem {
   checkLabel?: string;
   /** 선택 불가 행(본인·관리자 등)은 체크박스를 비활성화해 보여준다 */
   checkDisabled?: boolean;
+  /**
+   * 비활성화된 체크박스·수정 버튼을 눌렀을 때 이유를 알리는 콜백.
+   * 있으면 disabled 속성 대신 aria-disabled로 렌더해 클릭을 받을 수 있게 한다.
+   */
+  onDisabledAction?: () => void;
   /** 스크린리더용 항목명 (수정/삭제/펼치기 버튼 이름에 붙는다) */
   itemName?: string;
   /** 켜기/끄기 등 토글 (AdminSwitch) */
   toggle?: ReactNode;
   onEdit?: () => void;
   editLabel?: string;
+  /** 수정(복구 등) 불가 행은 버튼을 비활성화해 보여준다 */
+  editDisabled?: boolean;
   onDelete?: () => void;
   deleteLabel?: string;
   /** 있으면 행 탭 시 세부 필드 2열 그리드 + 수정/삭제 버튼이 펼쳐진다 */
@@ -468,10 +475,27 @@ export function AdminMobileList({
                   <input
                     type="checkbox"
                     checked={!!item.checked}
-                    onChange={item.onCheck}
-                    disabled={item.checkDisabled}
+                    onChange={
+                      item.checkDisabled && item.onDisabledAction
+                        ? () => {}
+                        : item.onCheck
+                    }
+                    onClick={
+                      item.checkDisabled && item.onDisabledAction
+                        ? (event) => {
+                            event.preventDefault();
+                            item.onDisabledAction?.();
+                          }
+                        : undefined
+                    }
+                    disabled={item.checkDisabled && !item.onDisabledAction}
+                    aria-disabled={item.checkDisabled || undefined}
                     aria-label={item.checkLabel ?? "선택"}
-                    className="h-6 w-6 flex-none cursor-pointer accent-miku-400 disabled:cursor-not-allowed disabled:opacity-40"
+                    className={`h-6 w-6 flex-none accent-miku-400 disabled:cursor-not-allowed disabled:opacity-40 ${
+                      item.checkDisabled
+                        ? "cursor-not-allowed opacity-40"
+                        : "cursor-pointer"
+                    }`}
                   />
                 )}
                 {item.media}
@@ -517,9 +541,15 @@ export function AdminMobileList({
                     {item.onEdit && (
                       <button
                         type="button"
-                        onClick={item.onEdit}
+                        onClick={
+                          item.editDisabled
+                            ? item.onDisabledAction
+                            : item.onEdit
+                        }
+                        disabled={item.editDisabled && !item.onDisabledAction}
+                        aria-disabled={item.editDisabled || undefined}
                         aria-label={item.itemName ? `${item.itemName} ${item.editLabel ?? "수정"}` : (item.editLabel ?? "수정")}
-                        className={iconBtn}
+                        className={`${iconBtn} ${item.editDisabled ? "cursor-not-allowed opacity-40" : ""}`}
                       >
                         <Pencil className="h-4 w-4" aria-hidden />
                       </button>
@@ -556,13 +586,25 @@ export function AdminMobileList({
                       {item.onEdit && (
                         <button
                           type="button"
-                          onClick={item.onEdit}
+                          onClick={
+                            item.editDisabled
+                              ? item.onDisabledAction
+                              : item.onEdit
+                          }
+                          disabled={
+                            item.editDisabled && !item.onDisabledAction
+                          }
+                          aria-disabled={item.editDisabled || undefined}
                           aria-label={
                             item.itemName
                               ? `${item.itemName} ${item.editLabel ?? "수정"}`
                               : undefined
                           }
-                          className="admin-small-btn flex-1 !min-h-10"
+                          className={`admin-small-btn flex-1 !min-h-10 ${
+                            item.editDisabled
+                              ? "cursor-not-allowed opacity-40"
+                              : ""
+                          }`}
                         >
                           {item.editLabel ?? "수정"}
                         </button>
@@ -735,7 +777,7 @@ function AdminConfirmModalPanel({
             </>
           )}
           {description ??
-            "삭제하시겠습니까? 휴지통으로 이동하며 관리자가 복구할 수 있습니다."}
+            "삭제하시겠습니까? 복구 관리로 이동하며 관리자가 복구할 수 있습니다."}
         </p>
         {error && (
           <p className="mt-3 rounded-[10px] bg-[var(--danger)]/10 px-3.5 py-2.5 text-sm font-medium text-[var(--danger-ink)]">

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import prisma, { runWithSoftDeleteFallback } from "@/lib/prisma";
+import prisma, { runWithSoftDeleteFallback, wasRevived } from "@/lib/prisma";
 import { revalidateTag, revalidatePath } from "next/cache";
 import {
   isOptionalBoundedString,
@@ -13,6 +13,7 @@ import {
 } from "@/lib/validation";
 import { requirePermission } from "@/lib/adminAuth";
 import { softDeleteResources } from "@/lib/softDelete";
+import { recordAudit } from "@/lib/auditLog";
 
 // 목록 조회
 export async function GET() {
@@ -90,6 +91,7 @@ export async function POST(request: NextRequest) {
     revalidateTag("playlist-tracks");
     revalidatePath("/playlists");
 
+    await recordAudit(session.user, wasRevived(newPlaylist) ? "restore" : "create", "playlists", newPlaylist.id, newPlaylist.name, wasRevived(newPlaylist) ? "재등록 복구" : null);
     return NextResponse.json(newPlaylist);
   } catch (error) {
     console.error("Error creating playlist:", error);
@@ -135,6 +137,7 @@ export async function PATCH(request: NextRequest) {
     revalidateTag("playlist-tracks");
     revalidatePath("/playlists");
 
+    await recordAudit(session.user, "update", "playlists", null, `순서 변경 (${items.length}건)`);
     return NextResponse.json({ message: "순서 저장이 완료됐습니다." });
   } catch (error) {
     console.error("Error updating order:", error);

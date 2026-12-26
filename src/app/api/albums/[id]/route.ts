@@ -7,6 +7,7 @@ import {
 } from "@/services/albumService";
 import { hasAlbumEditValues, parseAlbumEditBody } from "@/lib/albumEdit";
 import { requirePermission } from "@/lib/adminAuth";
+import { changedFieldsDetail, recordAudit } from "@/lib/auditLog";
 import {
   isOptionalBoundedString,
   parseIntId,
@@ -15,9 +16,10 @@ import {
   TEXT_LIMITS,
 } from "@/lib/validation";
 import { softDeleteResources } from "@/lib/softDelete";
+import { getVocaDbAlbumName } from "@/services/albumService";
 
 async function requireAdmin() {
-  return (await requirePermission("albums")) !== null;
+  return requirePermission("albums");
 }
 
 function revalidateAlbums() {
@@ -31,7 +33,8 @@ export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  if (!(await requireAdmin())) {
+  const session = await requireAdmin();
+  if (!session) {
     return NextResponse.json({ message: "권한이 없습니다." }, { status: 403 });
   }
   const delegate = getAlbumDelegate();
@@ -75,6 +78,7 @@ export async function PUT(
       body.order === undefined || body.order === null
         ? undefined
         : Number(body.order);
+    const beforeAlbum = await delegate.findUnique({ where: { id: albumId } });
     if (
       order !== undefined &&
       (!Number.isInteger(order) || Math.abs(order) > 100_000)
@@ -133,6 +137,13 @@ export async function PUT(
       album = await delegate.update({ where: { id: albumId }, data: baseData });
     }
     revalidateAlbums();
+    const albumMeta =
+      album.vocadb_id != null
+        ? await getVocaDbAlbumName(album.vocadb_id)
+        : null;
+    const albumLabel =
+      album.title ?? albumMeta?.name ?? `VocaDB 앨범 #${album.vocadb_id}`;
+    await recordAudit(session.user, "update", "albums", album.id, albumLabel, changedFieldsDetail(beforeAlbum, album, { vocadb_id: "앨범", title: "제목", artist: "아티스트", release_year: "발매연도", release_date: "발매일", cover_url: "표지", tracks: "추천 트랙", purchase_links: "링크", disc_type: "종류", genres: "장르", vocalists: "보컬로이드", producers: "참여 프로듀서", comment: "코멘트", is_featured: { label: "추천 노출", toggle: true }, order: "순서" }));
     return NextResponse.json(album);
   } catch (error) {
     console.error("앨범 수정 실패:", error);

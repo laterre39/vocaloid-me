@@ -6,7 +6,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
  * 콘텐츠 10개 모델 전역 소프트 삭제.
  *
  * - 조회/집계/수정: where에 deleted_at이 없으면 deleted_at: null을 주입해
- *   소프트 삭제된 행을 기본적으로 숨긴다. 휴지통·복구처럼 삭제된 행을
+ *   소프트 삭제된 행을 기본적으로 숨긴다. 복구 관리·복구처럼 삭제된 행을
  *   다뤄야 하면 where에 deleted_at을 명시하면 주입을 건너뛴다.
  * - delete/deleteMany: 실제 삭제 대신 deleted_at = now() 업데이트로 변환한다
  *   (누락 호출 안전망). 영구 삭제는 확장 전 클라이언트인 prismaBase를 쓴다.
@@ -61,6 +61,16 @@ interface OperationParams {
   operation: string;
   args: Args;
   query: (args: Args) => Promise<unknown>;
+}
+
+/**
+ * create 충돌로 복구 관리 행이 되살아난 반환 객체 표시.
+ * 호출부(API 라우트)가 생성 기록 대신 복구 기록을 행위자와 함께 남길 때 쓴다.
+ */
+const revivedRows = new WeakSet<object>();
+
+export function wasRevived(row: unknown): boolean {
+  return typeof row === "object" && row !== null && revivedRows.has(row);
 }
 
 const COLUMN_MISSING_SKIP_MS = 60_000;
@@ -239,43 +249,10 @@ function createSoftDeleteHandler(base: PrismaClient) {
             omit: args.omit,
           }),
         );
-        // 재등록으로 휴지통 행이 되살아난 것도 감사 로그에 남긴다.
-        // 행위자는 확장 레이어에서 알 수 없어 null로 기록한다.
-        const resourceByDelegate: Record<string, string> = {
-          vocaNews: "news",
-          vocaPick: "picks",
-          vocaPlaylist: "playlists",
-          vocaAlbum: "albums",
-        };
-        try {
-          const { recordAudit } = await import("./auditLog");
-          // 추천곡·앨범은 ID 대신 제목으로 남긴다 (조회 실패 시 ID 표기).
-          let label = `${field}=${String(value)} (재등록 복구)`;
-          if (delegateName === "vocaPick" && typeof value === "string") {
-            const { getYouTubeVideoMeta } = await import(
-              "@/services/pickService"
-            );
-            const meta = await getYouTubeVideoMeta(value);
-            if (meta?.title) label = `${meta.title} (재등록 복구)`;
-          } else if (
-            delegateName === "vocaAlbum" &&
-            typeof value === "number"
-          ) {
-            const { getVocaDbAlbumName } = await import(
-              "@/services/albumService"
-            );
-            const meta = await getVocaDbAlbumName(value);
-            if (meta?.name) label = `${meta.name} (재등록 복구)`;
-          }
-          await recordAudit(
-            null,
-            "restore",
-            resourceByDelegate[delegateName] ?? delegateName,
-            existing.id,
-            label,
-          );
-        } catch {
-          // 감사 로그 실패가 복구 자체를 실패로 만들지 않는다.
+        // 감사 기록은 호출부가 남긴다. 확장 레이어에서는 행위자를 모르므로
+        // 되살아난 행만 표시해, 생성 기록 대신 복구 기록이 남게 한다.
+        if (typeof revived === "object" && revived !== null) {
+          revivedRows.add(revived);
         }
         return revived;
       } catch (reviveError) {

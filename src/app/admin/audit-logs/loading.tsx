@@ -5,15 +5,15 @@ import { hasAnyPermission } from "@/lib/permissions";
 
 /**
  * 감사 로그 로딩 스켈레톤.
- * AdminLoadingFrame은 기능 권한(AdminPermission) 기준이라 ADMIN 전용인
- * 감사 로그에는 맞지 않아, 같은 방식으로 역할만 직접 판정한다.
- * 관리자가 아니면 스켈레톤 대신 접근 권한 카드를 보여준다.
+ * 감사 로그는 특정 기능 권한이 아니라 권한 1개 이상이면 볼 수 있어
+ * AdminLoadingFrame 대신 hasAnyPermission으로 직접 판정한다.
+ * 권한이 없으면 스켈레톤 대신 접근 권한 카드를 보여준다.
  */
 export default async function AdminAuditLogsLoading() {
   const session = await getCachedSession();
   if (!session) return null;
 
-  if (session.user.role !== "ADMIN") {
+  if (!hasAnyPermission(session.user)) {
     return (
       <AccessDenied inAdminShell={hasAnyPermission(session.user)} loggedIn />
     );

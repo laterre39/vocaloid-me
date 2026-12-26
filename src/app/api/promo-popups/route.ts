@@ -5,9 +5,10 @@ import { isValidIds, prismaErrorMessage, prismaErrorStatus } from "@/lib/validat
 import { parsePromoPopupInput } from "@/lib/promoPopup";
 import { requirePermission } from "@/lib/adminAuth";
 import { softDeleteResources } from "@/lib/softDelete";
+import { recordAudit } from "@/lib/auditLog";
 
 async function requireAdmin() {
-  return (await requirePermission("promoPopups")) !== null;
+  return requirePermission("promoPopups");
 }
 
 function revalidatePromoPopups() {
@@ -37,7 +38,8 @@ export async function GET() {
 
 // 팝업 추가
 export async function POST(request: NextRequest) {
-  if (!(await requireAdmin())) {
+  const session = await requireAdmin();
+  if (!session) {
     return NextResponse.json({ message: "권한이 없습니다." }, { status: 403 });
   }
 
@@ -50,6 +52,7 @@ export async function POST(request: NextRequest) {
 
     const newPopup = await prisma.vocaPromoPopup.create({ data: parsed.data });
     revalidatePromoPopups();
+    await recordAudit(session.user, "create", "promoPopups", newPopup.id, newPopup.title);
     return NextResponse.json(newPopup);
   } catch (error) {
     console.error("Error creating promo popup:", error);

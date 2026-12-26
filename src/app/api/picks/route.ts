@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import prisma from "@/lib/prisma";
+import prisma, { wasRevived } from "@/lib/prisma";
 import { revalidateTag, revalidatePath } from "next/cache";
 import {
   isOptionalBoundedString,
@@ -10,6 +10,7 @@ import {
 } from "@/lib/validation";
 import { requirePermission } from "@/lib/adminAuth";
 import { softDeleteResources } from "@/lib/softDelete";
+import { recordAudit } from "@/lib/auditLog";
 import { getYouTubeVideoMeta } from "@/services/pickService";
 
 // 목록 조회
@@ -64,6 +65,7 @@ export async function POST(request: NextRequest) {
     revalidatePath("/");
 
     const meta = await getYouTubeVideoMeta(newPick.video_id);
+    await recordAudit(session.user, wasRevived(newPick) ? "restore" : "create", "picks", newPick.id, meta?.title ?? newPick.video_id, wasRevived(newPick) ? "재등록 복구" : null);
     return NextResponse.json({
       ...newPick,
       title: meta?.title ?? null,

@@ -12,6 +12,7 @@ import {
   TEXT_LIMITS,
 } from "@/lib/validation";
 import { softDeleteResources } from "@/lib/softDelete";
+import { changedFieldsDetail, recordAudit } from "@/lib/auditLog";
 
 // 커뮤니티 수정
 export async function PATCH(
@@ -43,6 +44,7 @@ export async function PATCH(
       );
     }
 
+    const beforeCommunity = await prisma.vocaCommunity.findUnique({ where: { id: communityId } });
     const updatedCommunity = await prisma.vocaCommunity.update({
       where: { id: communityId },
       data: {
@@ -56,6 +58,7 @@ export async function PATCH(
     revalidateTag("voca-communities");
     revalidatePath("/");
 
+    await recordAudit(session.user, "update", "communities", updatedCommunity.id, updatedCommunity.name, changedFieldsDetail(beforeCommunity, updatedCommunity, { name: "이름", description: "설명", url: "URL" }));
     return NextResponse.json(updatedCommunity);
   } catch (error) {
     console.error("Error updating community:", error);

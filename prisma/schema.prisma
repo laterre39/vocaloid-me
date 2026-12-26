@@ -253,6 +253,8 @@ model VocaAuditLog {
   resource    String // picks | classics | playlists | albums | events | news | birthdays | promoPopups | communities | sites
   resource_id Int? // 대상 행 ID
   label       String? // 대상 행 라벨 스냅샷
+  details     String? // 수정된 항목 이름·토글 상태 (값 전체는 저장하지 않음)
+  // action에는 create·update·cache-clear도, resource에는 users·whitelist·cache도 들어간다
   created_at  DateTime @default(now()) // 기록 시각
 
   @@index([created_at])

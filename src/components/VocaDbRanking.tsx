@@ -4,7 +4,6 @@ import React, { useCallback, useEffect, useState } from 'react';
 import Image from 'next/image';
 import { ImageOff, TriangleAlert } from 'lucide-react';
 import { PlayBadge } from './PlayBadge';
-import { TOP_RANK_TEXT_CLASS } from './RankBars';
 import { RankChange } from './RankChange';
 import { fetchRankingWithRetry } from '@/lib/rankingFetch';
 import {
@@ -99,15 +98,12 @@ function RankingCard({ song }: { song: RankingSong }) {
         </span>
       </div>
 
-      {/* 썸네일 아래: 왼쪽 고정 너비 열의 큰 평면 순위 숫자 + 곡 정보.
-          1·2·3위만 미쿠 컬러셋 색상으로 구분한다. */}
+      {/* 썸네일 아래: 왼쪽 고정 너비 열의 큰 평면 순위 숫자 + 곡 정보. */}
       <div className="flex gap-2.5 pt-3 sm:gap-3">
         <div className="w-11 shrink-0 sm:w-[52px]">
           <span
             aria-hidden
-            className={`block text-[38px] font-black leading-none tabular-nums sm:text-[44px] ${
-              TOP_RANK_TEXT_CLASS[song.rank] ?? 'text-neutral-900 dark:text-neutral-50'
-            }`}
+            className="block text-[38px] font-black leading-none tabular-nums text-neutral-900 dark:text-neutral-50 sm:text-[44px]"
           >
             {song.rank}
           </span>

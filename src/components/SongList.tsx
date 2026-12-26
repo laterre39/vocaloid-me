@@ -4,7 +4,6 @@ import React, { useEffect, useState } from 'react';
 import Image from 'next/image';
 import { ImageOff } from 'lucide-react';
 import { PlayBadge } from './PlayBadge';
-import { TOP_RANK_TEXT_CLASS } from './RankBars';
 import { RankChange } from './RankChange';
 import type { Song } from '@/types/song';
 import { isYouTubePlaceholderThumb, youTubeHqThumbUrl } from '@/lib/youtubeThumbnail';
@@ -15,8 +14,8 @@ interface SongListProps {
   metaTrailing?: React.ReactNode;
   /** 메타 줄 왼쪽 문구 (시즌 랭킹 설명 등). 없으면 발표일을 표시한다. */
   metaText?: string | null;
-  /** 1·2·3위 숫자 색을 미쿠 컬러셋으로 표시한다 (메인 시즌 랭킹 전용). */
-  topRankAccent?: boolean;
+  /** 순위 숫자를 전부 기본 잉크색으로 표시한다 (메인 시즌 랭킹 전용). */
+  plainRank?: boolean;
 }
 
 function formatPublishDate(value?: string): string | null {
@@ -34,7 +33,7 @@ function formatPublishDate(value?: string): string | null {
  * 오른쪽에 제목(최대 2줄) · 아티스트(최대 2줄) · 메타 한 줄.
  * 제목·아티스트 영역은 최소 높이를 2줄로 고정해 카드 높이를 일정하게 유지한다.
  */
-export function SongList({ song, metaTrailing, metaText, topRankAccent = false }: SongListProps) {
+export function SongList({ song, metaTrailing, metaText, plainRank = false }: SongListProps) {
   const [imageUrl, setImageUrl] = useState(song.thumbnailUrl);
   const [imageError, setImageError] = useState(false);
 
@@ -68,13 +67,8 @@ export function SongList({ song, metaTrailing, metaText, topRankAccent = false }
 
   const titleColor = 'text-neutral-900 dark:text-neutral-50';
   const mutedColor = 'text-neutral-500 dark:text-neutral-400';
-  const isTopRank = song.rank >= 1 && song.rank <= 3;
   const rankColor =
-    topRankAccent && isTopRank
-      ? TOP_RANK_TEXT_CLASS[song.rank]
-      : song.rank === 1
-        ? 'text-miku-600 dark:text-miku-400'
-        : titleColor;
+    !plainRank && song.rank === 1 ? 'text-miku-600 dark:text-miku-400' : titleColor;
 
   return (
     <article className="group flex h-full flex-col">

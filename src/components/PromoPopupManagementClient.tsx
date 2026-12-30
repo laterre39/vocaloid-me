@@ -22,6 +22,7 @@ import {
   useAdminList,
 } from "@/components/admin/AdminUI";
 import { adminToast, adminToastTarget } from "@/components/admin/AdminToast";
+import { ImageUploadButton } from "@/components/admin/ImageUploadButton";
 
 export interface VocaPromoPopup {
   id: number;
@@ -344,10 +345,22 @@ export default function PromoPopupManagementClient({
           <AdminEmpty message="등록된 홍보 팝업이 없습니다" searching={list.isFiltered} />
         ) : (
           <>
-          <table className="admin-table">
+          <table className="admin-table min-w-[880px] table-fixed">
+            {/* 셀 좌우 패딩(px-4=32px) 포함 너비. 토글 44px·관리 버튼 2개가
+                패딩을 뺀 칸보다 넓으면 옆 칸과 겹치므로 넉넉히 잡는다. */}
+            <colgroup>
+              <col className="w-[52px]" />
+              <col />
+              <col className="w-[92px]" />
+              <col className="w-[100px]" />
+              <col className="w-[140px]" />
+              <col className="w-[80px]" />
+              <col className="w-[80px]" />
+              <col className="w-[144px]" />
+            </colgroup>
             <thead>
               <tr>
-                <th className="w-12">
+                <th>
                   <AdminSelectAllCheckbox
                     checked={isAllSelected}
                     indeterminate={isSomeSelected}
@@ -390,10 +403,10 @@ export default function PromoPopupManagementClient({
                             className="h-12 w-[72px] flex-none rounded-[8px] border border-[var(--line)] object-cover"
                           />
                         )}
-                        <div className="min-w-0">
+                        <div className="min-w-0 flex-1">
                           <b className="block truncate font-bold">{popup.title}</b>
                           {popup.description && (
-                            <span className="block truncate text-xs text-[var(--muted)] min-[821px]:max-w-[320px]">
+                            <span className="block truncate text-xs text-[var(--muted)]">
                               {popup.description}
                             </span>
                           )}
@@ -403,8 +416,8 @@ export default function PromoPopupManagementClient({
                     <td>
                       <AdminBadge tone={status.tone}>{status.label}</AdminBadge>
                     </td>
-                    <td>{popup.display_scope === "home" ? "메인만" : "전체 페이지"}</td>
-                    <td className="whitespace-nowrap text-[13px]">{formatPeriod(popup)}</td>
+                    <td className="whitespace-nowrap">{popup.display_scope === "home" ? "메인만" : "전체 페이지"}</td>
+                    <td className="text-[13px] leading-snug">{formatPeriod(popup)}</td>
                     <td className="font-mono">{popup.priority}</td>
                     <td>
                       <AdminSwitch
@@ -550,14 +563,23 @@ export default function PromoPopupManagementClient({
               rows={3}
             />
           </AdminField>
-          <AdminField label="이미지 URL" hint="(선택) https 주소">
-            <input
-              type="url"
-              value={formData.image_url}
-              onChange={(e) => setFormData({ ...formData, image_url: e.target.value })}
-              className="admin-input"
-              placeholder="https://..."
-            />
+          <AdminField label="이미지 URL" hint="(선택) https 주소 또는 파일 업로드">
+            <div className="flex gap-2">
+              <input
+                type="url"
+                value={formData.image_url}
+                onChange={(e) => setFormData({ ...formData, image_url: e.target.value })}
+                className="admin-input min-w-0 flex-1"
+                placeholder="https://..."
+              />
+              <ImageUploadButton
+                purpose="promo-popup"
+                successMessage="팝업 이미지를 업로드했습니다."
+                onUploaded={(url) =>
+                  setFormData((prev) => ({ ...prev, image_url: url }))
+                }
+              />
+            </div>
             <p className="mt-1.5 text-xs leading-relaxed text-[var(--muted)]">
               권장 비율은 4:3~16:9 가로형(예: 1200×900)입니다. 그 외 비율도
               잘리지 않고 원본 비율 그대로 축소되어 표시됩니다.

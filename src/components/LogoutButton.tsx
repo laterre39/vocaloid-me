@@ -11,9 +11,12 @@ interface LogoutButtonProps {
   className?: string;
   iconSize?: number;
   children?: React.ReactNode;
+  /** 아이콘만 보일 때 접근성 이름·툴팁으로 쓴다. */
+  ariaLabel?: string;
+  title?: string;
 }
 
-export default function LogoutButton({ className, iconSize = 16, children }: LogoutButtonProps) {
+export default function LogoutButton({ className, iconSize = 16, children, ariaLabel, title }: LogoutButtonProps) {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const trapRef = useModalFocusTrap<HTMLDivElement>();
 
@@ -40,7 +43,7 @@ export default function LogoutButton({ className, iconSize = 16, children }: Log
 
   return (
     <>
-      <button onClick={() => setIsModalOpen(true)} className={className}>
+      <button type="button" onClick={() => setIsModalOpen(true)} className={className} aria-label={ariaLabel} title={title}>
         <LogOut size={iconSize} />
         {children || "로그아웃"}
       </button>

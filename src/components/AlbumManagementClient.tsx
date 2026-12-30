@@ -32,6 +32,7 @@ import {
   useAutoOpenCreate,
 } from "@/components/admin/AdminUI";
 import { adminToast, adminToastTarget } from "@/components/admin/AdminToast";
+import { ImageUploadButton } from "@/components/admin/ImageUploadButton";
 import { albumLinkCategoryLabel } from "@/lib/albumLinks";
 
 export interface AlbumRow {
@@ -1330,13 +1331,20 @@ export default function AlbumManagementClient({
           />
         </AdminField>
 
-        <AdminField label="표지 이미지 URL" hint="(https 주소)">
-          <input
-            value={form.coverUrl}
-            onChange={(e) => setForm((f) => ({ ...f, coverUrl: e.target.value }))}
-            placeholder="https://…"
-            className="admin-input"
-          />
+        <AdminField label="표지 이미지 URL" hint="(https 주소 또는 파일 업로드)">
+          <div className="flex gap-2">
+            <input
+              value={form.coverUrl}
+              onChange={(e) => setForm((f) => ({ ...f, coverUrl: e.target.value }))}
+              placeholder="https://…"
+              className="admin-input min-w-0 flex-1"
+            />
+            <ImageUploadButton
+              purpose="album-cover"
+              successMessage="표지 이미지를 업로드했습니다."
+              onUploaded={(url) => setForm((f) => ({ ...f, coverUrl: url }))}
+            />
+          </div>
         </AdminField>
 
         <AdminField label="앨범 종류" hint="(예: 정규 앨범, 컴필레이션)">

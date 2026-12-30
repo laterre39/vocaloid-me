@@ -3,16 +3,15 @@ import {
   ExternalLink,
   Mail,
   Link as LinkIcon,
-  UserPlus,
 } from 'lucide-react';
 import { FaFacebook, FaInstagram, FaXTwitter, FaGithub } from 'react-icons/fa6';
-import { SiNextdotjs, SiReact, SiTypescript, SiTailwindcss, SiVercel } from 'react-icons/si';
 import React from 'react';
 import { specialThanksList } from '@/data/specialThanksList';
 import { PageHeader } from '@/components/PageHeader';
-import { LogoMark } from '@/components/LogoMark';
 import { Metadata } from 'next';
 import { createPageMetadata } from '@/lib/seo';
+import { getTeamMembers } from '@/services/teamMemberService';
+import { TeamMembers } from '@/components/TeamMembers';
 
 export const metadata: Metadata = createPageMetadata({
   path: '/about',
@@ -48,28 +47,8 @@ const getSocialIcon = (type: string) => {
   }
 };
 
-const socialLabel = (type: string) =>
-  ({ github: 'GitHub', instagram: 'Instagram', x: 'X', facebook: 'Facebook', link: '링크' })[type] ??
-  '링크';
 
-const teamMembers = [
-  {
-    name: 'MIKUMIKU',
-    role: 'Project Lead & Developer',
-    description: '하츠네 미쿠를 사랑하는 마음으로 프로젝트를 시작했습니다. 모두가 즐길 수 있는 공간이 되길 바랍니다.',
-    tags: ['프로젝트 리드', '개발'],
-    socials: [{ type: 'link', url: 'https://vocaloid.me/' }],
-  },
-];
 
-/* 브랜드 타일은 라이트/다크 모두 같은 고정 배경을 써서 아이콘이 항상 보이게 한다. */
-const techStack = [
-  { name: 'Next.js', desc: 'React 프레임워크', tileClass: 'bg-black text-white', icon: <SiNextdotjs size={30} /> },
-  { name: 'React', desc: 'UI 라이브러리', tileClass: 'bg-[#20232a] text-[#61dafb]', icon: <SiReact size={30} /> },
-  { name: 'TypeScript', desc: '타입 안전성', tileClass: 'bg-[#3178c6] text-white', icon: <SiTypescript size={30} /> },
-  { name: 'Tailwind CSS', desc: '유틸리티 스타일링', tileClass: 'bg-[#0f172a] text-[#38bdf8]', icon: <SiTailwindcss size={30} /> },
-  { name: 'Vercel', desc: '배포와 호스팅', tileClass: 'bg-white text-black', icon: <SiVercel size={30} /> },
-];
 
 const projectDoes = [
   {
@@ -131,7 +110,8 @@ function AboutSectionHead({
   );
 }
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  const teamMembers = await getTeamMembers().catch(() => []);
   return (
     <div>
       {/* 페이지 제목: 다른 서브페이지와 같은 형식(ABOUT 워터마크+민트 도트+제목+설명) */}
@@ -200,218 +180,20 @@ export default function AboutPage() {
         </div>
       </section>
 
-      {/* 기술 스택: 민트 밴드(전체 너비) 위 카드 그리드 */}
-      <section
-        className="relative isolate mt-6 py-6 [clip-path:inset(0_-100vmax)] md:mt-8 md:py-8"
-        aria-labelledby="about-stack-title"
-      >
-        <div
-          aria-hidden
-          className="absolute inset-0 -z-10 border-y border-[var(--line)] bg-[var(--mint-tint)] shadow-[0_0_0_100vmax_var(--mint-tint)]"
-        />
-        <div id="about-stack-title">
-          <AboutSectionHead no="02" word="Stack" title="기술 스택" description="사이트를 만드는 도구들" />
-        </div>
-        <p className="mt-6 leading-relaxed break-keep text-[var(--muted-strong)]">
-          사용자 친화적인 인터페이스와 안정적인 정보 제공을 위해, 다음 기술들을 사용했습니다.
-        </p>
-        <ul className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
-          {techStack.map((tech) => (
-            <li
-              key={tech.name}
-              className="flex flex-col items-start gap-2.5 rounded-xl border-[1.5px] border-[var(--line-soft)] bg-[var(--card)] p-[1.125rem] text-[15px] font-extrabold text-[var(--ink-strong)] max-md:last:col-span-full"
-            >
-              <span
-                aria-hidden
-                className={`flex h-11 w-11 items-center justify-center overflow-hidden rounded-[10px] shadow-[inset_0_0_0_1px_var(--inset-line)] ${tech.tileClass}`}
-              >
-                {tech.icon}
-              </span>
-              <span>{tech.name}</span>
-              <span className="text-[12.5px] leading-[1.55] font-semibold break-keep text-[var(--muted-strong)]">
-                {tech.desc}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </section>
 
-      {/* 팀 소개: 39AREA 워드마크 인트로 + MIKUMIKU 카드 + 편집자 모집 카드 */}
-      <section className="pt-6 md:pt-8" aria-labelledby="about-team-title">
+      {/* 팀 소개: 39AREA 워드마크 인트로 + 회원 정보 DB 멤버 카드 */}
+      <section className="pt-12 md:pt-16" aria-labelledby="about-team-title">
         <div id="about-team-title">
-          <AboutSectionHead no="03" word="Team" title="팀 소개" description="팬심으로 만드는 사람들" />
-        </div>
-        <div className="mt-6 flex flex-wrap items-end gap-x-10 gap-y-3 md:mt-7">
-          <p className="text-[clamp(2rem,5vw,2.75rem)] leading-none font-black tracking-[-0.02em] text-[var(--ink-strong)]">
-            <span className="text-[var(--accent)]">39</span>AREA
-            <span aria-hidden className="ml-1.5 align-[0.35em] text-[0.55em] text-miku-400">
-              ♪
-            </span>
-          </p>
-          <div className="min-w-0 flex-[1_1_18rem] pb-1">
-            <p className="text-[15.5px] leading-[1.65] font-bold break-keep text-[var(--ink-body)]">
-              하츠네 미쿠와 보컬로이드를 사랑하는 마음으로 만든 팬 프로젝트입니다. 소식과 이벤트를 함께
-              정리하고 전할 편집자를 찾고 있습니다.
-            </p>
-            <p className="mt-2 flex flex-wrap gap-x-5 gap-y-1.5 text-[12.5px] font-bold tabular-nums text-[var(--muted-strong)]">
-              <span>
-                <b className="font-black text-[var(--accent)]">01</b> MEMBER · EDITOR WANTED
-              </span>
-              {teamMembers.map((member, index) => (
-                <span key={member.name} className="inline-flex items-center gap-[0.4375rem]">
-                  <i
-                    aria-hidden
-                    className="h-[7px] w-[7px] flex-none rounded-full"
-                    style={{ backgroundColor: MEMBER_COLORS[index] }}
-                  />
-                  {member.tags[0]}
-                </span>
-              ))}
-              <span className="inline-flex items-center gap-[0.4375rem]">
-                <i aria-hidden className="h-[7px] w-[7px] flex-none rounded-full bg-miku-pink" />
-                편집자 모집중
-              </span>
-            </p>
-          </div>
+          <AboutSectionHead no="02" word="Team" title="팀 소개" description={`39AREA · ${String(teamMembers.length).padStart(2, '0')} MEMBER`} />
         </div>
 
-        <ul className="mt-7 grid max-w-[56rem] gap-5 md:grid-cols-2">
-          {teamMembers.map((member, index) => {
-            const color = MEMBER_COLORS[index];
-            return (
-              <li
-                key={member.name}
-                className="relative flex flex-col rounded-2xl border-[1.5px] border-[var(--line)] bg-[var(--card)] px-[1.375rem] pt-[1.625rem] pb-[1.375rem] transition-[transform,border-color] duration-[180ms] hover:-translate-y-[3px] hover:border-[var(--border-hover)] md:px-[1.625rem] md:pt-[1.875rem] md:pb-6"
-              >
-                <div className="mb-[1.375rem] flex items-center justify-between gap-4">
-                  <span
-                    aria-hidden
-                    className="text-[13px] font-black tracking-[0.04em] tabular-nums text-[var(--accent)]"
-                  >
-                    {String(index + 1).padStart(2, '0')}
-                  </span>
-                  <span aria-hidden className="text-[11.5px] font-black tracking-[0.14em] text-[var(--muted-faint)]">
-                    39AREA
-                  </span>
-                </div>
-
-                <LogoMark className="mb-5 h-[4.25rem] w-[4.25rem] md:h-[4.75rem] md:w-[4.75rem]" />
-                <h3 className="text-[21px] font-black tracking-[-0.01em] text-[var(--ink-strong)]">
-                  {member.name}
-                </h3>
-                <p className="mt-2.5 inline-flex items-center gap-[0.4375rem] self-start text-[11px] font-black tracking-[0.08em] text-[var(--muted-strong)] uppercase">
-                  <i aria-hidden className="h-[7px] w-[7px] flex-none rounded-full" style={{ backgroundColor: color }} />
-                  {member.role}
-                </p>
-
-                <blockquote className="mt-5 flex-1">
-                  <span aria-hidden className="block h-[1.375rem] text-[2rem] leading-none font-black text-[var(--quote-mark)]">
-                    &ldquo;
-                  </span>
-                  <p className="mt-1.5 text-[14.5px] leading-[1.8] break-keep text-[var(--ink-body)]">
-                    {member.description}
-                  </p>
-                </blockquote>
-
-                <ul className="mt-5 flex flex-wrap gap-[0.4375rem]" aria-label={`${member.name} 담당 영역`}>
-                  {member.tags.map((tag) => (
-                    <li
-                      key={tag}
-                      className="inline-flex min-h-[30px] items-center gap-1.5 rounded-full border-[1.5px] border-[var(--line-soft)] px-2.5 text-[12.5px] font-bold text-[var(--ink-body)]"
-                    >
-                      <i aria-hidden className="h-1.5 w-1.5 flex-none rounded-full" style={{ backgroundColor: color }} />
-                      {tag}
-                    </li>
-                  ))}
-                </ul>
-
-                <div className="mt-[1.375rem] flex flex-wrap gap-2 border-t border-[var(--line)] pt-[1.375rem]">
-                  {member.socials.map((social) => (
-                    <a
-                      key={social.type}
-                      href={social.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label={`${member.name} ${socialLabel(social.type)}`}
-                      className="inline-flex min-h-[42px] items-center gap-[0.4375rem] rounded-full border-[1.5px] border-[var(--line)] bg-[var(--card)] px-[0.9375rem] text-[13px] font-bold text-[var(--ink-body)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
-                    >
-                      {getSocialIcon(social.type)}
-                      {socialLabel(social.type)}
-                    </a>
-                  ))}
-                </div>
-              </li>
-            );
-          })}
-
-          {/* 편집자 모집 카드: 빈 자리임을 점선 테두리로 드러낸다 */}
-          <li className="relative flex flex-col rounded-2xl border-[1.5px] border-dashed border-[var(--line-soft)] bg-[var(--card)] px-[1.375rem] pt-[1.625rem] pb-[1.375rem] transition-[transform,border-color] duration-[180ms] hover:-translate-y-[3px] hover:border-[var(--border-hover)] md:px-[1.625rem] md:pt-[1.875rem] md:pb-6">
-            <div className="mb-[1.375rem] flex items-center justify-between gap-4">
-              <span
-                aria-hidden
-                className="text-[13px] font-black tracking-[0.04em] tabular-nums text-[var(--muted-strong)]"
-              >
-                02
-              </span>
-              <span aria-hidden className="text-[11.5px] font-black tracking-[0.14em] text-[var(--muted-faint)]">
-                39AREA
-              </span>
-            </div>
-
-            <span
-              aria-hidden
-              className="mb-5 flex h-[4.25rem] w-[4.25rem] items-center justify-center rounded-2xl border-[1.5px] border-dashed border-[var(--line-soft)] text-[var(--muted-faint)] md:h-[4.75rem] md:w-[4.75rem]"
-            >
-              <UserPlus className="h-8 w-8" />
-            </span>
-            <h3 className="text-[21px] font-black tracking-[-0.01em] text-[var(--ink-strong)]">
-              편집자 모집중
-            </h3>
-            <p className="mt-2.5 inline-flex items-center gap-[0.4375rem] self-start text-[11px] font-black tracking-[0.08em] text-[var(--muted-strong)] uppercase">
-              <i aria-hidden className="h-[7px] w-[7px] flex-none rounded-full bg-miku-pink" />
-              Editor
-            </p>
-
-            <blockquote className="mt-5 flex-1">
-              <span aria-hidden className="block h-[1.375rem] text-[2rem] leading-none font-black text-[var(--quote-mark)]">
-                &ldquo;
-              </span>
-              <p className="mt-1.5 text-[14.5px] leading-[1.8] break-keep text-[var(--ink-body)]">
-                보컬로이드 소식과 이벤트, 플레이리스트를 함께 정리할 편집자를 찾고 있어요. 좋아하는
-                마음이면 충분합니다.
-              </p>
-            </blockquote>
-
-            <ul className="mt-5 flex flex-wrap gap-[0.4375rem]" aria-label="편집자 담당 영역">
-              {['뉴스 정리', '이벤트 등록', '플레이리스트 큐레이션'].map((tag) => (
-                <li
-                  key={tag}
-                  className="inline-flex min-h-[30px] items-center gap-1.5 rounded-full border-[1.5px] border-[var(--line-soft)] px-2.5 text-[12.5px] font-bold text-[var(--ink-body)]"
-                >
-                  <i aria-hidden className="h-1.5 w-1.5 flex-none rounded-full bg-miku-pink" />
-                  {tag}
-                </li>
-              ))}
-            </ul>
-
-            <div className="mt-[1.375rem] flex flex-wrap gap-2 border-t border-[var(--line)] pt-[1.375rem]">
-              <a
-                href="mailto:contact@vocaloid.me"
-                aria-label="편집자 지원 문의하기"
-                className="inline-flex min-h-[42px] items-center gap-[0.4375rem] rounded-full border-[1.5px] border-miku-400 bg-miku-400 px-[0.9375rem] text-[13px] font-bold text-miku-ink transition-colors hover:bg-miku-soft"
-              >
-                <Mail size={15} aria-hidden />
-                문의하기
-              </a>
-            </div>
-          </li>
-        </ul>
+        <TeamMembers members={teamMembers} />
       </section>
 
       {/* 기여 및 피드백: 피아노롤 패널 + CTA 행 */}
       <section className="pt-12 md:pt-16" aria-labelledby="about-join-title">
         <div id="about-join-title">
-          <AboutSectionHead no="04" word="Join" title="기여 및 피드백" />
+          <AboutSectionHead no="03" word="Join" title="기여 및 피드백" />
         </div>
         <div
           className="mt-6 grid gap-6 rounded-2xl border-[1.5px] border-[var(--line-soft)] bg-[var(--panel-soft)] p-6 min-[900px]:grid-cols-[minmax(0,1fr)_auto] min-[900px]:items-center min-[900px]:gap-10 min-[900px]:p-9"
@@ -452,7 +234,7 @@ export default function AboutPage() {
       {/* Special Thanks: 크레딧 롤 */}
       <section className="pt-12 md:pt-16" aria-labelledby="about-thanks-title">
         <div id="about-thanks-title">
-          <AboutSectionHead no="05" word="Thanks" title="Special Thanks" description="이 사이트를 가능하게 해주신 분들" />
+          <AboutSectionHead no="04" word="Thanks" title="Special Thanks" description="이 사이트를 가능하게 해주신 분들" />
         </div>
         <ul className="mt-2">
           {specialThanksList.map(({ name, contribution, links }, index) => (

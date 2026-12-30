@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Menu, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { EASE_OUT } from './motion';
@@ -20,7 +20,45 @@ const navItems = [
   { href: '/about', ko: '소개', en: 'About' },
 ];
 
-export function Header() {
+/**
+ * 헤더 프로필 아바타 링크 (클라이언트).
+ * 이름·이미지는 서버 컴포넌트(HeaderMemberProfile)가 세션에서 읽어
+ * props로 내려준다. 예전에는 클라이언트에서 /api/auth/session을 조회한
+ * 뒤에야 나타나 새로고침·이동 시 프로필이 늦게 보였다.
+ * 이미지 로드 실패 시에만 이니셜 원형으로 폴백한다.
+ */
+export function HeaderProfileLink({
+  name,
+  image,
+}: {
+  name: string;
+  image: string | null;
+}) {
+  const [imageFailed, setImageFailed] = useState<string | null>(null);
+  return (
+    <Link
+      href="/mypage"
+      aria-label="회원 정보"
+      title="회원 정보"
+      className="ml-0.5 grid h-9 w-9 flex-none place-items-center overflow-hidden rounded-full bg-miku-400 text-sm font-extrabold text-miku-ink transition-opacity hover:opacity-80"
+    >
+      {image && imageFailed !== image ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={image}
+          alt=""
+          referrerPolicy="no-referrer"
+          onError={() => setImageFailed(image)}
+          className="h-full w-full object-cover"
+        />
+      ) : (
+        (name.trim().slice(0, 1) || '?').toUpperCase()
+      )}
+    </Link>
+  );
+}
+
+export function Header({ profileSlot }: { profileSlot?: ReactNode }) {
   const pathname = usePathname();
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -113,10 +151,12 @@ export function Header() {
           </ul>
         </nav>
 
-        {/* 우측: 언어 + 다크 토글 (+ 모바일 햄버거) */}
+        {/* 우측: 언어 + 다크 토글 + 프로필 + 모바일 햄버거(맨 끝, 데스크톱은 프로필이 맨 끝) */}
         <div className="flex items-center gap-1 justify-self-end sm:gap-2">
           <LanguageToggle language={language} onChange={setLanguage} />
           <ThemeToggle />
+          {/* 로그인 프로필: 루트 레이아웃이 서버 컴포넌트 슬롯으로 넣어준다 */}
+          {profileSlot}
           <button
             type="button"
             onClick={() => setIsMenuOpen((prev) => !prev)}

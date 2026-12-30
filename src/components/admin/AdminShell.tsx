@@ -2,8 +2,9 @@
 
 /**
  * 어드민 셸 — 목업 구조 이식:
- * 왼쪽 사이드바(그룹·개수 배지·유저 칩) + 상단바(사이트 보기·테마).
- * 모바일(820px 이하)에서는 사이드바가 상단 가로 스크롤 칩 메뉴로 접힌다.
+ * 왼쪽 사이드바(그룹·개수 배지·하단 프로필 행) + 상단바(사이트 보기·테마·로그아웃).
+ * 모바일(820px 이하)에서는 사이드바가 상단 가로 스크롤 칩 메뉴로 접히고,
+ * 사이트 보기·테마·프로필 칩은 헤더가 아닌 메뉴와 본문 사이 행에 둔다(로그아웃 없음).
  */
 
 import { useEffect, useRef, type ReactNode } from "react";
@@ -12,6 +13,7 @@ import { usePathname } from "next/navigation";
 import {
   Cake,
   Calendar,
+  ChevronRight,
   Disc3,
   ExternalLink,
   LayoutGrid,
@@ -31,6 +33,7 @@ import { EASE_OUT } from "@/components/motion";
 import { LogoMark } from "@/components/LogoMark";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import LogoutButton from "@/components/LogoutButton";
+import { MemberAvatar } from "@/components/MemberProfileClient";
 import { AdminToastViewport } from "@/components/admin/AdminToast";
 
 export interface AdminNavItem {
@@ -60,34 +63,64 @@ export const ADMIN_NAV: AdminNavItem[] = [
 
 export interface AdminShellUser {
   name: string;
+  image?: string | null;
   roleLabel: string;
   providerLabel?: string;
 }
 
-/** 어드민 본문 상단바 (사이트 보기·테마·모바일 로그아웃). 권한 없는 최소 프레임에서도 공유한다. */
-export function AdminTopBar({ showLogout = true }: { showLogout?: boolean }) {
+/** 아이콘 버튼 툴팁. PC에서 호버·키보드 포커스 시 기능명을 보여준다. */
+function IconTooltip({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="mb-[22px] flex items-center gap-3">
-      <div className="flex-1" />
-      <Link
-        href="/"
-        target="_blank"
-        rel="noopener"
-        className="inline-flex min-h-10 items-center gap-1.5 rounded-[10px] border-[1.5px] border-[var(--line)] bg-[var(--card)] px-3 text-[13.5px] font-semibold text-[var(--ink)] transition-colors hover:border-miku-400 sm:px-3.5"
+    <span className="group relative inline-flex flex-none">
+      {children}
+      <span
+        aria-hidden
+        className="pointer-events-none absolute left-1/2 top-full z-50 mt-2 hidden -translate-x-1/2 whitespace-nowrap rounded-lg bg-[var(--ink)] px-2.5 py-1.5 text-xs font-semibold text-[var(--card)] opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 min-[821px]:block"
       >
-        <ExternalLink className="h-4 w-4" aria-hidden />
-        <span className="hidden sm:inline">사이트 보기</span>
-      </Link>
-      <ThemeToggle variant="square" />
+        {label}
+      </span>
+    </span>
+  );
+}
+
+/** 사이트 보기 링크. PC 상단바·모바일 메뉴 아래 행 모두 아이콘만. */
+function SiteViewLink() {
+  return (
+    <Link
+      href="/"
+      target="_blank"
+      rel="noopener"
+      aria-label="사이트 보기"
+      className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-[10px] border-[1.5px] border-[var(--line)] bg-[var(--card)] text-[var(--ink)] transition-colors hover:border-miku-400 hover:text-[var(--accent)]"
+    >
+      <ExternalLink className="h-4 w-4" aria-hidden />
+    </Link>
+  );
+}
+
+/** 어드민 본문 상단바 (PC 전용): 사이트 보기 → 다크모드 → 로그아웃 순.
+ * 모바일에서는 사이트 보기·다크모드·프로필 칩을 메뉴와 본문 사이 행에 두고,
+ * 로그아웃은 프로필 칩으로 들어가는 회원 정보 페이지 안에만 둔다. */
+export function AdminTopBar({ showLogout = true }: { showLogout?: boolean } = {}) {
+  return (
+    <div className="mb-[22px] hidden items-center gap-3 min-[821px]:flex">
+      <div className="flex-1" />
+      <IconTooltip label="사이트 보기">
+        <SiteViewLink />
+      </IconTooltip>
+      <IconTooltip label="다크모드">
+        <ThemeToggle variant="square" />
+      </IconTooltip>
       {showLogout && (
-        <span className="min-[821px]:hidden">
+        <IconTooltip label="로그아웃">
           <LogoutButton
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-[10px] border-[1.5px] border-[var(--line)] bg-[var(--card)] px-3 text-[13.5px] font-semibold text-[var(--muted)]"
-            iconSize={15}
+            ariaLabel="로그아웃"
+            iconSize={17}
+            className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-[10px] border-[1.5px] border-[var(--line)] bg-[var(--card)] text-[var(--ink)] transition-colors hover:border-[var(--danger)]/40 hover:text-[var(--danger-ink)]"
           >
-            로그아웃
+            <span className="sr-only">로그아웃</span>
           </LogoutButton>
-        </span>
+        </IconTooltip>
       )}
     </div>
   );
@@ -141,14 +174,14 @@ export function AdminShell({
   // content-start: 짧은 페이지에서 auto 행이 늘어나 상단 메뉴와 본문 사이가 벌어지는 것을 막는다
   return (
     <div className="grid min-h-dvh grid-cols-[minmax(0,1fr)] content-start bg-[var(--surface)] min-[821px]:grid-cols-[248px_minmax(0,1fr)]">
-      <aside className="flex min-w-0 max-w-full flex-col gap-1 overflow-hidden border-b-[1.5px] border-[var(--line)] bg-[var(--card)] px-4 pb-3 pt-4 min-[821px]:sticky min-[821px]:top-0 min-[821px]:h-dvh min-[821px]:overflow-visible min-[821px]:border-b-0 min-[821px]:border-r-[1.5px] min-[821px]:px-3.5 min-[821px]:py-5">
-        <div className="flex items-center gap-2.5 px-2 pb-3 min-[821px]:pb-[18px]">
+      <aside className="flex min-w-0 max-w-full flex-col gap-1 overflow-hidden border-b-[1.5px] border-[var(--line)] bg-[var(--card)] px-4 pb-3 pt-4 min-[821px]:sticky min-[821px]:top-0 min-[821px]:h-dvh min-[821px]:overflow-y-auto min-[821px]:border-b-0 min-[821px]:border-r-[1.5px] min-[821px]:px-3.5 min-[821px]:py-5">
+        <div className="flex min-w-0 items-center gap-2 px-2 pb-3 min-[821px]:gap-2.5 min-[821px]:pb-[18px]">
           <LogoMark className="h-9 w-9 flex-none" />
-          <div>
-            <b className="block text-base leading-[1.2] tracking-[-0.02em] text-[var(--ink)]">
+          <div className="min-w-0 shrink">
+            <b className="block truncate text-base leading-[1.2] tracking-[-0.02em] text-[var(--ink)]">
               Vocaloid.me
             </b>
-            <span className="text-xs text-[var(--muted)]">{user.roleLabel}</span>
+            <span className="hidden truncate text-xs text-[var(--muted)] min-[821px]:block">{user.roleLabel}</span>
           </div>
         </div>
 
@@ -214,33 +247,57 @@ export function AdminShell({
           })}
         </nav>
 
-        <div className="mt-auto hidden border-t border-[var(--line)] pt-3.5 min-[821px]:block">
-          <div className="flex items-center gap-2.5 px-2 py-1">
-            <span className="grid h-[34px] w-[34px] flex-none place-items-center rounded-full bg-miku-400 text-sm font-extrabold text-miku-ink">
-              {user.name.slice(0, 1).toUpperCase()}
+        {/* 모바일: 메뉴와 본문 사이 행. 헤더에 넣으면 로고·브랜드와 겹쳐 잘리므로
+            사이트 보기 → 다크 토글 → 프로필 캡슐 순으로 여기 둔다.
+            캡슐은 닉네임 길이에 맞는 너비까지만(상한+말줄임) 늘어난다.
+            로그아웃은 넣지 않는다(회원 정보 페이지 안에만). */}
+        <div className="mt-2 flex min-w-0 items-center justify-end gap-2 min-[821px]:hidden">
+          <SiteViewLink />
+          <ThemeToggle variant="square" />
+          <Link
+            href="/admin/mypage"
+            title="회원 정보 수정"
+            aria-label={`${user.name} 회원 정보 수정`}
+            className="flex min-w-0 max-w-[min(280px,calc(100vw-140px))] items-center gap-2 rounded-full border-[1.5px] border-[var(--line)] bg-[var(--card)] py-1 pl-1 pr-2.5 transition-colors hover:border-miku-400 hover:bg-[var(--hover-surface)]"
+          >
+            <MemberAvatar name={user.name} image={user.image ?? null} size={30} />
+            <span className="min-w-0 truncate text-[13px] font-bold text-[var(--ink)]">
+              {user.name}
             </span>
-            <div className="min-w-0 flex-1">
+            <span className="flex-none rounded-full bg-[var(--mint-chip)] px-2 py-0.5 text-[11px] font-extrabold text-[var(--accent)]">
+              {user.roleLabel}
+            </span>
+            <ChevronRight className="h-4 w-4 flex-none text-[var(--muted)]" aria-hidden />
+          </Link>
+        </div>
+
+        <div className="mt-auto hidden border-t border-[var(--line)] pt-3 min-[821px]:block">
+          <Link
+            href="/admin/mypage"
+            title="회원 정보 수정"
+            aria-label={`${user.name} 회원 정보 수정`}
+            className="group flex items-center gap-2.5 rounded-[12px] border-[1.5px] border-transparent px-2 py-2 transition-colors hover:border-[var(--line)] hover:bg-[var(--hover-surface)]"
+          >
+            <MemberAvatar name={user.name} image={user.image ?? null} size={36} />
+            <span className="min-w-0 flex-1">
               <b className="block truncate text-[13.5px] leading-[1.25] text-[var(--ink)]">
                 {user.name}
               </b>
-              <span className="text-xs text-[var(--muted)]">
+              <span className="block truncate text-xs text-[var(--muted)]">
                 {user.roleLabel}
                 {user.providerLabel ? ` · ${user.providerLabel}` : ""}
+                {" · 회원 정보"}
               </span>
-            </div>
-            {showLogout && (
-              <LogoutButton
-                className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold text-[var(--muted)] transition-colors hover:bg-[var(--danger)]/10 hover:text-[var(--danger-ink)]"
-                iconSize={14}
-              >
-                로그아웃
-              </LogoutButton>
-            )}
-          </div>
+            </span>
+            <ChevronRight
+              className="h-4 w-4 flex-none text-[var(--muted)] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--accent)]"
+              aria-hidden
+            />
+          </Link>
         </div>
       </aside>
 
-      <div id="admin-main-content" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[1180px] px-4 pb-14 pt-5 outline-none min-[821px]:px-8 min-[821px]:pb-16 min-[821px]:pt-[26px]">
+      <div id="admin-main-content" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[1180px] px-4 pb-8 pt-5 outline-none min-[821px]:px-8 min-[821px]:pb-10 min-[821px]:pt-[26px]">
         <AdminTopBar showLogout={showLogout} />
         {children}
       </div>

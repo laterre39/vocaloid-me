@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUpDown, ChevronDown, ChevronUp, Plus, Search, Trash2 } from "lucide-react";
+import { ArrowUpDown, ChevronDown, ChevronUp, ImageUp, Plus, Search, Trash2 } from "lucide-react";
 import { AdminOrderMode } from "@/components/admin/AdminOrderMode";
 import {
   AdminBadge,
@@ -282,6 +282,42 @@ export default function AlbumManagementClient({
     Array<{ description: string; url: string }>
   >([]);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [coverUploading, setCoverUploading] = useState(false);
+  const coverFileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleCoverUpload = async (file: File) => {
+    if (file.size > 10 * 1024 * 1024) {
+      adminToast.error("이미지는 10MB 이하만 업로드할 수 있습니다.");
+      return;
+    }
+    setCoverUploading(true);
+    try {
+      const body = new FormData();
+      body.append("purpose", "album-cover");
+      body.append("file", file);
+      const res = await fetch("/api/uploads/image", {
+        method: "POST",
+        body,
+      });
+      if (!res.ok) {
+        adminToast.error(
+          await adminErrorMessage(res, "이미지 업로드에 실패했습니다."),
+        );
+        return;
+      }
+      const data = (await res.json()) as { url?: string };
+      if (!data.url) {
+        adminToast.error("이미지 업로드에 실패했습니다.");
+        return;
+      }
+      setForm((f) => ({ ...f, coverUrl: data.url as string }));
+      adminToast.success("표지 이미지를 업로드했습니다.");
+    } catch {
+      adminToast.error("이미지 업로드에 실패했습니다. 네트워크 상태를 확인해 주세요.");
+    } finally {
+      setCoverUploading(false);
+    }
+  };
   // 등록 방식: VocaDB 검색 또는 직접 입력(VocaDB에 없는 앨범).
   const [mode, setMode] = useState<"vocadb" | "manual">("vocadb");
   const [reloadConfirm, setReloadConfirm] = useState(false);
@@ -1330,13 +1366,35 @@ export default function AlbumManagementClient({
           />
         </AdminField>
 
-        <AdminField label="표지 이미지 URL" hint="(https 주소)">
-          <input
-            value={form.coverUrl}
-            onChange={(e) => setForm((f) => ({ ...f, coverUrl: e.target.value }))}
-            placeholder="https://…"
-            className="admin-input"
-          />
+        <AdminField label="표지 이미지 URL" hint="(https 주소 또는 파일 업로드)">
+          <div className="flex gap-2">
+            <input
+              value={form.coverUrl}
+              onChange={(e) => setForm((f) => ({ ...f, coverUrl: e.target.value }))}
+              placeholder="https://…"
+              className="admin-input min-w-0 flex-1"
+            />
+            <button
+              type="button"
+              disabled={coverUploading}
+              onClick={() => coverFileInputRef.current?.click()}
+              className="admin-btn flex-none disabled:opacity-40"
+            >
+              <ImageUp size={16} aria-hidden />
+              {coverUploading ? "업로드 중…" : "업로드"}
+            </button>
+            <input
+              ref={coverFileInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (file) void handleCoverUpload(file);
+              }}
+            />
+          </div>
         </AdminField>
 
         <AdminField label="앨범 종류" hint="(예: 정규 앨범, 컴필레이션)">

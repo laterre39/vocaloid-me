@@ -68,19 +68,32 @@ export interface AdminShellUser {
   providerLabel?: string;
 }
 
-/** 사이트 보기 링크. PC 상단바·모바일 메뉴 아래 행 모두 아이콘+라벨. */
+/** 아이콘 버튼 툴팁. PC에서 호버·키보드 포커스 시 기능명을 보여준다. */
+function IconTooltip({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <span className="group relative inline-flex flex-none">
+      {children}
+      <span
+        aria-hidden
+        className="pointer-events-none absolute left-1/2 top-full z-50 mt-2 hidden -translate-x-1/2 whitespace-nowrap rounded-lg bg-[var(--ink)] px-2.5 py-1.5 text-xs font-semibold text-[var(--card)] opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 min-[821px]:block"
+      >
+        {label}
+      </span>
+    </span>
+  );
+}
+
+/** 사이트 보기 링크. PC 상단바·모바일 메뉴 아래 행 모두 아이콘만. */
 function SiteViewLink() {
   return (
     <Link
       href="/"
       target="_blank"
       rel="noopener"
-      title="사이트 보기"
       aria-label="사이트 보기"
-      className="inline-flex min-h-10 flex-none items-center gap-1.5 whitespace-nowrap rounded-[10px] border-[1.5px] border-[var(--line)] bg-[var(--card)] px-2.5 text-[13px] font-semibold text-[var(--ink)] transition-colors hover:border-miku-400 hover:text-[var(--accent)]"
+      className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-[10px] border-[1.5px] border-[var(--line)] bg-[var(--card)] text-[var(--ink)] transition-colors hover:border-miku-400 hover:text-[var(--accent)]"
     >
       <ExternalLink className="h-4 w-4" aria-hidden />
-      <span>사이트 보기</span>
     </Link>
   );
 }
@@ -92,17 +105,22 @@ export function AdminTopBar({ showLogout = true }: { showLogout?: boolean } = {}
   return (
     <div className="mb-[22px] hidden items-center gap-3 min-[821px]:flex">
       <div className="flex-1" />
-      <SiteViewLink />
-      <ThemeToggle variant="square" showLabel />
+      <IconTooltip label="사이트 보기">
+        <SiteViewLink />
+      </IconTooltip>
+      <IconTooltip label="다크모드">
+        <ThemeToggle variant="square" />
+      </IconTooltip>
       {showLogout && (
-        <LogoutButton
-          ariaLabel="로그아웃"
-          title="로그아웃"
-          iconSize={17}
-          className="inline-flex h-10 flex-none items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] border-[1.5px] border-[var(--line)] bg-[var(--card)] px-2.5 text-[13px] font-semibold text-[var(--ink)] transition-colors hover:border-[var(--danger)]/40 hover:text-[var(--danger-ink)]"
-        >
-          <span>로그아웃</span>
-        </LogoutButton>
+        <IconTooltip label="로그아웃">
+          <LogoutButton
+            ariaLabel="로그아웃"
+            iconSize={17}
+            className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-[10px] border-[1.5px] border-[var(--line)] bg-[var(--card)] text-[var(--ink)] transition-colors hover:border-[var(--danger)]/40 hover:text-[var(--danger-ink)]"
+          >
+            <span className="sr-only">로그아웃</span>
+          </LogoutButton>
+        </IconTooltip>
       )}
     </div>
   );
@@ -235,12 +253,12 @@ export function AdminShell({
             로그아웃은 넣지 않는다(회원 정보 페이지 안에만). */}
         <div className="mt-2 flex min-w-0 items-center justify-end gap-2 min-[821px]:hidden">
           <SiteViewLink />
-          <ThemeToggle variant="square" showLabel />
+          <ThemeToggle variant="square" />
           <Link
             href="/admin/mypage"
             title="회원 정보 수정"
             aria-label={`${user.name} 회원 정보 수정`}
-            className="flex min-w-0 max-w-[180px] items-center gap-2 rounded-full border-[1.5px] border-[var(--line)] bg-[var(--card)] py-1 pl-1 pr-2.5 transition-colors hover:border-miku-400 hover:bg-[var(--hover-surface)]"
+            className="flex min-w-0 max-w-[min(240px,calc(100vw-140px))] items-center gap-2 rounded-full border-[1.5px] border-[var(--line)] bg-[var(--card)] py-1 pl-1 pr-2.5 transition-colors hover:border-miku-400 hover:bg-[var(--hover-surface)]"
           >
             <MemberAvatar name={user.name} image={user.image ?? null} size={30} />
             <span className="min-w-0 truncate text-[13px] font-bold text-[var(--ink)]">

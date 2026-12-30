@@ -232,15 +232,6 @@ export function MemberProfileClient({
                 <Pencil className="h-3.5 w-3.5" />
               </span>
             </button>
-            {image && (
-              <button
-                type="button"
-                onClick={() => setImage(null)}
-                className="mb-1 flex-none text-[13px] font-semibold text-[var(--muted)] underline-offset-4 transition-colors hover:text-[var(--ink)] hover:underline"
-              >
-                기본 이미지로
-              </button>
-            )}
           </div>
           {imageFileInput}
           <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">

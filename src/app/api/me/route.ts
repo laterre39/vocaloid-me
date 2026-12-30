@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { getCachedSession } from "@/lib/session";
 import prisma from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/rateLimit";
@@ -191,6 +192,9 @@ export async function PATCH(request: Request) {
       },
     });
     await recordProfileAudit(user);
+    // 소개 페이지 팀 멤버 캐시 무효화
+    revalidateTag("users");
+    revalidatePath("/about");
     return NextResponse.json({ user });
   } catch (error) {
     // 프로필 컬럼 SQL 실행 전이면 해당 값 저장은 안내 오류로, 나머지는 저장한다.
@@ -211,6 +215,8 @@ export async function PATCH(request: Request) {
       select: { name: true, email: true, image: true, role: true },
     });
     await recordProfileAudit(user);
+    revalidateTag("users");
+    revalidatePath("/about");
     return NextResponse.json({
       user: { ...user, bio: null, favorite_vocaloid: null, sns_url: null },
     });

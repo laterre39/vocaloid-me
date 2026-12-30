@@ -52,7 +52,13 @@ export function MemberAvatar({
   );
 }
 
-export function MemberProfileClient({ profile }: { profile: MemberProfile }) {
+export function MemberProfileClient({
+  profile,
+  align = "center",
+}: {
+  profile: MemberProfile;
+  align?: "center" | "left";
+}) {
   const router = useRouter();
   const [name, setName] = useState(profile.name);
   const [image, setImage] = useState<string | null>(profile.image);
@@ -113,7 +119,7 @@ export function MemberProfileClient({ profile }: { profile: MemberProfile }) {
   };
 
   return (
-    <div className="mx-auto w-full max-w-2xl">
+    <div className={`w-full max-w-2xl ${align === "center" ? "mx-auto" : ""}`}>
       <section className="rounded-2xl border-[1.5px] border-[var(--line)] bg-[var(--card)] p-5 sm:p-6">
         <div className="flex items-center gap-4">
           <MemberAvatar name={name || profile.name} image={image} />

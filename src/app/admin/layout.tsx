@@ -56,7 +56,8 @@ export default async function AdminLayout({ children }: { children: ReactNode })
     isDashboard ||
     requiredPermission !== undefined ||
     segment === "trash" ||
-    segment === "audit-logs";
+    segment === "audit-logs" ||
+    segment === "mypage";
 
   if (!session) {
     redirect(`/auth/signin?callbackUrl=${encodeURIComponent(pathname)}`);

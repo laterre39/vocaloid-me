@@ -155,7 +155,7 @@ export function AdminShell({
           </div>
           {/* 모바일 프로필 진입점: 사이드바 하단 행이 숨겨지므로 상단에 둔다 */}
           <Link
-            href="/mypage"
+            href="/admin/mypage"
             title="회원 정보 수정"
             aria-label={`${user.name} 회원 정보 수정`}
             className="ml-auto flex min-w-0 max-w-[52%] items-center gap-2 rounded-full border-[1.5px] border-[var(--line)] bg-[var(--card)] py-1 pl-1 pr-2 transition-colors hover:border-miku-400 hover:bg-[var(--hover-surface)] min-[821px]:hidden"
@@ -232,7 +232,7 @@ export function AdminShell({
 
         <div className="mt-auto hidden border-t border-[var(--line)] pt-3 min-[821px]:block">
           <Link
-            href="/mypage"
+            href="/admin/mypage"
             title="회원 정보 수정"
             aria-label={`${user.name} 회원 정보 수정`}
             className="group flex items-center gap-2.5 rounded-[12px] border-[1.5px] border-transparent px-2 py-2 transition-colors hover:border-[var(--line)] hover:bg-[var(--hover-surface)]"

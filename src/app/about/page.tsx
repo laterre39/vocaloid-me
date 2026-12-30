@@ -184,42 +184,7 @@ export default async function AboutPage() {
       {/* 팀 소개: 39AREA 워드마크 인트로 + 회원 정보 DB 멤버 카드 */}
       <section className="pt-12 md:pt-16" aria-labelledby="about-team-title">
         <div id="about-team-title">
-          <AboutSectionHead no="02" word="Team" title="팀 소개" description="팬심으로 만드는 사람들" />
-        </div>
-        <div className="mt-6 flex flex-wrap items-end gap-x-10 gap-y-3 md:mt-7">
-          <p className="text-[clamp(2rem,5vw,2.75rem)] leading-none font-black tracking-[-0.02em] text-[var(--ink-strong)]">
-            <span className="text-[var(--accent)]">39</span>AREA
-            <span aria-hidden className="ml-1.5 align-[0.35em] text-[0.55em] text-miku-400">
-              ♪
-            </span>
-          </p>
-          <div className="min-w-0 flex-[1_1_18rem] pb-1">
-            <p className="text-[15.5px] leading-[1.65] font-bold break-keep text-[var(--ink-body)]">
-              하츠네 미쿠와 보컬로이드를 사랑하는 마음으로 만든 팬 프로젝트입니다. 소식과 이벤트를 함께
-              정리하고 전합니다.
-            </p>
-            <p className="mt-2 flex flex-wrap gap-x-5 gap-y-1.5 text-[12.5px] font-bold tabular-nums text-[var(--muted-strong)]">
-              <span>
-                <b className="font-black text-[var(--accent)]">{String(teamMembers.length).padStart(2, '0')}</b> MEMBER
-              </span>
-              {teamMembers.slice(0, 3).map((member, index) => (
-                <span key={member.name} className="inline-flex items-center gap-[0.4375rem]">
-                  <i
-                    aria-hidden
-                    className="h-[7px] w-[7px] flex-none rounded-full"
-                    style={{ backgroundColor: MEMBER_COLORS[index] }}
-                  />
-                  {member.roleLabel}
-                </span>
-              ))}
-              {teamMembers.length < 3 && (
-                <span className="inline-flex items-center gap-[0.4375rem]">
-                  <i aria-hidden className="h-[7px] w-[7px] flex-none rounded-full bg-miku-pink" />
-                  에디터 모집 중단
-                </span>
-              )}
-            </p>
-          </div>
+          <AboutSectionHead no="02" word="Team" title="팀 소개" description={`39AREA · ${String(teamMembers.length).padStart(2, '0')} MEMBER`} />
         </div>
 
         <TeamMembers members={teamMembers} />

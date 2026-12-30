@@ -1,13 +1,37 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, ExternalLink, Heart, UserPlus } from "lucide-react";
+import { ChevronDown, ExternalLink, UserPlus } from "lucide-react";
 import type { TeamMember } from "@/services/teamMemberService";
 
-const MEMBER_COLORS = ["#39c5bb", "#f2c94c", "#ff7aa8"] as const;
 const VISIBLE_COUNT = 3;
 
-function MemberAvatar({ member, color }: { member: TeamMember; color: string }) {
+/** 좋아하는 보컬로이드 칩의 캐릭터 컬러 점. 모르는 이름은 미쿠 민트. */
+const VOCALOID_COLORS: Record<string, string> = {
+  "하츠네 미쿠": "#39c5bb",
+  미쿠: "#39c5bb",
+  "카가미네 린": "#f2c94c",
+  린: "#f2c94c",
+  "카가미네 렌": "#f5a623",
+  렌: "#f5a623",
+  "메구리네 루카": "#ff7aa8",
+  루카: "#ff7aa8",
+  카이토: "#3366cc",
+  메이코: "#d93636",
+  구미: "#7ac74f",
+  GUMI: "#7ac74f",
+  시유: "#f39c12",
+  SeeU: "#f39c12",
+  유키미쿠: "#a8d8ea",
+  아다치레이: "#e63946",
+  "아다치 레이": "#e63946",
+};
+
+function vocaloidColor(name: string) {
+  return VOCALOID_COLORS[name.trim()] ?? "#39c5bb";
+}
+
+function MemberAvatar({ member }: { member: TeamMember }) {
   const [failed, setFailed] = useState(false);
   if (member.image && !failed) {
     return (
@@ -17,78 +41,88 @@ function MemberAvatar({ member, color }: { member: TeamMember; color: string }) 
         alt=""
         referrerPolicy="no-referrer"
         onError={() => setFailed(true)}
-        className="h-[4.25rem] w-[4.25rem] rounded-full border-[1.5px] border-[var(--line)] object-cover md:h-[4.75rem] md:w-[4.75rem]"
+        className="h-14 w-14 flex-none rounded-full border-[1.5px] border-[var(--line)] object-cover"
       />
     );
   }
   return (
     <span
       aria-hidden
-      className="flex h-[4.25rem] w-[4.25rem] items-center justify-center rounded-full text-[28px] font-black text-white md:h-[4.75rem] md:w-[4.75rem]"
-      style={{ backgroundColor: color }}
+      className="flex h-14 w-14 flex-none items-center justify-center rounded-full bg-[#39c5bb] text-[22px] font-black text-white"
     >
       {member.name.charAt(0).toUpperCase()}
     </span>
   );
 }
 
-function MemberCard({ member, index }: { member: TeamMember; index: number }) {
-  const color = MEMBER_COLORS[index % MEMBER_COLORS.length];
+/** 티켓 스텁: 왼쪽 민트 영역에 번호와 세로 39AREA. */
+function TicketStub({ index, muted = false }: { index: number; muted?: boolean }) {
   return (
-    <li className="relative flex flex-col rounded-2xl border-[1.5px] border-[var(--line)] bg-[var(--card)] px-[1.375rem] pt-[1.625rem] pb-[1.375rem] transition-[transform,border-color] duration-[180ms] hover:-translate-y-[3px] hover:border-[var(--border-hover)] md:px-[1.625rem] md:pt-[1.875rem] md:pb-6">
-      <div className="mb-[1.375rem] flex items-center justify-between gap-4">
-        <span aria-hidden className="text-[13px] font-black tracking-[0.04em] tabular-nums text-[var(--accent)]">
-          {String(index + 1).padStart(2, "0")}
-        </span>
-        <span aria-hidden className="text-[11.5px] font-black tracking-[0.14em] text-[var(--muted-faint)]">
-          39AREA
-        </span>
-      </div>
+    <div
+      aria-hidden
+      className={`relative flex w-14 flex-none flex-col items-center justify-between py-5 md:w-16 ${
+        muted ? "bg-[var(--mint-chip)] text-[var(--muted-strong)]" : "bg-[#39c5bb] text-[#04211e]"
+      }`}
+    >
+      <span className="text-[15px] font-black tracking-[0.04em] tabular-nums">
+        {String(index + 1).padStart(2, "0")}
+      </span>
+      <span className="text-[11px] font-black tracking-[0.32em] [writing-mode:vertical-rl]">
+        39AREA
+      </span>
+      {/* 절취선 노치 */}
+      <span className="absolute -top-[9px] -right-[9px] h-[18px] w-[18px] rounded-full bg-[var(--bg)]" />
+      <span className="absolute -right-[9px] -bottom-[9px] h-[18px] w-[18px] rounded-full bg-[var(--bg)]" />
+    </div>
+  );
+}
 
-      <div className="mb-5">
-        <MemberAvatar member={member} color={color} />
-      </div>
-      <h3 className="text-[21px] font-black tracking-[-0.01em] break-keep text-[var(--ink-strong)]">
-        {member.name}
-      </h3>
-      <p className="mt-2.5 inline-flex items-center gap-[0.4375rem] self-start text-[11px] font-black tracking-[0.08em] text-[var(--muted-strong)] uppercase">
-        <i aria-hidden className="h-[7px] w-[7px] flex-none rounded-full" style={{ backgroundColor: color }} />
-        {member.roleLabel}
-      </p>
+function MemberCard({ member, index }: { member: TeamMember; index: number }) {
+  return (
+    <li className="relative flex overflow-hidden rounded-2xl border-[1.5px] border-[var(--line)] bg-[var(--card)] transition-[transform,border-color] duration-[180ms] hover:-translate-y-[3px] hover:border-[var(--border-hover)]">
+      <TicketStub index={index} />
+      <div className="flex min-w-0 flex-1 flex-col border-l border-dashed border-[var(--line)] px-5 py-5 md:px-6">
+        <div className="flex items-center gap-3.5">
+          <MemberAvatar member={member} />
+          <h3 className="min-w-0 text-[20px] font-black tracking-[-0.01em] break-keep text-[var(--ink-strong)]">
+            {member.name}
+          </h3>
+        </div>
 
-      {member.bio && (
-        <blockquote className="mt-5 flex-1">
-          <span aria-hidden className="block h-[1.375rem] text-[2rem] leading-none font-black text-[var(--quote-mark)]">
-            &ldquo;
-          </span>
-          <p className="mt-1.5 text-[14.5px] leading-[1.8] break-keep whitespace-pre-line text-[var(--ink-body)]">
+        {member.bio && (
+          <p className="mt-4 flex-1 text-[14.5px] leading-[1.8] break-keep whitespace-pre-line text-[var(--ink-body)]">
             {member.bio}
           </p>
-        </blockquote>
-      )}
+        )}
 
-      {(member.favoriteVocaloid || member.snsUrl) && (
-        <div className="mt-[1.375rem] flex flex-wrap gap-2 border-t border-[var(--line)] pt-[1.375rem]">
-          {member.favoriteVocaloid && (
-            <span className="inline-flex min-h-[42px] items-center gap-[0.4375rem] rounded-full border-[1.5px] border-[var(--line)] bg-[var(--card)] px-[0.9375rem] text-[13px] font-bold text-[var(--ink-body)]">
-              <Heart size={15} aria-hidden style={{ color }} />
-              {member.favoriteVocaloid}
-            </span>
-          )}
-          {member.snsUrl && (
-            <a
-              href={member.snsUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={`${member.name} SNS 링크`}
-              className="inline-flex min-h-[42px] items-center gap-[0.4375rem] rounded-full border-[1.5px] border-[var(--line)] bg-[var(--card)] px-[0.9375rem] text-[13px] font-bold text-[var(--ink-body)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
-            >
-              <ExternalLink size={15} aria-hidden />
-              SNS
-            </a>
-          )}
-        </div>
-      )}
+        {(member.favoriteVocaloid || member.snsUrl) && (
+          <div className="mt-5 flex items-center justify-between gap-2 border-t border-dashed border-[var(--line)] pt-4">
+            {member.favoriteVocaloid ? (
+              <span className="inline-flex min-h-[38px] min-w-0 items-center gap-2 rounded-full border-[1.5px] border-[var(--line)] bg-[var(--card)] px-3.5 text-[13px] font-bold text-[var(--ink-body)]">
+                <i
+                  aria-hidden
+                  className="h-2 w-2 flex-none rounded-full"
+                  style={{ backgroundColor: vocaloidColor(member.favoriteVocaloid) }}
+                />
+                <span className="truncate">{member.favoriteVocaloid}</span>
+              </span>
+            ) : (
+              <span />
+            )}
+            {member.snsUrl && (
+              <a
+                href={member.snsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`${member.name} SNS 링크`}
+                className="flex h-[38px] w-[38px] flex-none items-center justify-center rounded-full border-[1.5px] border-[var(--line)] bg-[var(--card)] text-[var(--ink-body)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
+              >
+                <ExternalLink size={16} aria-hidden />
+              </a>
+            )}
+          </div>
+        )}
+      </div>
     </li>
   );
 }
@@ -96,44 +130,30 @@ function MemberCard({ member, index }: { member: TeamMember; index: number }) {
 /** 에디터 모집 중단 카드. 멤버가 3명 미만일 때만 표시된다. */
 function RecruitClosedCard({ index }: { index: number }) {
   return (
-    <li className="relative flex flex-col rounded-2xl border-[1.5px] border-dashed border-[var(--line-soft)] bg-[var(--card)] px-[1.375rem] pt-[1.625rem] pb-[1.375rem] md:px-[1.625rem] md:pt-[1.875rem] md:pb-6">
-      <div className="mb-[1.375rem] flex items-center justify-between gap-4">
-        <span aria-hidden className="text-[13px] font-black tracking-[0.04em] tabular-nums text-[var(--muted-strong)]">
-          {String(index + 1).padStart(2, "0")}
-        </span>
-        <span aria-hidden className="text-[11.5px] font-black tracking-[0.14em] text-[var(--muted-faint)]">
-          39AREA
-        </span>
-      </div>
-
-      <span
-        aria-hidden
-        className="mb-5 flex h-[4.25rem] w-[4.25rem] items-center justify-center rounded-full border-[1.5px] border-dashed border-[var(--line-soft)] text-[var(--muted-faint)] md:h-[4.75rem] md:w-[4.75rem]"
-      >
-        <UserPlus className="h-8 w-8" />
-      </span>
-      <h3 className="text-[21px] font-black tracking-[-0.01em] text-[var(--ink-strong)]">
-        에디터 모집 중단
-      </h3>
-      <p className="mt-2.5 inline-flex items-center gap-[0.4375rem] self-start text-[11px] font-black tracking-[0.08em] text-[var(--muted-strong)] uppercase">
-        <i aria-hidden className="h-[7px] w-[7px] flex-none rounded-full bg-miku-pink" />
-        Editor
-      </p>
-
-      <blockquote className="mt-5 flex-1">
-        <span aria-hidden className="block h-[1.375rem] text-[2rem] leading-none font-black text-[var(--quote-mark)]">
-          &ldquo;
-        </span>
-        <p className="mt-1.5 text-[14.5px] leading-[1.8] break-keep text-[var(--ink-body)]">
+    <li className="relative flex overflow-hidden rounded-2xl border-[1.5px] border-dashed border-[var(--line-soft)] bg-[var(--card)]">
+      <TicketStub index={index} muted />
+      <div className="flex min-w-0 flex-1 flex-col border-l border-dashed border-[var(--line)] px-5 py-5 md:px-6">
+        <div className="flex items-center gap-3.5">
+          <span
+            aria-hidden
+            className="flex h-14 w-14 flex-none items-center justify-center rounded-full border-[1.5px] border-dashed border-[var(--line-soft)] text-[var(--muted-faint)]"
+          >
+            <UserPlus className="h-6 w-6" />
+          </span>
+          <h3 className="text-[20px] font-black tracking-[-0.01em] break-keep text-[var(--ink-strong)]">
+            에디터 모집 중단
+          </h3>
+        </div>
+        <p className="mt-4 flex-1 text-[14.5px] leading-[1.8] break-keep text-[var(--ink-body)]">
           현재 에디터 모집은 중단된 상태입니다. 다시 열리면 이곳에서 안내하겠습니다.
         </p>
-      </blockquote>
+      </div>
     </li>
   );
 }
 
 /**
- * 소개 페이지 팀 멤버 카드 목록.
+ * 소개 페이지 팀 멤버 티켓 스텁 카드 목록.
  * 3장 초과 시 처음 3장만 보이고 더보기로 펼친다.
  * 에디터 모집 카드는 멤버 3명 미만일 때만 표시한다.
  */

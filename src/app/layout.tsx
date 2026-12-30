@@ -1,7 +1,12 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { cookies } from "next/headers";
 import "./globals.css";
 import { Header } from "@/components/Header";
+import {
+  HeaderMemberProfile,
+  HeaderProfilePlaceholder,
+} from "@/components/HeaderMemberProfile";
 import { Footer } from "@/components/Footer";
 import localFont from 'next/font/local'
 import { ScrollToTopButton } from '@/components/ScrollToTopButton';
@@ -134,11 +139,13 @@ export default async function RootLayout({
   // 푸터에 필요한 데이터 조회 (병렬 처리).
   // DB 장애 시에도 레이아웃 전체가 죽지 않도록 조회별로 실패를 격리해
   // 해당 영역만 빈 데이터로 렌더한다 (정적 페이지까지 에러로 떨어지는 것 방지).
-  // 세션 판정은 루트 레이아웃에서 하지 않는다 (감사 10).
-  // 예전에는 어드민 셸 표시 여부 때문에 모든 공개 페이지 요청마다
-  // 세션 조회가 돌고 next-auth 번들이 실렸다. 지금은 어드민 레이아웃이
-  // 권한이 있을 때만 사이트 크롬을 CSS로 감추는 스타일을 렌더하고,
-  // AuthProvider도 로그인 페이지로 옮겼다.
+  // 어드민 셸 표시 여부 같은 세션 판정은 루트 레이아웃에서 하지 않는다
+  // (감사 10). 어드민 레이아웃이 권한이 있을 때만 사이트 크롬을 CSS로
+  // 감추는 스타일을 렌더하고, AuthProvider도 로그인 페이지에 있다.
+  // 예외는 헤더 프로필 슬롯 하나뿐이다. 클라이언트에서 세션을 조회하면
+  // 프로필이 늦게 나타나, 서버 컴포넌트(HeaderMemberProfile)를 Suspense로
+  // 분리해 스트림에 실었다. 비로그인 요청은 쿠키 확인에서 끝나 DB 조회가
+  // 없고, 본문 렌더도 세션 조회를 기다리지 않는다.
   // 단, 테마 쿠키 SSR(다크 번쩍임 방지) 때문에 cookies()를 읽으므로
   // 페이지 자체는 여전히 동적 렌더링이다. 데이터는 unstable_cache로
   // 6시간 캐시되지만 HTML의 CDN 캐시는 테마 SSR을 포기해야 가능해
@@ -155,6 +162,12 @@ export default async function RootLayout({
   const themeCookie = cookieStore.get(THEME_COOKIE_NAME)?.value;
   const ssrDark = themeCookie === 'dark';
   const ssrThemeKnown = themeCookie === 'dark' || themeCookie === 'light';
+  // 세션 쿠키가 있을 때만 프로필 자리 표시자를 잡아 레이아웃 밀림을 막는다.
+  // (next-auth 기본 쿠키명, https에서는 __Secure- 접두사가 붙는다)
+  const hasSessionCookie = Boolean(
+    cookieStore.get('next-auth.session-token')?.value ||
+      cookieStore.get('__Secure-next-auth.session-token')?.value,
+  );
 
   return (
     <html
@@ -186,7 +199,19 @@ export default async function RootLayout({
               실제 보이는 높이보다 커서, 어드민 셸(min-h-dvh) 아래에 흰 영역이 남았다. */}
           <div className="relative flex min-h-dvh flex-col">
             <SkipLink />
-            <SiteChrome><Header /></SiteChrome>
+            <SiteChrome>
+              <Header
+                profileSlot={
+                  <Suspense
+                    fallback={
+                      hasSessionCookie ? <HeaderProfilePlaceholder /> : null
+                    }
+                  >
+                    <HeaderMemberProfile />
+                  </Suspense>
+                }
+              />
+            </SiteChrome>
             <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
               <PageShell>{children}</PageShell>
             </main>

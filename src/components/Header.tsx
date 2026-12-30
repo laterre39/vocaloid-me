@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Menu, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { EASE_OUT } from './motion';
@@ -20,7 +20,45 @@ const navItems = [
   { href: '/about', ko: '소개', en: 'About' },
 ];
 
-export function Header() {
+/**
+ * 헤더 프로필 아바타 링크 (클라이언트).
+ * 이름·이미지는 서버 컴포넌트(HeaderMemberProfile)가 세션에서 읽어
+ * props로 내려준다. 예전에는 클라이언트에서 /api/auth/session을 조회한
+ * 뒤에야 나타나 새로고침·이동 시 프로필이 늦게 보였다.
+ * 이미지 로드 실패 시에만 이니셜 원형으로 폴백한다.
+ */
+export function HeaderProfileLink({
+  name,
+  image,
+}: {
+  name: string;
+  image: string | null;
+}) {
+  const [imageFailed, setImageFailed] = useState<string | null>(null);
+  return (
+    <Link
+      href="/mypage"
+      aria-label="회원 정보"
+      title="회원 정보"
+      className="ml-0.5 grid h-9 w-9 flex-none place-items-center overflow-hidden rounded-full bg-miku-400 text-sm font-extrabold text-miku-ink transition-opacity hover:opacity-80"
+    >
+      {image && imageFailed !== image ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={image}
+          alt=""
+          referrerPolicy="no-referrer"
+          onError={() => setImageFailed(image)}
+          className="h-full w-full object-cover"
+        />
+      ) : (
+        (name.trim().slice(0, 1) || '?').toUpperCase()
+      )}
+    </Link>
+  );
+}
+
+export function Header({ profileSlot }: { profileSlot?: ReactNode }) {
   const pathname = usePathname();
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -28,38 +66,6 @@ export function Header() {
   // usePathname은 RSC 응답이 도착해야 바뀌어 밑줄이 한 단계 늦게 보였다.
   const [pendingHref, setPendingHref] = useState<string | null>(null);
   const [language, setLanguage] = useSiteLanguage();
-  // 로그인 상태일 때만 회원 정보 진입점을 보여준다. 세션은 클라이언트에서
-  // 한 번만 확인해 서버 렌더링·캐시에 영향을 주지 않는다.
-  const [member, setMember] = useState<{ name: string; image: string | null } | null>(null);
-  const [memberImageFailed, setMemberImageFailed] = useState<string | null>(null);
-
-  // 처음 한 번과, 회원 정보 페이지를 떠날 때만 다시 확인한다.
-  // (프로필을 바꾼 뒤 헤더 아바타가 옛 값으로 남지 않게 하되,
-  //  모든 페이지 이동마다 세션 DB 조회를 반복하지 않는다.)
-  const prevPathnameRef = useRef<string | null>(null);
-  useEffect(() => {
-    const prev = prevPathnameRef.current;
-    prevPathnameRef.current = pathname;
-    if (prev !== null && prev !== '/mypage') return;
-    let cancelled = false;
-    fetch('/api/auth/session')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (cancelled) return;
-        if (!data?.user) {
-          setMember(null);
-          return;
-        }
-        setMember({
-          name: data.user.name ?? '',
-          image: data.user.image ?? null,
-        });
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [pathname]);
 
   useEffect(() => {
     const handleScroll = () => setIsScrolled(window.scrollY > 10);
@@ -149,28 +155,8 @@ export function Header() {
         <div className="flex items-center gap-1 justify-self-end sm:gap-2">
           <LanguageToggle language={language} onChange={setLanguage} />
           <ThemeToggle />
-          {member && (
-            <Link
-              href="/mypage"
-              onClick={() => setPendingHref('/mypage')}
-              aria-label="회원 정보"
-              title="회원 정보"
-              className="ml-0.5 grid h-9 w-9 flex-none place-items-center overflow-hidden rounded-full bg-miku-400 text-sm font-extrabold text-miku-ink transition-opacity hover:opacity-80"
-            >
-              {member.image && memberImageFailed !== member.image ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={member.image}
-                  alt=""
-                  referrerPolicy="no-referrer"
-                  onError={() => setMemberImageFailed(member.image)}
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                (member.name.trim().slice(0, 1) || '?').toUpperCase()
-              )}
-            </Link>
-          )}
+          {/* 로그인 프로필: 루트 레이아웃이 서버 컴포넌트 슬롯으로 넣어준다 */}
+          {profileSlot}
           <button
             type="button"
             onClick={() => setIsMenuOpen((prev) => !prev)}

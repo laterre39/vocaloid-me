@@ -4,7 +4,7 @@
  * 어드민 셸 — 목업 구조 이식:
  * 왼쪽 사이드바(그룹·개수 배지·하단 프로필 행) + 상단바(사이트 보기·테마·로그아웃).
  * 모바일(820px 이하)에서는 사이드바가 상단 가로 스크롤 칩 메뉴로 접히고,
- * 사이트 보기·테마·프로필 칩이 상단 헤더에 모인다(로그아웃 없음).
+ * 사이트 보기·테마·프로필 칩은 헤더가 아닌 메뉴와 본문 사이 행에 둔다(로그아웃 없음).
  */
 
 import { useEffect, useRef, type ReactNode } from "react";
@@ -68,7 +68,7 @@ export interface AdminShellUser {
   providerLabel?: string;
 }
 
-/** 사이트 보기 링크. PC 상단바에서는 라벨까지, 모바일 헤더에서는 아이콘만. */
+/** 사이트 보기 링크. PC 상단바에서는 라벨까지, 모바일 메뉴 아래 행에서는 아이콘만. */
 function SiteViewLink({ iconOnly = false }: { iconOnly?: boolean }) {
   return (
     <Link
@@ -90,7 +90,7 @@ function SiteViewLink({ iconOnly = false }: { iconOnly?: boolean }) {
 }
 
 /** 어드민 본문 상단바 (PC 전용): 사이트 보기 → 다크모드 → 로그아웃 순.
- * 모바일에서는 사이트 보기·다크모드·프로필 칩을 사이드바 상단 헤더에 모으고,
+ * 모바일에서는 사이트 보기·다크모드·프로필 칩을 메뉴와 본문 사이 행에 두고,
  * 로그아웃은 프로필 칩으로 들어가는 회원 정보 페이지 안에만 둔다. */
 export function AdminTopBar({ showLogout = true }: { showLogout?: boolean } = {}) {
   return (
@@ -169,26 +169,6 @@ export function AdminShell({
             </b>
             <span className="block truncate text-xs text-[var(--muted)]">{user.roleLabel}</span>
           </div>
-          {/* 모바일: 사이트 보기 → 다크 토글 → 프로필 칩 순으로 한곳에 모은다.
-              로그아웃은 넣지 않는다(회원 정보 페이지 안에만). */}
-          <span className="ml-auto flex-none min-[821px]:hidden">
-            <SiteViewLink iconOnly />
-          </span>
-          <span className="flex-none min-[821px]:hidden">
-            <ThemeToggle variant="square" />
-          </span>
-          <Link
-            href="/admin/mypage"
-            title="회원 정보 수정"
-            aria-label={`${user.name} 회원 정보 수정`}
-            className="flex min-w-0 max-w-[34%] flex-none items-center gap-1.5 rounded-full border-[1.5px] border-[var(--line)] bg-[var(--card)] py-1 pl-1 pr-1.5 transition-colors hover:border-miku-400 hover:bg-[var(--hover-surface)] min-[821px]:hidden"
-          >
-            <MemberAvatar name={user.name} image={user.image ?? null} size={30} />
-            <span className="min-w-0 truncate text-[13px] font-bold text-[var(--ink)]">
-              {user.name}
-            </span>
-            <ChevronRight className="h-4 w-4 flex-none text-[var(--muted)]" aria-hidden />
-          </Link>
         </div>
 
         <nav
@@ -252,6 +232,30 @@ export function AdminShell({
             );
           })}
         </nav>
+
+        {/* 모바일: 메뉴와 본문 사이 행. 헤더에 넣으면 로고·브랜드와 겹쳐 잘리므로
+            프로필 칩(남는 너비 사용) → 사이트 보기 → 다크 토글 순으로 여기 둔다.
+            로그아웃은 넣지 않는다(회원 정보 페이지 안에만). */}
+        <div className="mt-2 flex min-w-0 items-center gap-2 min-[821px]:hidden">
+          <Link
+            href="/admin/mypage"
+            title="회원 정보 수정"
+            aria-label={`${user.name} 회원 정보 수정`}
+            className="flex min-w-0 flex-1 items-center gap-2 rounded-full border-[1.5px] border-[var(--line)] bg-[var(--card)] py-1 pl-1 pr-2 transition-colors hover:border-miku-400 hover:bg-[var(--hover-surface)]"
+          >
+            <MemberAvatar name={user.name} image={user.image ?? null} size={30} />
+            <span className="min-w-0 flex-1 truncate text-[13px] font-bold text-[var(--ink)]">
+              {user.name}
+            </span>
+            <ChevronRight className="h-4 w-4 flex-none text-[var(--muted)]" aria-hidden />
+          </Link>
+          <span className="flex-none">
+            <SiteViewLink iconOnly />
+          </span>
+          <span className="flex-none">
+            <ThemeToggle variant="square" />
+          </span>
+        </div>
 
         <div className="mt-auto hidden border-t border-[var(--line)] pt-3 min-[821px]:block">
           <Link

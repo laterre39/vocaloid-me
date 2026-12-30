@@ -13,6 +13,8 @@ export interface MemberProfile {
   image: string | null;
   roleLabel: string;
   bio: string;
+  favoriteVocaloid: string;
+  snsUrl: string;
 }
 
 /** 이니셜 원형 아바타. 이미지가 있으면 이미지를, 없으면 이름 첫 글자를 보여준다. */
@@ -55,6 +57,10 @@ export function MemberProfileClient({ profile }: { profile: MemberProfile }) {
   const [name, setName] = useState(profile.name);
   const [image, setImage] = useState<string | null>(profile.image);
   const [bio, setBio] = useState(profile.bio);
+  const [favoriteVocaloid, setFavoriteVocaloid] = useState(
+    profile.favoriteVocaloid,
+  );
+  const [snsUrl, setSnsUrl] = useState(profile.snsUrl);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(
     null,
@@ -68,11 +74,17 @@ export function MemberProfileClient({ profile }: { profile: MemberProfile }) {
       const res = await fetch("/api/me", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, image, bio }),
+        body: JSON.stringify({ name, image, bio, favoriteVocaloid, snsUrl }),
       });
       const data = (await res.json().catch(() => null)) as {
         error?: string;
-        user?: { name: string | null; image: string | null; bio?: string | null };
+        user?: {
+          name: string | null;
+          image: string | null;
+          bio?: string | null;
+          favorite_vocaloid?: string | null;
+          sns_url?: string | null;
+        };
       } | null;
       if (!res.ok) {
         setMessage({
@@ -85,6 +97,8 @@ export function MemberProfileClient({ profile }: { profile: MemberProfile }) {
         setName(data.user.name ?? name);
         setImage(data.user.image);
         setBio(data.user.bio ?? "");
+        setFavoriteVocaloid(data.user.favorite_vocaloid ?? "");
+        setSnsUrl(data.user.sns_url ?? "");
       }
       setMessage({ ok: true, text: "회원 정보를 저장했습니다." });
       router.refresh();
@@ -147,6 +161,27 @@ export function MemberProfileClient({ profile }: { profile: MemberProfile }) {
             <span className="text-right text-xs font-medium text-[var(--muted)]">
               {bio.length} / 500
             </span>
+          </label>
+          <label className="grid gap-1.5 text-sm font-bold text-[var(--ink)]">
+            좋아하는 보컬로이드
+            <input
+              value={favoriteVocaloid}
+              maxLength={100}
+              onChange={(e) => setFavoriteVocaloid(e.target.value)}
+              placeholder="예: 하츠네 미쿠"
+              className="admin-input"
+            />
+          </label>
+          <label className="grid gap-1.5 text-sm font-bold text-[var(--ink)]">
+            SNS 링크
+            <input
+              value={snsUrl}
+              maxLength={2048}
+              inputMode="url"
+              onChange={(e) => setSnsUrl(e.target.value)}
+              placeholder="예: x.com/username"
+              className="admin-input"
+            />
           </label>
           <div className="grid gap-1.5 text-sm font-bold text-[var(--ink)]">
             프로필 이미지

@@ -294,7 +294,7 @@ export function AdminShell({
         </div>
       </aside>
 
-      <div id="admin-main-content" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[1180px] px-4 pb-14 pt-5 outline-none min-[821px]:px-8 min-[821px]:pb-16 min-[821px]:pt-[26px]">
+      <div id="admin-main-content" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[1180px] px-4 pb-8 pt-5 outline-none min-[821px]:px-8 min-[821px]:pb-10 min-[821px]:pt-[26px]">
         <AdminTopBar showLogout={showLogout} />
         {children}
       </div>

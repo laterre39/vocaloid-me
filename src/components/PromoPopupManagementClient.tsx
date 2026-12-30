@@ -345,10 +345,20 @@ export default function PromoPopupManagementClient({
           <AdminEmpty message="등록된 홍보 팝업이 없습니다" searching={list.isFiltered} />
         ) : (
           <>
-          <table className="admin-table">
+          <table className="admin-table min-w-[800px] table-fixed">
+            <colgroup>
+              <col className="w-10" />
+              <col />
+              <col className="w-16" />
+              <col className="w-24" />
+              <col className="w-[148px]" />
+              <col className="w-[84px]" />
+              <col className="w-14" />
+              <col className="w-[116px]" />
+            </colgroup>
             <thead>
               <tr>
-                <th className="w-12">
+                <th>
                   <AdminSelectAllCheckbox
                     checked={isAllSelected}
                     indeterminate={isSomeSelected}
@@ -391,10 +401,10 @@ export default function PromoPopupManagementClient({
                             className="h-12 w-[72px] flex-none rounded-[8px] border border-[var(--line)] object-cover"
                           />
                         )}
-                        <div className="min-w-0">
+                        <div className="min-w-0 flex-1">
                           <b className="block truncate font-bold">{popup.title}</b>
                           {popup.description && (
-                            <span className="block truncate text-xs text-[var(--muted)] min-[821px]:max-w-[320px]">
+                            <span className="block truncate text-xs text-[var(--muted)]">
                               {popup.description}
                             </span>
                           )}
@@ -405,7 +415,7 @@ export default function PromoPopupManagementClient({
                       <AdminBadge tone={status.tone}>{status.label}</AdminBadge>
                     </td>
                     <td>{popup.display_scope === "home" ? "메인만" : "전체 페이지"}</td>
-                    <td className="whitespace-nowrap text-[13px]">{formatPeriod(popup)}</td>
+                    <td className="text-[13px] leading-snug">{formatPeriod(popup)}</td>
                     <td className="font-mono">{popup.priority}</td>
                     <td>
                       <AdminSwitch

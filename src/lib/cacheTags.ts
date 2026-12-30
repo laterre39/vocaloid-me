@@ -16,6 +16,7 @@ export const ALL_CACHE_TAGS = [
   "voca-promo-popups",
   "voca-communities",
   "voca-sites",
+  "voca-classics",
   "voca-ranking-snapshot",
   // 외부 API 메타데이터
   "playlist-tracks",

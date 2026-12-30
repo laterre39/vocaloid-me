@@ -6,6 +6,7 @@ import FeaturedPlaylists from '@/components/FeaturedPlaylists';
 import Pagination from '@/components/Pagination';
 import { PageHeader } from '@/components/PageHeader';
 import { ListTransition } from '@/components/motion';
+import { SortToggle, parseSortParam, type ListSort } from '@/components/SortToggle';
 import { VocaPlaylist } from '@/services/playlistService';
 import {
   parsePageParam,
@@ -38,15 +39,23 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
   const [currentPage, setCurrentPage] = useState(() =>
     parsePageParam(initialParams.get('page')),
   );
-  useUrlChangeEffect(onUrlChange, (params) =>
-    setCurrentPage(parsePageParam(params.get('page'))),
+  const [sort, setSort] = useState<ListSort>(() =>
+    parseSortParam(initialParams.get('sort')),
   );
+  useUrlChangeEffect(onUrlChange, (params) => {
+    setCurrentPage(parsePageParam(params.get('page')));
+    setSort(parseSortParam(params.get('sort')));
+  });
   const [targetPlaylistId, setTargetPlaylistId] = useState<string | null>(null);
   const highlightTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const sliderPlaylists = playlists.filter((p) => p.isSlider).slice(0, 3);
+  // 전체 목록은 등록 순서 기준 정렬 (기본 최신순). 추천 플리는 기존 순서 유지.
+  const sortedPlaylists = [...playlists].sort((a, b) =>
+    sort === 'new' ? b.sortId - a.sortId : a.sortId - b.sortId,
+  );
 
-  const totalPages = Math.max(1, Math.ceil(playlists.length / ITEMS_PER_PAGE));
+  const totalPages = Math.max(1, Math.ceil(sortedPlaylists.length / ITEMS_PER_PAGE));
   // 범위 밖 ?page=로 들어와도 빈 목록이 되지 않게 표시 페이지를 클램프하고,
   // URL도 replace로 맞춘다 (해시는 딥링크 처리 전이라 그대로 둔다).
   const effectivePage = Math.min(Math.max(currentPage, 1), totalPages);
@@ -58,7 +67,7 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
       );
     }
   }, [currentPage, effectivePage, updateParams]);
-  const paginatedPlaylists = playlists.slice(
+  const paginatedPlaylists = sortedPlaylists.slice(
     (effectivePage - 1) * ITEMS_PER_PAGE,
     effectivePage * ITEMS_PER_PAGE,
   );
@@ -87,9 +96,20 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
     );
   };
 
+  const handleSortChange = (nextSort: ListSort) => {
+    if (nextSort === sort) return;
+    setSort(nextSort);
+    setCurrentPage(1);
+    updateParams(
+      { sort: nextSort === 'old' ? 'old' : null, page: null },
+      'push',
+      { clearHash: true },
+    );
+  };
+
   // 추천 카드의 '플레이리스트 보기' → 전체 목록의 해당 카드로 이동
   const handleMoveToPlaylist = (playlistId: string, platform: string) => {
-    const index = playlists.findIndex(
+    const index = sortedPlaylists.findIndex(
       (p) => p.id === playlistId && p.platform === platform,
     );
     if (index === -1) return;
@@ -107,7 +127,7 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
   useEffect(() => {
     const hash = window.location.hash.slice(1);
     if (!hash.startsWith('playlist-')) return;
-    const index = playlists.findIndex(
+    const index = sortedPlaylists.findIndex(
       (p) => `playlist-${p.platform}-${p.id}` === hash,
     );
     if (index === -1) return;
@@ -184,8 +204,18 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
           </p>
         ) : (
           <>
+            <div className="mb-5 flex items-center justify-between gap-3 sm:mb-6">
+              <span className="text-sm font-bold text-[var(--muted)]">
+                총 {sortedPlaylists.length}개
+              </span>
+              <SortToggle
+                value={sort}
+                onChange={handleSortChange}
+                ariaLabel="보카로 플리 정렬"
+              />
+            </div>
             <ListTransition
-              transitionKey={effectivePage}
+              transitionKey={`${sort}-${effectivePage}`}
               className="flex flex-col gap-6 sm:gap-8"
             >
               {paginatedPlaylists.map((playlist, index) => (

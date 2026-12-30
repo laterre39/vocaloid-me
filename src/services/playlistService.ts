@@ -9,6 +9,7 @@ export interface VocaPlaylist {
   description?: string;
   creator?: string;
   isSlider: boolean;
+  sortId: number; // 내부 등록 순서 (최신순/오래된순 정렬 기준)
 }
 
 export const getVocaPlaylists = unstable_cache(
@@ -30,9 +31,10 @@ export const getVocaPlaylists = unstable_cache(
       description: pl.description || undefined,
       creator: pl.creator || undefined,
       isSlider: pl.is_slider,
+      sortId: pl.id,
     }));
   },
-  ['voca-playlists-list-youtube-only-v2'],
+  ['voca-playlists-list-youtube-only-v3'],
   { 
     revalidate: 21600,
     tags: ['voca-playlists']

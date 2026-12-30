@@ -345,16 +345,18 @@ export default function PromoPopupManagementClient({
           <AdminEmpty message="등록된 홍보 팝업이 없습니다" searching={list.isFiltered} />
         ) : (
           <>
-          <table className="admin-table min-w-[800px] table-fixed">
+          <table className="admin-table min-w-[880px] table-fixed">
+            {/* 셀 좌우 패딩(px-4=32px) 포함 너비. 토글 44px·관리 버튼 2개가
+                패딩을 뺀 칸보다 넓으면 옆 칸과 겹치므로 넉넉히 잡는다. */}
             <colgroup>
-              <col className="w-10" />
+              <col className="w-[52px]" />
               <col />
-              <col className="w-16" />
-              <col className="w-24" />
-              <col className="w-[148px]" />
-              <col className="w-[84px]" />
-              <col className="w-14" />
-              <col className="w-[116px]" />
+              <col className="w-[92px]" />
+              <col className="w-[100px]" />
+              <col className="w-[140px]" />
+              <col className="w-[80px]" />
+              <col className="w-[80px]" />
+              <col className="w-[144px]" />
             </colgroup>
             <thead>
               <tr>
@@ -414,7 +416,7 @@ export default function PromoPopupManagementClient({
                     <td>
                       <AdminBadge tone={status.tone}>{status.label}</AdminBadge>
                     </td>
-                    <td>{popup.display_scope === "home" ? "메인만" : "전체 페이지"}</td>
+                    <td className="whitespace-nowrap">{popup.display_scope === "home" ? "메인만" : "전체 페이지"}</td>
                     <td className="text-[13px] leading-snug">{formatPeriod(popup)}</td>
                     <td className="font-mono">{popup.priority}</td>
                     <td>

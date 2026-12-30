@@ -68,8 +68,8 @@ export interface AdminShellUser {
   providerLabel?: string;
 }
 
-/** 사이트 보기 링크. PC 상단바에서는 라벨까지, 모바일 메뉴 아래 행에서는 아이콘만. */
-function SiteViewLink({ iconOnly = false }: { iconOnly?: boolean }) {
+/** 사이트 보기 링크. PC 상단바·모바일 메뉴 아래 행 모두 아이콘+라벨. */
+function SiteViewLink() {
   return (
     <Link
       href="/"
@@ -77,14 +77,10 @@ function SiteViewLink({ iconOnly = false }: { iconOnly?: boolean }) {
       rel="noopener"
       title="사이트 보기"
       aria-label="사이트 보기"
-      className={
-        iconOnly
-          ? "inline-flex h-10 w-10 flex-none items-center justify-center rounded-[10px] border-[1.5px] border-[var(--line)] bg-[var(--card)] text-[var(--ink)] transition-colors hover:border-miku-400 hover:text-[var(--accent)]"
-          : "inline-flex min-h-10 items-center gap-1.5 rounded-[10px] border-[1.5px] border-[var(--line)] bg-[var(--card)] px-3.5 text-[13.5px] font-semibold text-[var(--ink)] transition-colors hover:border-miku-400"
-      }
+      className="inline-flex min-h-10 flex-none items-center gap-1.5 whitespace-nowrap rounded-[10px] border-[1.5px] border-[var(--line)] bg-[var(--card)] px-2.5 text-[13px] font-semibold text-[var(--ink)] transition-colors hover:border-miku-400 hover:text-[var(--accent)]"
     >
       <ExternalLink className="h-4 w-4" aria-hidden />
-      {!iconOnly && <span>사이트 보기</span>}
+      <span>사이트 보기</span>
     </Link>
   );
 }
@@ -97,15 +93,15 @@ export function AdminTopBar({ showLogout = true }: { showLogout?: boolean } = {}
     <div className="mb-[22px] hidden items-center gap-3 min-[821px]:flex">
       <div className="flex-1" />
       <SiteViewLink />
-      <ThemeToggle variant="square" />
+      <ThemeToggle variant="square" showLabel />
       {showLogout && (
         <LogoutButton
           ariaLabel="로그아웃"
           title="로그아웃"
           iconSize={17}
-          className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-[10px] border-[1.5px] border-[var(--line)] bg-[var(--card)] text-[var(--ink)] transition-colors hover:border-[var(--danger)]/40 hover:text-[var(--danger-ink)]"
+          className="inline-flex h-10 flex-none items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] border-[1.5px] border-[var(--line)] bg-[var(--card)] px-2.5 text-[13px] font-semibold text-[var(--ink)] transition-colors hover:border-[var(--danger)]/40 hover:text-[var(--danger-ink)]"
         >
-          <span className="sr-only">로그아웃</span>
+          <span>로그아웃</span>
         </LogoutButton>
       )}
     </div>
@@ -237,18 +233,14 @@ export function AdminShell({
             사이트 보기 → 다크 토글 → 프로필 캡슐 순으로 여기 둔다.
             캡슐은 닉네임 길이에 맞는 너비까지만(상한+말줄임) 늘어난다.
             로그아웃은 넣지 않는다(회원 정보 페이지 안에만). */}
-        <div className="mt-2 flex min-w-0 items-center gap-2 min-[821px]:hidden">
-          <span className="flex-none">
-            <SiteViewLink iconOnly />
-          </span>
-          <span className="flex-none">
-            <ThemeToggle variant="square" />
-          </span>
+        <div className="mt-2 flex min-w-0 items-center justify-end gap-2 min-[821px]:hidden">
+          <SiteViewLink />
+          <ThemeToggle variant="square" showLabel />
           <Link
             href="/admin/mypage"
             title="회원 정보 수정"
             aria-label={`${user.name} 회원 정보 수정`}
-            className="flex min-w-0 max-w-[min(240px,calc(100vw-140px))] items-center gap-2 rounded-full border-[1.5px] border-[var(--line)] bg-[var(--card)] py-1 pl-1 pr-2.5 transition-colors hover:border-miku-400 hover:bg-[var(--hover-surface)]"
+            className="flex min-w-0 max-w-[180px] items-center gap-2 rounded-full border-[1.5px] border-[var(--line)] bg-[var(--card)] py-1 pl-1 pr-2.5 transition-colors hover:border-miku-400 hover:bg-[var(--hover-surface)]"
           >
             <MemberAvatar name={user.name} image={user.image ?? null} size={30} />
             <span className="min-w-0 truncate text-[13px] font-bold text-[var(--ink)]">

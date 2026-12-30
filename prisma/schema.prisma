@@ -131,6 +131,7 @@ model User {
   email         String?   @unique
   emailVerified DateTime?
   image         String?
+  bio           String? // 소개글 (회원 정보에서 수정, 소개 페이지에서 표시 예정)
   role          String    @default("USER") // USER, ADMIN, STAFF
   permissions   String[]  @default([]) // STAFF 기능별 권한 (ADMIN은 전권)
   accounts      Account[]

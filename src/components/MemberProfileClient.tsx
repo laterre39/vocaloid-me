@@ -12,6 +12,7 @@ export interface MemberProfile {
   email: string;
   image: string | null;
   roleLabel: string;
+  bio: string;
 }
 
 /** 이니셜 원형 아바타. 이미지가 있으면 이미지를, 없으면 이름 첫 글자를 보여준다. */
@@ -53,6 +54,7 @@ export function MemberProfileClient({ profile }: { profile: MemberProfile }) {
   const router = useRouter();
   const [name, setName] = useState(profile.name);
   const [image, setImage] = useState<string | null>(profile.image);
+  const [bio, setBio] = useState(profile.bio);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(
     null,
@@ -66,11 +68,11 @@ export function MemberProfileClient({ profile }: { profile: MemberProfile }) {
       const res = await fetch("/api/me", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, image }),
+        body: JSON.stringify({ name, image, bio }),
       });
       const data = (await res.json().catch(() => null)) as {
         error?: string;
-        user?: { name: string | null; image: string | null };
+        user?: { name: string | null; image: string | null; bio?: string | null };
       } | null;
       if (!res.ok) {
         setMessage({
@@ -82,6 +84,7 @@ export function MemberProfileClient({ profile }: { profile: MemberProfile }) {
       if (data?.user) {
         setName(data.user.name ?? name);
         setImage(data.user.image);
+        setBio(data.user.bio ?? "");
       }
       setMessage({ ok: true, text: "회원 정보를 저장했습니다." });
       router.refresh();
@@ -130,6 +133,20 @@ export function MemberProfileClient({ profile }: { profile: MemberProfile }) {
               disabled
               className="admin-input bg-[var(--surface)] text-[var(--muted)]"
             />
+          </label>
+          <label className="grid gap-1.5 text-sm font-bold text-[var(--ink)]">
+            소개글
+            <textarea
+              value={bio}
+              maxLength={500}
+              rows={4}
+              onChange={(e) => setBio(e.target.value)}
+              placeholder="자신을 소개해 주세요."
+              className="admin-input h-auto resize-y py-2.5 leading-relaxed"
+            />
+            <span className="text-right text-xs font-medium text-[var(--muted)]">
+              {bio.length} / 500
+            </span>
           </label>
           <div className="grid gap-1.5 text-sm font-bold text-[var(--ink)]">
             프로필 이미지

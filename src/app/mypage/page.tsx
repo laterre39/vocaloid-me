@@ -24,10 +24,19 @@ export default async function MyPage() {
     redirect("/auth/signin?callbackUrl=/mypage");
   }
 
-  const user = await prisma.user.findUnique({
-    where: { id: session.user.id },
-    select: { name: true, email: true, image: true, role: true },
-  });
+  // bio 컬럼 SQL 실행 전에도 페이지가 깨지지 않게 폴백한다.
+  const user = await prisma.user
+    .findUnique({
+      where: { id: session.user.id },
+      select: { name: true, email: true, image: true, role: true, bio: true },
+    })
+    .catch(async () => {
+      const fallback = await prisma.user.findUnique({
+        where: { id: session.user.id },
+        select: { name: true, email: true, image: true, role: true },
+      });
+      return fallback ? { ...fallback, bio: null } : null;
+    });
   if (!user) {
     redirect("/auth/signin?callbackUrl=/mypage");
   }
@@ -45,6 +54,7 @@ export default async function MyPage() {
           email: user.email ?? "",
           image: user.image,
           roleLabel: ROLE_LABELS[user.role] ?? "일반 회원",
+          bio: user.bio ?? "",
         }}
       />
     </div>

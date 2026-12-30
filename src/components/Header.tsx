@@ -133,23 +133,10 @@ export function Header() {
           </ul>
         </nav>
 
-        {/* 우측: 언어 + 다크 토글 (+ 모바일 햄버거) + 프로필(맨 끝) */}
+        {/* 우측: 언어 + 다크 토글 + 프로필 + 모바일 햄버거(맨 끝, 데스크톱은 프로필이 맨 끝) */}
         <div className="flex items-center gap-1 justify-self-end sm:gap-2">
           <LanguageToggle language={language} onChange={setLanguage} />
           <ThemeToggle />
-          <button
-            type="button"
-            onClick={() => setIsMenuOpen((prev) => !prev)}
-            aria-label={isMenuOpen ? '메뉴 닫기' : '메뉴 열기'}
-            aria-expanded={isMenuOpen}
-            className="flex h-11 w-11 items-center justify-center rounded-full border-[1.5px] border-[var(--line)] text-[var(--ink-body)] transition-colors hover:border-miku-400 hover:text-[var(--accent)] lg:hidden"
-          >
-            {isMenuOpen ? (
-              <X className="h-5 w-5" aria-hidden />
-            ) : (
-              <Menu className="h-5 w-5" aria-hidden />
-            )}
-          </button>
           {member && (
             <Link
               href="/mypage"
@@ -166,6 +153,19 @@ export function Header() {
               )}
             </Link>
           )}
+          <button
+            type="button"
+            onClick={() => setIsMenuOpen((prev) => !prev)}
+            aria-label={isMenuOpen ? '메뉴 닫기' : '메뉴 열기'}
+            aria-expanded={isMenuOpen}
+            className="flex h-11 w-11 items-center justify-center rounded-full border-[1.5px] border-[var(--line)] text-[var(--ink-body)] transition-colors hover:border-miku-400 hover:text-[var(--accent)] lg:hidden"
+          >
+            {isMenuOpen ? (
+              <X className="h-5 w-5" aria-hidden />
+            ) : (
+              <Menu className="h-5 w-5" aria-hidden />
+            )}
+          </button>
         </div>
       </div>
 

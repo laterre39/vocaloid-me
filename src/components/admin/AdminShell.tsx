@@ -181,7 +181,7 @@ export function AdminShell({
             <b className="block truncate text-base leading-[1.2] tracking-[-0.02em] text-[var(--ink)]">
               Vocaloid.me
             </b>
-            <span className="block truncate text-xs text-[var(--muted)]">{user.roleLabel}</span>
+            <span className="hidden truncate text-xs text-[var(--muted)] min-[821px]:block">{user.roleLabel}</span>
           </div>
         </div>
 
@@ -258,11 +258,14 @@ export function AdminShell({
             href="/admin/mypage"
             title="회원 정보 수정"
             aria-label={`${user.name} 회원 정보 수정`}
-            className="flex min-w-0 max-w-[min(240px,calc(100vw-140px))] items-center gap-2 rounded-full border-[1.5px] border-[var(--line)] bg-[var(--card)] py-1 pl-1 pr-2.5 transition-colors hover:border-miku-400 hover:bg-[var(--hover-surface)]"
+            className="flex min-w-0 max-w-[min(280px,calc(100vw-140px))] items-center gap-2 rounded-full border-[1.5px] border-[var(--line)] bg-[var(--card)] py-1 pl-1 pr-2.5 transition-colors hover:border-miku-400 hover:bg-[var(--hover-surface)]"
           >
             <MemberAvatar name={user.name} image={user.image ?? null} size={30} />
             <span className="min-w-0 truncate text-[13px] font-bold text-[var(--ink)]">
               {user.name}
+            </span>
+            <span className="flex-none rounded-full bg-[var(--mint-chip)] px-2 py-0.5 text-[11px] font-extrabold text-[var(--accent)]">
+              {user.roleLabel}
             </span>
             <ChevronRight className="h-4 w-4 flex-none text-[var(--muted)]" aria-hidden />
           </Link>

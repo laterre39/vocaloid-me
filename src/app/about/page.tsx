@@ -5,7 +5,6 @@ import {
   Link as LinkIcon,
 } from 'lucide-react';
 import { FaFacebook, FaInstagram, FaXTwitter, FaGithub } from 'react-icons/fa6';
-import { SiNextdotjs, SiReact, SiTypescript, SiTailwindcss, SiVercel } from 'react-icons/si';
 import React from 'react';
 import { specialThanksList } from '@/data/specialThanksList';
 import { PageHeader } from '@/components/PageHeader';
@@ -50,14 +49,6 @@ const getSocialIcon = (type: string) => {
 
 
 
-/* 브랜드 타일은 라이트/다크 모두 같은 고정 배경을 써서 아이콘이 항상 보이게 한다. */
-const techStack = [
-  { name: 'Next.js', desc: 'React 프레임워크', tileClass: 'bg-black text-white', icon: <SiNextdotjs size={30} /> },
-  { name: 'React', desc: 'UI 라이브러리', tileClass: 'bg-[#20232a] text-[#61dafb]', icon: <SiReact size={30} /> },
-  { name: 'TypeScript', desc: '타입 안전성', tileClass: 'bg-[#3178c6] text-white', icon: <SiTypescript size={30} /> },
-  { name: 'Tailwind CSS', desc: '유틸리티 스타일링', tileClass: 'bg-[#0f172a] text-[#38bdf8]', icon: <SiTailwindcss size={30} /> },
-  { name: 'Vercel', desc: '배포와 호스팅', tileClass: 'bg-white text-black', icon: <SiVercel size={30} /> },
-];
 
 const projectDoes = [
   {
@@ -189,46 +180,11 @@ export default async function AboutPage() {
         </div>
       </section>
 
-      {/* 기술 스택: 민트 밴드(전체 너비) 위 카드 그리드 */}
-      <section
-        className="relative isolate mt-6 py-6 [clip-path:inset(0_-100vmax)] md:mt-8 md:py-8"
-        aria-labelledby="about-stack-title"
-      >
-        <div
-          aria-hidden
-          className="absolute inset-0 -z-10 border-y border-[var(--line)] bg-[var(--mint-tint)] shadow-[0_0_0_100vmax_var(--mint-tint)]"
-        />
-        <div id="about-stack-title">
-          <AboutSectionHead no="02" word="Stack" title="기술 스택" description="사이트를 만드는 도구들" />
-        </div>
-        <p className="mt-6 leading-relaxed break-keep text-[var(--muted-strong)]">
-          사용자 친화적인 인터페이스와 안정적인 정보 제공을 위해, 다음 기술들을 사용했습니다.
-        </p>
-        <ul className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
-          {techStack.map((tech) => (
-            <li
-              key={tech.name}
-              className="flex flex-col items-start gap-2.5 rounded-xl border-[1.5px] border-[var(--line-soft)] bg-[var(--card)] p-[1.125rem] text-[15px] font-extrabold text-[var(--ink-strong)] max-md:last:col-span-full"
-            >
-              <span
-                aria-hidden
-                className={`flex h-11 w-11 items-center justify-center overflow-hidden rounded-[10px] shadow-[inset_0_0_0_1px_var(--inset-line)] ${tech.tileClass}`}
-              >
-                {tech.icon}
-              </span>
-              <span>{tech.name}</span>
-              <span className="text-[12.5px] leading-[1.55] font-semibold break-keep text-[var(--muted-strong)]">
-                {tech.desc}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </section>
 
       {/* 팀 소개: 39AREA 워드마크 인트로 + 회원 정보 DB 멤버 카드 */}
-      <section className="pt-6 md:pt-8" aria-labelledby="about-team-title">
+      <section className="pt-12 md:pt-16" aria-labelledby="about-team-title">
         <div id="about-team-title">
-          <AboutSectionHead no="03" word="Team" title="팀 소개" description="팬심으로 만드는 사람들" />
+          <AboutSectionHead no="02" word="Team" title="팀 소개" description="팬심으로 만드는 사람들" />
         </div>
         <div className="mt-6 flex flex-wrap items-end gap-x-10 gap-y-3 md:mt-7">
           <p className="text-[clamp(2rem,5vw,2.75rem)] leading-none font-black tracking-[-0.02em] text-[var(--ink-strong)]">
@@ -272,7 +228,7 @@ export default async function AboutPage() {
       {/* 기여 및 피드백: 피아노롤 패널 + CTA 행 */}
       <section className="pt-12 md:pt-16" aria-labelledby="about-join-title">
         <div id="about-join-title">
-          <AboutSectionHead no="04" word="Join" title="기여 및 피드백" />
+          <AboutSectionHead no="03" word="Join" title="기여 및 피드백" />
         </div>
         <div
           className="mt-6 grid gap-6 rounded-2xl border-[1.5px] border-[var(--line-soft)] bg-[var(--panel-soft)] p-6 min-[900px]:grid-cols-[minmax(0,1fr)_auto] min-[900px]:items-center min-[900px]:gap-10 min-[900px]:p-9"
@@ -313,7 +269,7 @@ export default async function AboutPage() {
       {/* Special Thanks: 크레딧 롤 */}
       <section className="pt-12 md:pt-16" aria-labelledby="about-thanks-title">
         <div id="about-thanks-title">
-          <AboutSectionHead no="05" word="Thanks" title="Special Thanks" description="이 사이트를 가능하게 해주신 분들" />
+          <AboutSectionHead no="04" word="Thanks" title="Special Thanks" description="이 사이트를 가능하게 해주신 분들" />
         </div>
         <ul className="mt-2">
           {specialThanksList.map(({ name, contribution, links }, index) => (

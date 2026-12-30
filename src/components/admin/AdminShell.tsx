@@ -12,6 +12,7 @@ import { usePathname } from "next/navigation";
 import {
   Cake,
   Calendar,
+  ChevronRight,
   Disc3,
   ExternalLink,
   LayoutGrid,
@@ -31,6 +32,7 @@ import { EASE_OUT } from "@/components/motion";
 import { LogoMark } from "@/components/LogoMark";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import LogoutButton from "@/components/LogoutButton";
+import { MemberAvatar } from "@/components/MemberProfileClient";
 import { AdminToastViewport } from "@/components/admin/AdminToast";
 
 export interface AdminNavItem {
@@ -60,6 +62,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
 
 export interface AdminShellUser {
   name: string;
+  image?: string | null;
   roleLabel: string;
   providerLabel?: string;
 }
@@ -142,14 +145,27 @@ export function AdminShell({
   return (
     <div className="grid min-h-dvh grid-cols-[minmax(0,1fr)] content-start bg-[var(--surface)] min-[821px]:grid-cols-[248px_minmax(0,1fr)]">
       <aside className="flex min-w-0 max-w-full flex-col gap-1 overflow-hidden border-b-[1.5px] border-[var(--line)] bg-[var(--card)] px-4 pb-3 pt-4 min-[821px]:sticky min-[821px]:top-0 min-[821px]:h-dvh min-[821px]:overflow-visible min-[821px]:border-b-0 min-[821px]:border-r-[1.5px] min-[821px]:px-3.5 min-[821px]:py-5">
-        <div className="flex items-center gap-2.5 px-2 pb-3 min-[821px]:pb-[18px]">
+        <div className="flex min-w-0 items-center gap-2.5 px-2 pb-3 min-[821px]:pb-[18px]">
           <LogoMark className="h-9 w-9 flex-none" />
-          <div>
+          <div className="min-w-0 flex-none">
             <b className="block text-base leading-[1.2] tracking-[-0.02em] text-[var(--ink)]">
               Vocaloid.me
             </b>
             <span className="text-xs text-[var(--muted)]">{user.roleLabel}</span>
           </div>
+          {/* 모바일 프로필 진입점: 사이드바 하단 행이 숨겨지므로 상단에 둔다 */}
+          <Link
+            href="/mypage"
+            title="회원 정보 수정"
+            aria-label={`${user.name} 회원 정보 수정`}
+            className="ml-auto flex min-w-0 max-w-[52%] items-center gap-2 rounded-full border-[1.5px] border-[var(--line)] bg-[var(--card)] py-1 pl-1 pr-2 transition-colors hover:border-miku-400 hover:bg-[var(--hover-surface)] min-[821px]:hidden"
+          >
+            <MemberAvatar name={user.name} image={user.image ?? null} size={30} />
+            <span className="min-w-0 truncate text-[13px] font-bold text-[var(--ink)]">
+              {user.name}
+            </span>
+            <ChevronRight className="h-4 w-4 flex-none text-[var(--muted)]" aria-hidden />
+          </Link>
         </div>
 
         <nav
@@ -214,33 +230,39 @@ export function AdminShell({
           })}
         </nav>
 
-        <div className="mt-auto hidden border-t border-[var(--line)] pt-3.5 min-[821px]:block">
-          <div className="flex items-center gap-2.5 px-2 py-1">
-            <Link
-              href="/mypage"
-              title="회원 정보"
-              className="grid h-[34px] w-[34px] flex-none place-items-center rounded-full bg-miku-400 text-sm font-extrabold text-miku-ink transition-opacity hover:opacity-80"
-            >
-              {user.name.slice(0, 1).toUpperCase()}
-            </Link>
-            <div className="min-w-0 flex-1">
+        <div className="mt-auto hidden border-t border-[var(--line)] pt-3 min-[821px]:block">
+          <Link
+            href="/mypage"
+            title="회원 정보 수정"
+            aria-label={`${user.name} 회원 정보 수정`}
+            className="group flex items-center gap-2.5 rounded-[12px] border-[1.5px] border-transparent px-2 py-2 transition-colors hover:border-[var(--line)] hover:bg-[var(--hover-surface)]"
+          >
+            <MemberAvatar name={user.name} image={user.image ?? null} size={36} />
+            <span className="min-w-0 flex-1">
               <b className="block truncate text-[13.5px] leading-[1.25] text-[var(--ink)]">
                 {user.name}
               </b>
-              <span className="text-xs text-[var(--muted)]">
+              <span className="block truncate text-xs text-[var(--muted)]">
                 {user.roleLabel}
                 {user.providerLabel ? ` · ${user.providerLabel}` : ""}
+                {" · 회원 정보"}
               </span>
-            </div>
-            {showLogout && (
+            </span>
+            <ChevronRight
+              className="h-4 w-4 flex-none text-[var(--muted)] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--accent)]"
+              aria-hidden
+            />
+          </Link>
+          {showLogout && (
+            <div className="flex justify-end px-1 pt-1">
               <LogoutButton
                 className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold text-[var(--muted)] transition-colors hover:bg-[var(--danger)]/10 hover:text-[var(--danger-ink)]"
                 iconSize={14}
               >
                 로그아웃
               </LogoutButton>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       </aside>
 

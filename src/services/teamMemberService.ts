@@ -92,5 +92,5 @@ export const getTeamMembers = unstable_cache(
   },
   // v4: 빈 목록도 캐시하지 않는다.
   ["team-members-list-v4"],
-  { revalidate: 21600, tags: ["users"] },
+  { revalidate: false, tags: ["users"] }, // DB 데이터: 어드민 수정 시 무효화로만 갱신
 );

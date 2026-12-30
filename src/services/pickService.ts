@@ -84,7 +84,7 @@ export interface VocaPick {
 
 /**
  * 모든 추천 비디오(VocaPick)를 조회합니다.
- * Next.js Data Cache를 사용하여 6시간마다 갱신됩니다.
+ * DB 데이터라 기간 만료 없이 어드민 수정 시 태그 무효화로만 갱신됩니다.
  */
 export const getVocaPicks = unstable_cache(
   async (): Promise<VocaPick[]> => {
@@ -105,7 +105,7 @@ export const getVocaPicks = unstable_cache(
   },
   ['voca-picks-list-v2'], // Cache Key (v2: 빈 목록 캐시 버림)
   { 
-    revalidate: 21600,
+    revalidate: false, // DB 데이터: 어드민 수정 시 태그 무효화로만 갱신
     tags: ['voca-picks'] // Cache Tag
   }
 );

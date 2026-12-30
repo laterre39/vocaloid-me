@@ -27,7 +27,7 @@ export const getVocaSites = unstable_cache(
   },
   ['voca-sites-list-v2'], // Cache Key
   { 
-    revalidate: 21600,
+    revalidate: false, // DB 데이터: 기간 만료 없이 어드민 수정 시 태그 무효화로만 갱신
     tags: ['voca-sites'] // Cache Tag
   }
 );

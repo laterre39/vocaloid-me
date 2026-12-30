@@ -203,7 +203,7 @@ const getCachedProfileImage = unstable_cache(
     return imageUrl;
   },
   ['birthday-profile-image-v2'],
-  { revalidate: 86400, tags: ['birthday-profile-images'] },
+  { revalidate: 21600, tags: ['birthday-profile-images'] },
 );
 
 /**

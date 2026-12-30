@@ -35,7 +35,7 @@ export const getVocaPlaylists = unstable_cache(
   },
   ['voca-playlists-list-youtube-only-v3'],
   { 
-    revalidate: 21600,
+    revalidate: false, // DB 데이터: 기간 만료 없이 어드민 수정 시 태그 무효화로만 갱신
     tags: ['voca-playlists']
   }
 );

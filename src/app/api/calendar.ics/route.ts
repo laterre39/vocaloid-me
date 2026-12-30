@@ -183,7 +183,7 @@ export async function GET(request: Request) {
       'Cache-Control':
         events.length === 0 && birthdays.length === 0
           ? 'no-store'
-          : 'public, max-age=21600, s-maxage=21600, stale-while-revalidate=3600',
+          : 'public, max-age=3600, s-maxage=3600, stale-while-revalidate=3600',
     },
   });
 }

@@ -526,7 +526,7 @@ const getVocaAlbumRows = unstable_cache(
   },
   // v5: 프로덕션에서 빈 목록이 캐시된 v4를 버린다.
   ['voca-album-rows-v8'],
-  { revalidate: 21600, tags: ['voca-albums'] },
+  { revalidate: false, tags: ['voca-albums'] }, // DB 행: 어드민 수정 시 무효화로만 갱신
 );
 
 export async function getVocaAlbums(): Promise<CuratedAlbum[]> {

@@ -1,7 +1,10 @@
 import prisma, { prismaBase } from "@/lib/prisma";
 import { isMissingTableError } from "@/lib/prismaError";
 import { unstable_cache } from "next/cache";
-import { assertNonEmpty } from "@/lib/emptyCacheResult";
+import {
+  assertNonEmpty,
+  EmptyCacheResultError,
+} from "@/lib/emptyCacheResult";
 import { getYouTubeVideoMetaOrThrow } from "@/services/pickService";
 import {
   classicPeriodKey,
@@ -91,21 +94,35 @@ export interface ClassicRankingPeriod extends ClassicPeriod {
   songs: ClassicSong[];
 }
 
+/**
+ * DB 행만 캐시한다. DB 데이터라 기간 만료 없이 어드민 수정 시
+ * 태그 무효화로만 갱신하고, 유튜브 메타(6시간 캐시)는 캐시 밖에서
+ * 매번 조합해 메타 갱신이 목록에 바로 반영되게 한다.
+ * 테이블 없음(SQL 미실행)은 빈 목록으로, 일시 장애는 throw해
+ * 기존 캐시를 교체하지 않는다. 빈 결과는 캐시하지 않는다.
+ */
+const getClassicRowsCached = unstable_cache(
+  async (): Promise<VocaClassicRow[]> => {
+    const delegate = getClassicDelegate();
+    if (!delegate) throw new EmptyCacheResultError("classic-rankings");
+    let rows: VocaClassicRow[];
+    try {
+      rows = await delegate.findMany({
+        orderBy: [{ year: "desc" }, { half: "desc" }, { rank: "asc" }],
+      });
+    } catch (error) {
+      if (!isMissingTableError(error)) throw error;
+      console.error("시즌 랭킹 테이블 없음 (SQL 미실행):", error);
+      throw new EmptyCacheResultError("classic-rankings");
+    }
+    return assertNonEmpty(rows, "classic-rankings");
+  },
+  ["voca-classics-rows-v1"],
+  { revalidate: false, tags: ["voca-classics"] },
+);
+
 async function loadClassicRankings(): Promise<ClassicRankingPeriod[]> {
-  const delegate = getClassicDelegate();
-  if (!delegate) return [];
-  let rows: VocaClassicRow[];
-  try {
-    rows = await delegate.findMany({
-      orderBy: [{ year: "desc" }, { half: "desc" }, { rank: "asc" }],
-    });
-  } catch (error) {
-    // 테이블이 아직 없을 때(SQL 미실행)만 빈 목록으로 둔다.
-    // 연결 타임아웃 등 일시 장애는 throw해 기존 캐시를 교체하지 않는다.
-    if (!isMissingTableError(error)) throw error;
-    console.error("시즌 랭킹 테이블 없음 (SQL 미실행):", error);
-    return [];
-  }
+  const rows = await getClassicRowsCached();
 
   const byPeriod = new Map<string, VocaClassicRow[]>();
   for (const row of rows) {
@@ -124,7 +141,7 @@ async function loadClassicRankings(): Promise<ClassicRankingPeriod[]> {
       };
       const songs = await Promise.all(
         periodRows.map(async (row): Promise<ClassicSong> => {
-          // 일시 실패는 throw해 제목 없는 목록이 캐시로 교체되지 않게 한다.
+          // 일시 실패는 throw해 제목 없는 목록이 표시로 교체되지 않게 한다.
           const meta = await getYouTubeVideoMetaOrThrow(row.video_id);
           return {
             id: row.id,
@@ -147,21 +164,10 @@ async function loadClassicRankings(): Promise<ClassicRankingPeriod[]> {
   return periods;
 }
 
-/** 전체 기간 시즌 랭킹 (최신 기간 먼저). 6시간 캐시, 어드민 변경 시 태그 무효화. */
-const loadClassicRankingsCached = unstable_cache(
-  async () => {
-    const periods = await loadClassicRankings();
-    // SQL로 직접 넣은 데이터가 빈 캐시에 가려지지 않게 빈 결과는 캐시하지 않는다.
-    return assertNonEmpty(periods, "classic-rankings");
-  },
-  // v3: 메타데이터 일시 실패로 제목이 비었던 v2 캐시를 버린다.
-  ["voca-classics-list-v4"],
-  { revalidate: 21600, tags: ["voca-classics"] },
-);
-
+/** 전체 기간 시즌 랭킹 (최신 기간 먼저). DB 행은 무효화 전용, 유튜브 메타는 6시간 캐시. */
 export async function getClassicRankings(): Promise<ClassicRankingPeriod[]> {
   try {
-    return await loadClassicRankingsCached();
+    return await loadClassicRankings();
   } catch {
     return [];
   }

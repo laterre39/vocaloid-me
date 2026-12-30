@@ -63,6 +63,8 @@ const getActivePromoPopupsCached = unstable_cache(
   // v3: 빈 목록(활성 팝업 없음)도 캐시하지 않는다.
   ["voca-promo-popups-list-v3"],
   {
+    // 노출 기간은 클라이언트가 판정하지만, 시간 의존 항목이라
+    // 무효화 누락 시에도 최대 5분 안에 따라잡도록 짧게 유지한다.
     revalidate: 300,
     tags: ["voca-promo-popups"],
   },

@@ -23,7 +23,7 @@ function FieldSkeleton({
 }) {
   return (
     <div className="grid min-w-0 gap-1.5">
-      <Bar className="h-4 w-16" />
+      <Bar className="h-5 w-16" />
       <Bar className={`w-full rounded-[10px] ${inputClassName}`} />
     </div>
   );
@@ -100,23 +100,31 @@ export function MemberProfileSkeleton({
         </section>
 
         {/* 프로필 수정 폼 카드 */}
-        <section className="mt-3 rounded-3xl border-[1.5px] border-[var(--line)] bg-[var(--card)] p-5 sm:p-6">
-          <Bar className="h-5 w-24" />
-          <div className="mt-4 grid gap-4">
-            <FieldSkeleton />
-            <FieldSkeleton />
-            <FieldSkeleton inputClassName="h-[104px]" />
-            <div className="grid gap-4 sm:grid-cols-2">
-              <FieldSkeleton />
-              <FieldSkeleton />
+        <section className="mt-3 rounded-3xl border-[1.5px] border-[var(--line)] bg-[var(--card)] p-5 sm:p-7">
+          <Bar className="h-6 w-24" />
+          <div className="mt-6 grid gap-6">
+            <div className="grid items-start gap-4 sm:grid-cols-2">
+              <div className="grid min-w-0 gap-1.5 sm:grid-rows-[20px_44px_18px]">
+                <Bar className="h-5 w-16" />
+                <Bar className="h-11 w-full rounded-xl" />
+                <span aria-hidden className="hidden h-[18px] sm:block" />
+              </div>
+              <div className="grid min-w-0 gap-1.5 sm:grid-rows-[20px_44px_18px]">
+                <Bar className="h-5 w-16" />
+                <Bar className="h-11 w-full rounded-xl" />
+                <Bar className="h-[18px] w-48 max-w-full" />
+              </div>
             </div>
-            <div className="grid gap-1.5">
-              <Bar className="h-4 w-24" />
-              <Bar className="h-10 w-32 rounded-[10px]" />
-              <Bar className="h-3.5 w-56 max-w-[80vw]" />
+            <FieldSkeleton inputClassName="h-[124px] rounded-xl" />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <FieldSkeleton inputClassName="h-11 rounded-xl" />
+              <FieldSkeleton inputClassName="h-11 rounded-xl" />
             </div>
           </div>
-          <Bar className="mt-5 h-11 w-full rounded-full" />
+          <div className="mt-6 flex flex-col gap-3 border-t border-[var(--line)] pt-5 sm:flex-row sm:items-center sm:justify-between">
+            <Bar className="h-5 w-48 max-w-full" />
+            <Bar className="h-11 w-full rounded-full sm:w-32" />
+          </div>
         </section>
 
         {/* 로그아웃 행: 사이트 진입 시에만 */}

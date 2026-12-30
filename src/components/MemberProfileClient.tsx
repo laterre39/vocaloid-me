@@ -273,17 +273,14 @@ export function MemberProfileClient({
       </section>
 
       <section className="mt-3 rounded-3xl border-[1.5px] border-[var(--line)] bg-[var(--card)] p-5 sm:p-7">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-base font-extrabold text-[var(--ink)]">프로필 수정</h2>
-          <p className="text-[13px] font-medium text-[var(--muted)]">
-            소개 페이지에 표시될 정보입니다.
-          </p>
-        </div>
+        <h2 className="text-base font-extrabold text-[var(--ink)]">프로필 수정</h2>
 
         <div className="mt-6 grid gap-6">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label className="grid min-w-0 gap-1.5">
-              <span className="text-[13px] font-bold text-[var(--ink)]">이름</span>
+          <div className="grid items-start gap-4 sm:grid-cols-2">
+            <label className="grid min-w-0 gap-1.5 sm:grid-rows-[20px_44px_18px]">
+              <span className="flex h-5 items-center text-[13px] font-bold leading-5 text-[var(--ink)]">
+                이름
+              </span>
               <input
                 value={name}
                 maxLength={50}
@@ -291,23 +288,27 @@ export function MemberProfileClient({
                 className="admin-input h-11 rounded-xl px-4 transition-shadow focus:shadow-[0_0_0_3px_var(--mint-chip)]"
                 autoComplete="name"
               />
+              {/* 이메일 설명과 같은 높이의 빈 행으로 2열 하단 정렬을 맞춘다. */}
+              <span aria-hidden className="hidden h-[18px] sm:block" />
             </label>
-            <label className="grid min-w-0 gap-1.5">
-              <span className="text-[13px] font-bold text-[var(--ink)]">이메일</span>
+            <label className="grid min-w-0 gap-1.5 sm:grid-rows-[20px_44px_18px]">
+              <span className="flex h-5 items-center text-[13px] font-bold leading-5 text-[var(--ink)]">
+                이메일
+              </span>
               <input
                 value={profile.email}
                 readOnly
                 disabled
                 className="admin-input h-11 rounded-xl bg-[var(--surface)] px-4 text-[var(--muted)]"
               />
-              <span className="text-xs font-medium text-[var(--muted)]">
+              <span className="flex h-[18px] items-center text-xs font-medium leading-[18px] text-[var(--muted)]">
                 로그인 계정 이메일은 바꿀 수 없습니다.
               </span>
             </label>
           </div>
 
           <label className="grid gap-1.5">
-            <span className="flex items-baseline justify-between text-[13px] font-bold text-[var(--ink)]">
+            <span className="flex h-5 items-center justify-between text-[13px] font-bold leading-5 text-[var(--ink)]">
               소개글
               <span className="text-xs font-medium tabular-nums text-[var(--muted)]">
                 {bio.length} / 500
@@ -325,7 +326,7 @@ export function MemberProfileClient({
 
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="grid min-w-0 gap-1.5">
-              <span className="text-[13px] font-bold text-[var(--ink)]">
+              <span className="flex h-5 items-center text-[13px] font-bold leading-5 text-[var(--ink)]">
                 좋아하는 보컬로이드
               </span>
               <input
@@ -337,7 +338,7 @@ export function MemberProfileClient({
               />
             </label>
             <label className="grid min-w-0 gap-1.5">
-              <span className="text-[13px] font-bold text-[var(--ink)]">SNS 링크</span>
+              <span className="flex h-5 items-center text-[13px] font-bold leading-5 text-[var(--ink)]">SNS 링크</span>
               <input
                 value={snsUrl}
                 maxLength={2048}

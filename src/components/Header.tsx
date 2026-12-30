@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Menu, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { EASE_OUT } from './motion';
@@ -33,9 +33,14 @@ export function Header() {
   const [member, setMember] = useState<{ name: string; image: string | null } | null>(null);
   const [memberImageFailed, setMemberImageFailed] = useState<string | null>(null);
 
-  // 경로가 바뀔 때마다 다시 확인해, 회원 정보에서 프로필을 바꾼 뒤에도
-  // 헤더 아바타가 옛 값(이니셜 등)으로 남지 않게 한다.
+  // 처음 한 번과, 회원 정보 페이지를 떠날 때만 다시 확인한다.
+  // (프로필을 바꾼 뒤 헤더 아바타가 옛 값으로 남지 않게 하되,
+  //  모든 페이지 이동마다 세션 DB 조회를 반복하지 않는다.)
+  const prevPathnameRef = useRef<string | null>(null);
   useEffect(() => {
+    const prev = prevPathnameRef.current;
+    prevPathnameRef.current = pathname;
+    if (prev !== null && prev !== '/mypage') return;
     let cancelled = false;
     fetch('/api/auth/session')
       .then((res) => (res.ok ? res.json() : null))

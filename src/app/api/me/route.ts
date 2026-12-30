@@ -48,6 +48,17 @@ export async function PATCH(request: Request) {
     try {
       const url = new URL(image);
       if (url.protocol !== "https:") throw new Error("protocol");
+      // 임의 외부 이미지를 프로필로 심지 못하게, 업로드 저장소와
+      // 소셜 로그인(구글·네이버) 프로필 호스트만 허용한다.
+      const storageHost = process.env.SUPABASE_URL
+        ? new URL(process.env.SUPABASE_URL).hostname
+        : null;
+      const allowedHosts = new Set([
+        "lh3.googleusercontent.com",
+        "phinf.pstatic.net",
+        ...(storageHost ? [storageHost] : []),
+      ]);
+      if (!allowedHosts.has(url.hostname)) throw new Error("host");
       imageValue = url.toString();
     } catch {
       return NextResponse.json({ error: "프로필 이미지가 올바르지 않습니다." }, { status: 400 });

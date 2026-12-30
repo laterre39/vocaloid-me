@@ -83,12 +83,30 @@ export async function optimizeImage(
   ) {
     throw new ImageUploadError("이미지 해상도가 너무 큽니다.");
   }
+  // 애니메이션 프레임 수까지 곱해 디코딩 폭탄을 막는다.
+  const pages = metadata.pages ?? 1;
+  if (
+    metadata.width &&
+    (metadata.pageHeight ?? metadata.height) &&
+    metadata.width * (metadata.pageHeight ?? metadata.height ?? 0) * pages >
+      MAX_IMAGE_PIXELS
+  ) {
+    throw new ImageUploadError("이미지 해상도가 너무 큽니다.");
+  }
 
-  if (metadata.format === "gif") {
+  // 애니메이션(gif·움직이는 webp/png)은 변환하면 첫 프레임만 남아
+  // 원본 그대로 둔다.
+  if (metadata.format === "gif" || pages > 1) {
+    const contentTypes: Record<string, string> = {
+      gif: "image/gif",
+      webp: "image/webp",
+      png: "image/png",
+      jpeg: "image/jpeg",
+    };
     return {
       body: input,
-      contentType: "image/gif",
-      extension: "gif",
+      contentType: contentTypes[metadata.format] ?? "application/octet-stream",
+      extension: metadata.format === "jpeg" ? "jpg" : metadata.format,
       width: metadata.width ?? null,
       height: metadata.pageHeight ?? metadata.height ?? null,
     };

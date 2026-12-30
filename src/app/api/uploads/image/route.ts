@@ -30,6 +30,16 @@ export async function POST(request: Request) {
     );
   }
 
+  // 본문을 파싱하기 전에 크기를 먼저 걸러, 거대한 요청이 메모리를
+  // 차지하지 않게 한다 (multipart 오버헤드 여유 포함).
+  const contentLength = Number(request.headers.get("content-length") ?? 0);
+  if (contentLength > MAX_IMAGE_UPLOAD_BYTES + 1024 * 1024) {
+    return NextResponse.json(
+      { error: "이미지는 10MB 이하만 업로드할 수 있습니다." },
+      { status: 413 },
+    );
+  }
+
   let formData: FormData;
   try {
     formData = await request.formData();

@@ -81,7 +81,10 @@ export function AdminTopBar({ showLogout = true }: { showLogout?: boolean }) {
         <ExternalLink className="h-4 w-4" aria-hidden />
         <span className="hidden sm:inline">사이트 보기</span>
       </Link>
-      <ThemeToggle variant="square" />
+      {/* 모바일에서는 상단 프로필 칩 앞에 토글을 두므로 여기서는 숨긴다 */}
+      <span className="max-[820px]:hidden">
+        <ThemeToggle variant="square" />
+      </span>
       {showLogout && (
         <span className="min-[821px]:hidden">
           <LogoutButton
@@ -153,12 +156,15 @@ export function AdminShell({
             </b>
             <span className="text-xs text-[var(--muted)]">{user.roleLabel}</span>
           </div>
-          {/* 모바일 프로필 진입점: 사이드바 하단 행이 숨겨지므로 상단에 둔다 */}
+          {/* 모바일: 다크 토글 → 프로필 칩 순(메인 헤더와 일관) */}
+          <span className="ml-auto min-[821px]:hidden">
+            <ThemeToggle variant="square" />
+          </span>
           <Link
             href="/admin/mypage"
             title="회원 정보 수정"
             aria-label={`${user.name} 회원 정보 수정`}
-            className="ml-auto flex min-w-0 max-w-[52%] items-center gap-2 rounded-full border-[1.5px] border-[var(--line)] bg-[var(--card)] py-1 pl-1 pr-2 transition-colors hover:border-miku-400 hover:bg-[var(--hover-surface)] min-[821px]:hidden"
+            className="flex min-w-0 max-w-[46%] items-center gap-2 rounded-full border-[1.5px] border-[var(--line)] bg-[var(--card)] py-1 pl-1 pr-2 transition-colors hover:border-miku-400 hover:bg-[var(--hover-surface)] min-[821px]:hidden"
           >
             <MemberAvatar name={user.name} image={user.image ?? null} size={30} />
             <span className="min-w-0 truncate text-[13px] font-bold text-[var(--ink)]">

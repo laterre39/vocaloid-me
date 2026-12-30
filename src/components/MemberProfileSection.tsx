@@ -70,6 +70,7 @@ export async function MemberProfileSection({
       )}
       <MemberProfileClient
         align={variant === "admin" ? "left" : "center"}
+        showLogout={variant === "site"}
         profile={{
           name: user.name ?? "",
           email: user.email ?? "",

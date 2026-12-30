@@ -59,9 +59,12 @@ export function MemberAvatar({
 export function MemberProfileClient({
   profile,
   align = "center",
+  showLogout = true,
 }: {
   profile: MemberProfile;
   align?: "center" | "left";
+  /** 어드민 진입 시에는 상단바에 로그아웃이 따로 있어 행을 숨긴다. */
+  showLogout?: boolean;
 }) {
   const router = useRouter();
   const [name, setName] = useState(profile.name);
@@ -174,21 +177,66 @@ export function MemberProfileClient({
 
   return (
     <div className={`w-full max-w-2xl ${align === "center" ? "mx-auto" : ""}`}>
-      <section className="rounded-2xl border-[1.5px] border-[var(--line)] bg-[var(--card)] p-5 sm:p-6">
-        <div className="flex items-center gap-4">
-          <MemberAvatar name={name || profile.name} image={image} />
-          <div className="min-w-0">
-            <p className="truncate text-xl font-extrabold tracking-tight text-[var(--ink)]">
-              {name || profile.name}
-            </p>
-            <p className="truncate text-sm text-[var(--muted)]">{profile.email}</p>
-            <span className="mt-1.5 inline-block rounded-full bg-[var(--mint-chip)] px-2.5 py-0.5 text-xs font-bold text-[var(--accent)]">
+      <section className="overflow-hidden rounded-3xl border-[1.5px] border-[var(--line)] bg-[var(--card)]">
+        <div
+          aria-hidden
+          className="relative h-[72px]"
+          style={{
+            background: "linear-gradient(135deg, #39c5bb, #f4a7c3)",
+          }}
+        >
+          <span className="absolute right-4 top-3 text-sm font-extrabold tracking-[0.2em] text-white/70">
+            39
+          </span>
+        </div>
+        <div className="px-5 pb-5 sm:px-6 sm:pb-6">
+          <div
+            className="relative -mt-[42px] inline-flex rounded-full"
+            style={{ boxShadow: "0 0 0 4px var(--card)" }}
+          >
+            <MemberAvatar name={name || profile.name} image={image} size={84} />
+          </div>
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0">
+              <p className="truncate text-[22px] font-extrabold tracking-tight text-[var(--ink)]">
+                {name || profile.name}
+              </p>
+              <p className="truncate text-sm text-[var(--muted)]">{profile.email}</p>
+            </div>
+            <span className="flex-none rounded-full bg-[var(--mint-chip)] px-3 py-1 text-xs font-extrabold text-[var(--accent)]">
               {profile.roleLabel}
             </span>
           </div>
+          {(favoriteVocaloid.trim() || snsUrl.trim()) && (
+            <div className="mt-3.5 flex flex-wrap gap-2">
+              {favoriteVocaloid.trim() && (
+                <span className="max-w-full truncate rounded-full border-[1.5px] border-[var(--line)] px-3 py-1 text-[13px] font-semibold text-[var(--ink)]">
+                  ♥ {favoriteVocaloid.trim()}
+                </span>
+              )}
+              {snsUrl.trim() && (
+                <a
+                  href={/^https?:\/\//i.test(snsUrl.trim()) ? snsUrl.trim() : `https://${snsUrl.trim()}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="rounded-full border-[1.5px] border-[var(--line)] px-3 py-1 text-[13px] font-semibold text-[var(--ink)] transition-colors hover:border-miku-400 hover:text-[var(--accent)]"
+                >
+                  SNS 링크 ↗
+                </a>
+              )}
+            </div>
+          )}
+          {bio.trim() && (
+            <p className="mt-3 whitespace-pre-wrap break-words leading-relaxed text-[var(--muted)]">
+              {bio.trim()}
+            </p>
+          )}
         </div>
+      </section>
 
-        <div className="mt-6 grid gap-4">
+      <section className="mt-3 rounded-3xl border-[1.5px] border-[var(--line)] bg-[var(--card)] p-5 sm:p-6">
+        <h2 className="text-base font-extrabold text-[var(--ink)]">프로필 수정</h2>
+        <div className="mt-4 grid gap-4">
           <label className="grid gap-1.5 text-sm font-bold text-[var(--ink)]">
             이름
             <input
@@ -222,7 +270,8 @@ export function MemberProfileClient({
               {bio.length} / 500
             </span>
           </label>
-          <label className="grid gap-1.5 text-sm font-bold text-[var(--ink)]">
+          <div className="grid gap-4 sm:grid-cols-2">
+          <label className="grid min-w-0 gap-1.5 text-sm font-bold text-[var(--ink)]">
             좋아하는 보컬로이드
             <input
               value={favoriteVocaloid}
@@ -232,7 +281,7 @@ export function MemberProfileClient({
               className="admin-input"
             />
           </label>
-          <label className="grid gap-1.5 text-sm font-bold text-[var(--ink)]">
+          <label className="grid min-w-0 gap-1.5 text-sm font-bold text-[var(--ink)]">
             SNS 링크
             <input
               value={snsUrl}
@@ -243,6 +292,7 @@ export function MemberProfileClient({
               className="admin-input"
             />
           </label>
+          </div>
           <div className="grid gap-1.5 text-sm font-bold text-[var(--ink)]">
             프로필 이미지
             <div className="flex flex-wrap items-center gap-2">
@@ -290,12 +340,14 @@ export function MemberProfileClient({
         </button>
       </section>
 
-      <section className="mt-3 rounded-2xl border-[1.5px] border-[var(--line)] bg-[var(--card)]">
+      {showLogout && (
+      <section className="mt-3 rounded-3xl border-[1.5px] border-[var(--line)] bg-[var(--card)]">
         <LogoutButton className="flex min-h-14 w-full items-center justify-between px-5 text-[15px] font-bold text-[var(--ink)] transition-colors hover:text-[var(--danger-ink)] sm:px-6">
           <span className="flex items-center gap-2">로그아웃</span>
           <ChevronRight className="h-5 w-5 text-[var(--muted)]" aria-hidden />
         </LogoutButton>
       </section>
+      )}
       {pendingHref && (
         <div
           className="fixed inset-0 z-[90] grid place-items-center bg-black/45 p-4"

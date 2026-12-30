@@ -28,6 +28,26 @@ export function Header() {
   // usePathname은 RSC 응답이 도착해야 바뀌어 밑줄이 한 단계 늦게 보였다.
   const [pendingHref, setPendingHref] = useState<string | null>(null);
   const [language, setLanguage] = useSiteLanguage();
+  // 로그인 상태일 때만 회원 정보 진입점을 보여준다. 세션은 클라이언트에서
+  // 한 번만 확인해 서버 렌더링·캐시에 영향을 주지 않는다.
+  const [member, setMember] = useState<{ name: string; image: string | null } | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/auth/session')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data?.user) return;
+        setMember({
+          name: data.user.name ?? '',
+          image: data.user.image ?? null,
+        });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     const handleScroll = () => setIsScrolled(window.scrollY > 10);
@@ -115,6 +135,22 @@ export function Header() {
 
         {/* 우측: 언어 + 다크 토글 (+ 모바일 햄버거) */}
         <div className="flex items-center gap-1 justify-self-end sm:gap-2">
+          {member && (
+            <Link
+              href="/mypage"
+              onClick={() => setPendingHref('/mypage')}
+              aria-label="회원 정보"
+              title="회원 정보"
+              className="mr-0.5 grid h-9 w-9 flex-none place-items-center overflow-hidden rounded-full bg-miku-400 text-sm font-extrabold text-miku-ink transition-opacity hover:opacity-80"
+            >
+              {member.image ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={member.image} alt="" className="h-full w-full object-cover" />
+              ) : (
+                (member.name.trim().slice(0, 1) || '?').toUpperCase()
+              )}
+            </Link>
+          )}
           <LanguageToggle language={language} onChange={setLanguage} />
           <ThemeToggle />
           <button
@@ -153,7 +189,7 @@ export function Header() {
               visible: { transition: { staggerChildren: 0.025 } },
             }}
           >
-            {[{ href: '/', ko: '홈', en: 'Home' }, ...navItems].map((item) => (
+            {[{ href: '/', ko: '홈', en: 'Home' }, ...navItems, ...(member ? [{ href: '/mypage', ko: '회원 정보', en: 'My Page' }] : [])].map((item) => (
               <motion.li
                 key={item.href}
                 variants={{

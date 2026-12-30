@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requirePermission } from "@/lib/adminAuth";
+import { getCachedSession } from "@/lib/session";
 import { checkRateLimit } from "@/lib/rateLimit";
 import {
   IMAGE_UPLOAD_PURPOSES,
@@ -47,10 +48,12 @@ export async function POST(request: Request) {
     );
   }
 
-  const session = await requirePermission(
-    IMAGE_UPLOAD_PURPOSES[purpose].permission,
-  );
-  if (!session) {
+  const { permission } = IMAGE_UPLOAD_PURPOSES[purpose];
+  // permission이 null인 용도(프로필 이미지)는 로그인한 본인이면 권한 무관하게 허용한다.
+  const session = permission
+    ? await requirePermission(permission)
+    : await getCachedSession();
+  if (!session?.user?.id) {
     return NextResponse.json(
       { error: "이미지를 업로드할 권한이 없습니다." },
       { status: 403 },

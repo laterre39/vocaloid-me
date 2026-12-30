@@ -16,6 +16,7 @@ const CONTAINER_ROUTES = [
   '/event',
   '/gallery',
   '/music',
+  '/mypage',
   '/news',
   '/playlists',
 ];

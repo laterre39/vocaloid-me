@@ -13,9 +13,11 @@ import type { AdminPermission } from "@/lib/permissions";
 export const IMAGE_UPLOAD_PURPOSES = {
   "album-cover": { permission: "albums", folder: "albums" },
   "promo-popup": { permission: "promoPopups", folder: "promo-popups" },
+  // permission이 null이면 어드민 권한 없이 로그인한 본인 누구나 올릴 수 있다.
+  "profile-image": { permission: null, folder: "profiles" },
 } as const satisfies Record<
   string,
-  { permission: AdminPermission; folder: string }
+  { permission: AdminPermission | null; folder: string }
 >;
 
 export type ImageUploadPurpose = keyof typeof IMAGE_UPLOAD_PURPOSES;

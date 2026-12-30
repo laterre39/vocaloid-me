@@ -216,9 +216,13 @@ export function AdminShell({
 
         <div className="mt-auto hidden border-t border-[var(--line)] pt-3.5 min-[821px]:block">
           <div className="flex items-center gap-2.5 px-2 py-1">
-            <span className="grid h-[34px] w-[34px] flex-none place-items-center rounded-full bg-miku-400 text-sm font-extrabold text-miku-ink">
+            <Link
+              href="/mypage"
+              title="회원 정보"
+              className="grid h-[34px] w-[34px] flex-none place-items-center rounded-full bg-miku-400 text-sm font-extrabold text-miku-ink transition-opacity hover:opacity-80"
+            >
               {user.name.slice(0, 1).toUpperCase()}
-            </span>
+            </Link>
             <div className="min-w-0 flex-1">
               <b className="block truncate text-[13.5px] leading-[1.25] text-[var(--ink)]">
                 {user.name}

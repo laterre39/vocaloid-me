@@ -133,24 +133,8 @@ export function Header() {
           </ul>
         </nav>
 
-        {/* 우측: 언어 + 다크 토글 (+ 모바일 햄버거) */}
+        {/* 우측: 언어 + 다크 토글 (+ 모바일 햄버거) + 프로필(맨 끝) */}
         <div className="flex items-center gap-1 justify-self-end sm:gap-2">
-          {member && (
-            <Link
-              href="/mypage"
-              onClick={() => setPendingHref('/mypage')}
-              aria-label="회원 정보"
-              title="회원 정보"
-              className="mr-0.5 grid h-9 w-9 flex-none place-items-center overflow-hidden rounded-full bg-miku-400 text-sm font-extrabold text-miku-ink transition-opacity hover:opacity-80"
-            >
-              {member.image ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={member.image} alt="" className="h-full w-full object-cover" />
-              ) : (
-                (member.name.trim().slice(0, 1) || '?').toUpperCase()
-              )}
-            </Link>
-          )}
           <LanguageToggle language={language} onChange={setLanguage} />
           <ThemeToggle />
           <button
@@ -166,6 +150,22 @@ export function Header() {
               <Menu className="h-5 w-5" aria-hidden />
             )}
           </button>
+          {member && (
+            <Link
+              href="/mypage"
+              onClick={() => setPendingHref('/mypage')}
+              aria-label="회원 정보"
+              title="회원 정보"
+              className="ml-0.5 grid h-9 w-9 flex-none place-items-center overflow-hidden rounded-full bg-miku-400 text-sm font-extrabold text-miku-ink transition-opacity hover:opacity-80"
+            >
+              {member.image ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={member.image} alt="" className="h-full w-full object-cover" />
+              ) : (
+                (member.name.trim().slice(0, 1) || '?').toUpperCase()
+              )}
+            </Link>
+          )}
         </div>
       </div>
 

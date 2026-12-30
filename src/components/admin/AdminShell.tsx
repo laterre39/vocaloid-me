@@ -171,10 +171,9 @@ export function AdminShell({
 
   let lastGroup = "";
 
-  // 행을 명시해 짧은 페이지에서도 본문이 화면 높이를 채운다(목록 패널이 늘어남).
-  // 모바일은 메뉴 행 auto + 본문 1fr, 데스크톱은 한 행 전체 높이.
+  // content-start: 짧은 페이지에서 auto 행이 늘어나 상단 메뉴와 본문 사이가 벌어지는 것을 막는다
   return (
-    <div className="grid min-h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] bg-[var(--surface)] min-[821px]:grid-cols-[248px_minmax(0,1fr)] min-[821px]:grid-rows-[minmax(0,1fr)]">
+    <div className="grid min-h-dvh grid-cols-[minmax(0,1fr)] content-start bg-[var(--surface)] min-[821px]:grid-cols-[248px_minmax(0,1fr)]">
       <aside className="flex min-w-0 max-w-full flex-col gap-1 overflow-hidden border-b-[1.5px] border-[var(--line)] bg-[var(--card)] px-4 pb-3 pt-4 min-[821px]:sticky min-[821px]:top-0 min-[821px]:h-dvh min-[821px]:overflow-visible min-[821px]:border-b-0 min-[821px]:border-r-[1.5px] min-[821px]:px-3.5 min-[821px]:py-5">
         <div className="flex min-w-0 items-center gap-2 px-2 pb-3 min-[821px]:gap-2.5 min-[821px]:pb-[18px]">
           <LogoMark className="h-9 w-9 flex-none" />
@@ -295,9 +294,9 @@ export function AdminShell({
         </div>
       </aside>
 
-      <div id="admin-main-content" tabIndex={-1} className="mx-auto flex w-full min-w-0 max-w-[1180px] flex-col px-4 pb-8 pt-5 outline-none min-[821px]:px-8 min-[821px]:pb-10 min-[821px]:pt-[26px]">
+      <div id="admin-main-content" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[1180px] px-4 pb-8 pt-5 outline-none min-[821px]:px-8 min-[821px]:pb-10 min-[821px]:pt-[26px]">
         <AdminTopBar showLogout={showLogout} />
-        <div className="admin-page-fill">{children}</div>
+        {children}
       </div>
       <AdminToastViewport />
     </div>

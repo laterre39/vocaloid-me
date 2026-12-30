@@ -182,7 +182,9 @@ export default async function RootLayout({
       </head>
       <body>
         <MotionProvider>
-          <div className="relative flex min-h-screen flex-col">
+          {/* min-h-dvh: 100vh(min-h-screen)는 아이패드 사파리에서 툴바 영역까지 포함해
+              실제 보이는 높이보다 커서, 어드민 셸(min-h-dvh) 아래에 흰 영역이 남았다. */}
+          <div className="relative flex min-h-dvh flex-col">
             <SkipLink />
             <SiteChrome><Header /></SiteChrome>
             <main id="main-content" tabIndex={-1} className="flex-1 outline-none">

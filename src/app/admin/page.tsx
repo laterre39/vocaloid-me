@@ -606,7 +606,7 @@ export default async function AdminDashboard() {
 
       {(leftBoards.length > 0 || rightBoards.length > 0) && (
         <div
-          className={`grid flex-1 gap-3 ${
+          className={`grid gap-3 ${
             hasBothColumns ? "min-[1021px]:grid-cols-[1.55fr_1fr]" : ""
           }`}
         >

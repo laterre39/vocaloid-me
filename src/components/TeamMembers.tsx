@@ -1,36 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, ExternalLink, UserPlus } from "lucide-react";
+import { ChevronDown, UserPlus } from "lucide-react";
 import type { TeamMember } from "@/services/teamMemberService";
+import { SnsIcon, snsLabel } from "@/components/SnsIcon";
+import { vocaloidColor } from "@/lib/vocaloidColor";
 
 const VISIBLE_COUNT = 3;
 const MEMBER_COLORS = ["#39c5bb", "#f2c94c", "#ff7aa8"] as const;
-
-/** 좋아하는 보컬로이드 칩의 캐릭터 컬러 점. 모르는 이름은 미쿠 민트. */
-const VOCALOID_COLORS: Record<string, string> = {
-  "하츠네 미쿠": "#39c5bb",
-  미쿠: "#39c5bb",
-  "카가미네 린": "#f2c94c",
-  린: "#f2c94c",
-  "카가미네 렌": "#f5a623",
-  렌: "#f5a623",
-  "메구리네 루카": "#ff7aa8",
-  루카: "#ff7aa8",
-  카이토: "#3366cc",
-  메이코: "#d93636",
-  구미: "#7ac74f",
-  GUMI: "#7ac74f",
-  시유: "#f39c12",
-  SeeU: "#f39c12",
-  유키미쿠: "#a8d8ea",
-  아다치레이: "#e63946",
-  "아다치 레이": "#e63946",
-};
-
-function vocaloidColor(name: string) {
-  return VOCALOID_COLORS[name.trim()] ?? "#39c5bb";
-}
 
 function MemberAvatar({ member, color }: { member: TeamMember; color: string }) {
   const [failed, setFailed] = useState(false);
@@ -120,16 +97,21 @@ function MemberCard({ member, index }: { member: TeamMember; index: number }) {
       </blockquote>
 
       {(member.favoriteVocaloid || member.snsUrl) && (
-        <div className="mt-[1.375rem] flex items-stretch justify-between gap-2 border-t border-[var(--line)] pt-[1.375rem]">
+        <div className="mt-[1.375rem] flex items-end justify-between gap-3 border-t border-[var(--line)] pt-[1.375rem]">
           {member.favoriteVocaloid ? (
-            <span className="inline-flex min-h-[46px] min-w-0 flex-1 items-center gap-2.5 rounded-[23px] border-[1.5px] border-[var(--line)] bg-[var(--card)] px-4 py-2 text-[14.5px] leading-snug font-bold break-keep text-[var(--ink-body)]">
-              <i aria-hidden className="h-2.5 w-2.5 flex-none rounded-full" style={{ backgroundColor: vocaloidColor(member.favoriteVocaloid) }} />
-              <span className="min-w-0">{member.favoriteVocaloid}</span>
-            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] font-black tracking-[0.08em] text-[var(--muted-strong)] uppercase">
+                좋아하는 보컬로이드
+              </p>
+              <p className="mt-1.5 flex items-start gap-2.5 text-[14.5px] leading-snug font-bold break-keep text-[var(--ink-body)]">
+                <i aria-hidden className="mt-[5px] h-2.5 w-2.5 flex-none rounded-full" style={{ backgroundColor: vocaloidColor(member.favoriteVocaloid) }} />
+                <span className="min-w-0">{member.favoriteVocaloid}</span>
+              </p>
+            </div>
           ) : (<span />)}
           {member.snsUrl && (
-            <a href={member.snsUrl} target="_blank" rel="noopener noreferrer" aria-label={`${member.name} SNS 링크`} className="flex min-h-[46px] w-[46px] flex-none self-stretch items-center justify-center rounded-full border-[1.5px] border-[var(--line)] bg-[var(--card)] text-[var(--ink-body)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]">
-              <ExternalLink size={16} aria-hidden />
+            <a href={member.snsUrl} target="_blank" rel="noopener noreferrer" aria-label={`${member.name} ${snsLabel(member.snsUrl)} 링크`} title={snsLabel(member.snsUrl)} className="flex h-11 w-11 flex-none items-center justify-center rounded-full border-[1.5px] border-[var(--line)] bg-[var(--card)] text-[var(--ink-body)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]">
+              <SnsIcon url={member.snsUrl} size={17} />
             </a>
           )}
         </div>

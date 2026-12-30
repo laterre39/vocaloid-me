@@ -25,6 +25,7 @@ import {
 } from '../src/lib/rankingTransform.ts';
 import { isTransientStatus, withRetry } from '../src/lib/fetchWithRetry.ts';
 import { isAuthorizedBearer } from '../src/lib/secrets.ts';
+import { snsService } from '../src/lib/snsLink.ts';
 import {
   classicPeriodKey,
   classicPeriodLabel,
@@ -473,5 +474,21 @@ describe('classicPeriod', () => {
       false,
     );
     assert.deepEqual(sanitizePermissions(['classics', 'unknown']), ['classics']);
+  });
+});
+
+describe('snsService', () => {
+  it('유명 SNS 도메인을 구분한다', () => {
+    assert.equal(snsService('x.com/user'), 'x');
+    assert.equal(snsService('https://www.youtube.com/@user'), 'youtube');
+    assert.equal(snsService('https://discord.gg/abc'), 'discord');
+    assert.equal(snsService('https://instagram.com/user'), 'instagram');
+    assert.equal(snsService('https://github.com/user'), 'github');
+  });
+
+  it('그 외 주소는 기본 링크로 둔다', () => {
+    assert.equal(snsService('https://example.com/user'), 'link');
+    assert.equal(snsService('https://notx.com/user'), 'link');
+    assert.equal(snsService(''), 'link');
   });
 });

@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { Camera, ChevronRight, Loader2, Pencil } from "lucide-react";
 import { useImageUpload } from "@/components/admin/ImageUploadButton";
 import LogoutButton from "@/components/LogoutButton";
+import { SnsIcon, snsLabel } from "@/components/SnsIcon";
+import { vocaloidColor } from "@/lib/vocaloidColor";
 import { AdminToastViewport } from "@/components/admin/AdminToast";
 
 export interface MemberProfile {
@@ -246,20 +248,34 @@ export function MemberProfileClient({
             </span>
           </div>
           {(favoriteVocaloid.trim() || snsUrl.trim()) && (
-            <div className="mt-3.5 flex flex-wrap gap-2">
-              {favoriteVocaloid.trim() && (
-                <span className="max-w-full truncate rounded-full border-[1.5px] border-[var(--line)] px-3 py-1 text-[13px] font-semibold text-[var(--ink)]">
-                  ♥ {favoriteVocaloid.trim()}
-                </span>
+            <div className="mt-4 flex items-end justify-between gap-3 border-t border-[var(--line)] pt-4">
+              {favoriteVocaloid.trim() ? (
+                <div className="min-w-0 flex-1">
+                  <p className="text-[11px] font-extrabold tracking-[0.08em] text-[var(--muted)] uppercase">
+                    좋아하는 보컬로이드
+                  </p>
+                  <p className="mt-1.5 flex items-start gap-2.5 text-[14.5px] leading-snug font-bold break-keep text-[var(--ink)]">
+                    <i
+                      aria-hidden
+                      className="mt-[5px] h-2.5 w-2.5 flex-none rounded-full"
+                      style={{ backgroundColor: vocaloidColor(favoriteVocaloid) }}
+                    />
+                    <span className="min-w-0">{favoriteVocaloid.trim()}</span>
+                  </p>
+                </div>
+              ) : (
+                <span />
               )}
               {snsUrl.trim() && (
                 <a
                   href={/^https?:\/\//i.test(snsUrl.trim()) ? snsUrl.trim() : `https://${snsUrl.trim()}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="rounded-full border-[1.5px] border-[var(--line)] px-3 py-1 text-[13px] font-semibold text-[var(--ink)] transition-colors hover:border-miku-400 hover:text-[var(--accent)]"
+                  aria-label={`${snsLabel(snsUrl)} 링크`}
+                  title={snsLabel(snsUrl)}
+                  className="flex h-11 w-11 flex-none items-center justify-center rounded-full border-[1.5px] border-[var(--line)] text-[var(--ink)] transition-colors hover:border-miku-400 hover:text-[var(--accent)]"
                 >
-                  SNS 링크 ↗
+                  <SnsIcon url={snsUrl} size={17} />
                 </a>
               )}
             </div>

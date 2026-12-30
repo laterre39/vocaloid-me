@@ -341,10 +341,23 @@ export function MemberProfileClient({
       </section>
 
       {showLogout && (
-      <section className="mt-3 rounded-3xl border-[1.5px] border-[var(--line)] bg-[var(--card)]">
-        <LogoutButton className="flex min-h-14 w-full items-center justify-between px-5 text-[15px] font-bold text-[var(--ink)] transition-colors hover:text-[var(--danger-ink)] sm:px-6">
-          <span className="flex items-center gap-2">로그아웃</span>
-          <ChevronRight className="h-5 w-5 text-[var(--muted)]" aria-hidden />
+      <section className="mt-3 overflow-hidden rounded-3xl border-[1.5px] border-[var(--line)] bg-[var(--card)]">
+        <LogoutButton
+          iconSize={18}
+          className="group flex min-h-16 w-full items-center gap-3 px-5 py-3 text-left text-[var(--danger-ink)] transition-colors hover:bg-[var(--danger)]/5 sm:px-6"
+        >
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-bold leading-tight text-[var(--ink)] transition-colors group-hover:text-[var(--danger-ink)]">
+              로그아웃
+            </span>
+            <span className="mt-0.5 block truncate text-[13px] font-medium text-[var(--muted)]">
+              현재 계정에서 로그아웃합니다
+            </span>
+          </span>
+          <ChevronRight
+            className="h-5 w-5 flex-none text-[var(--muted)] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--danger-ink)]"
+            aria-hidden
+          />
         </LogoutButton>
       </section>
       )}

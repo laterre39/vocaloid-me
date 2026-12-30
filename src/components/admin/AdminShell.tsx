@@ -234,7 +234,8 @@ export function AdminShell({
         </nav>
 
         {/* 모바일: 메뉴와 본문 사이 행. 헤더에 넣으면 로고·브랜드와 겹쳐 잘리므로
-            사이트 보기 → 다크 토글 → 프로필 칩(남는 너비 사용) 순으로 여기 둔다.
+            사이트 보기 → 다크 토글 → 프로필 캡슐 순으로 여기 둔다.
+            캡슐은 닉네임 길이에 맞는 너비까지만(상한+말줄임) 늘어난다.
             로그아웃은 넣지 않는다(회원 정보 페이지 안에만). */}
         <div className="mt-2 flex min-w-0 items-center gap-2 min-[821px]:hidden">
           <span className="flex-none">
@@ -247,10 +248,10 @@ export function AdminShell({
             href="/admin/mypage"
             title="회원 정보 수정"
             aria-label={`${user.name} 회원 정보 수정`}
-            className="flex min-w-0 flex-1 items-center gap-2 rounded-full border-[1.5px] border-[var(--line)] bg-[var(--card)] py-1 pl-1 pr-2 transition-colors hover:border-miku-400 hover:bg-[var(--hover-surface)]"
+            className="flex min-w-0 max-w-[min(240px,calc(100vw-140px))] items-center gap-2 rounded-full border-[1.5px] border-[var(--line)] bg-[var(--card)] py-1 pl-1 pr-2.5 transition-colors hover:border-miku-400 hover:bg-[var(--hover-surface)]"
           >
             <MemberAvatar name={user.name} image={user.image ?? null} size={30} />
-            <span className="min-w-0 flex-1 truncate text-[13px] font-bold text-[var(--ink)]">
+            <span className="min-w-0 truncate text-[13px] font-bold text-[var(--ink)]">
               {user.name}
             </span>
             <ChevronRight className="h-4 w-4 flex-none text-[var(--muted)]" aria-hidden />

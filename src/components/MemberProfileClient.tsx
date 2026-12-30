@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronRight } from "lucide-react";
-import { ImageUploadButton } from "@/components/admin/ImageUploadButton";
+import { Camera, ChevronRight, Loader2, Pencil } from "lucide-react";
+import { useImageUpload } from "@/components/admin/ImageUploadButton";
 import LogoutButton from "@/components/LogoutButton";
 import { AdminToastViewport } from "@/components/admin/AdminToast";
 
@@ -122,6 +122,16 @@ export function MemberProfileClient({
     null,
   );
 
+  const {
+    uploading: uploadingImage,
+    openFilePicker,
+    fileInput: imageFileInput,
+  } = useImageUpload({
+    purpose: "profile-image",
+    successMessage: "프로필 이미지를 업로드했습니다. 저장하면 반영됩니다.",
+    onUploaded: (url) => setImage(url),
+  });
+
   const save = async () => {
     if (saving) return;
     setSaving(true);
@@ -190,12 +200,49 @@ export function MemberProfileClient({
           </span>
         </div>
         <div className="px-5 pb-5 sm:px-6 sm:pb-6">
-          <div
-            className="relative -mt-[42px] inline-flex rounded-full"
-            style={{ boxShadow: "0 0 0 4px var(--card)" }}
-          >
-            <MemberAvatar name={name || profile.name} image={image} size={84} />
+          <div className="flex items-end justify-between gap-3">
+            <button
+              type="button"
+              onClick={openFilePicker}
+              disabled={uploadingImage}
+              aria-label="프로필 이미지 변경"
+              title="프로필 이미지 변경"
+              className="group relative -mt-[42px] inline-flex flex-none rounded-full outline-none transition-transform focus-visible:ring-2 focus-visible:ring-miku-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--card)] disabled:cursor-wait"
+              style={{ boxShadow: "0 0 0 4px var(--card)" }}
+            >
+              <MemberAvatar name={name || profile.name} image={image} size={84} />
+              <span
+                aria-hidden
+                className={`absolute inset-0 grid place-items-center rounded-full bg-black/45 text-white transition-opacity ${
+                  uploadingImage
+                    ? "opacity-100"
+                    : "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"
+                }`}
+              >
+                {uploadingImage ? (
+                  <Loader2 className="h-6 w-6 animate-spin" />
+                ) : (
+                  <Camera className="h-6 w-6" />
+                )}
+              </span>
+              <span
+                aria-hidden
+                className="absolute bottom-0 right-0 grid h-7 w-7 translate-x-1 translate-y-1 place-items-center rounded-full border-[1.5px] border-[var(--line)] bg-[var(--card)] text-[var(--ink)] shadow-sm transition-colors group-hover:border-miku-400 group-hover:text-[var(--accent)]"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+              </span>
+            </button>
+            {image && (
+              <button
+                type="button"
+                onClick={() => setImage(null)}
+                className="mb-1 flex-none text-[13px] font-semibold text-[var(--muted)] underline-offset-4 transition-colors hover:text-[var(--ink)] hover:underline"
+              >
+                기본 이미지로
+              </button>
+            )}
           </div>
+          {imageFileInput}
           <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0">
               <p className="truncate text-[22px] font-extrabold tracking-tight text-[var(--ink)]">
@@ -234,93 +281,88 @@ export function MemberProfileClient({
         </div>
       </section>
 
-      <section className="mt-3 rounded-3xl border-[1.5px] border-[var(--line)] bg-[var(--card)] p-5 sm:p-6">
-        <h2 className="text-base font-extrabold text-[var(--ink)]">프로필 수정</h2>
-        <div className="mt-4 grid gap-4">
-          <label className="grid gap-1.5 text-sm font-bold text-[var(--ink)]">
-            이름
-            <input
-              value={name}
-              maxLength={50}
-              onChange={(e) => setName(e.target.value)}
-              className="admin-input"
-              autoComplete="name"
-            />
-          </label>
-          <label className="grid gap-1.5 text-sm font-bold text-[var(--ink)]">
-            이메일
-            <input
-              value={profile.email}
-              readOnly
-              disabled
-              className="admin-input bg-[var(--surface)] text-[var(--muted)]"
-            />
-          </label>
-          <label className="grid gap-1.5 text-sm font-bold text-[var(--ink)]">
-            소개글
+      <section className="mt-3 rounded-3xl border-[1.5px] border-[var(--line)] bg-[var(--card)] p-5 sm:p-7">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-base font-extrabold text-[var(--ink)]">프로필 수정</h2>
+          <p className="text-[13px] font-medium text-[var(--muted)]">
+            소개 페이지에 표시될 정보입니다.
+          </p>
+        </div>
+
+        <div className="mt-6 grid gap-6">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="grid min-w-0 gap-1.5">
+              <span className="text-[13px] font-bold text-[var(--ink)]">이름</span>
+              <input
+                value={name}
+                maxLength={50}
+                onChange={(e) => setName(e.target.value)}
+                className="admin-input h-11 rounded-xl px-4 transition-shadow focus:shadow-[0_0_0_3px_var(--mint-chip)]"
+                autoComplete="name"
+              />
+            </label>
+            <label className="grid min-w-0 gap-1.5">
+              <span className="text-[13px] font-bold text-[var(--ink)]">이메일</span>
+              <input
+                value={profile.email}
+                readOnly
+                disabled
+                className="admin-input h-11 rounded-xl bg-[var(--surface)] px-4 text-[var(--muted)]"
+              />
+              <span className="text-xs font-medium text-[var(--muted)]">
+                로그인 계정 이메일은 바꿀 수 없습니다.
+              </span>
+            </label>
+          </div>
+
+          <label className="grid gap-1.5">
+            <span className="flex items-baseline justify-between text-[13px] font-bold text-[var(--ink)]">
+              소개글
+              <span className="text-xs font-medium tabular-nums text-[var(--muted)]">
+                {bio.length} / 500
+              </span>
+            </span>
             <textarea
               value={bio}
               maxLength={500}
               rows={4}
               onChange={(e) => setBio(e.target.value)}
               placeholder="자신을 소개해 주세요."
-              className="admin-input h-auto resize-y py-2.5 leading-relaxed"
+              className="admin-input resize-y rounded-xl px-4 py-3 leading-relaxed transition-shadow focus:shadow-[0_0_0_3px_var(--mint-chip)]"
             />
-            <span className="text-right text-xs font-medium text-[var(--muted)]">
-              {bio.length} / 500
-            </span>
           </label>
+
           <div className="grid gap-4 sm:grid-cols-2">
-          <label className="grid min-w-0 gap-1.5 text-sm font-bold text-[var(--ink)]">
-            좋아하는 보컬로이드
-            <input
-              value={favoriteVocaloid}
-              maxLength={100}
-              onChange={(e) => setFavoriteVocaloid(e.target.value)}
-              placeholder="예: 하츠네 미쿠"
-              className="admin-input"
-            />
-          </label>
-          <label className="grid min-w-0 gap-1.5 text-sm font-bold text-[var(--ink)]">
-            SNS 링크
-            <input
-              value={snsUrl}
-              maxLength={2048}
-              inputMode="url"
-              onChange={(e) => setSnsUrl(e.target.value)}
-              placeholder="예: x.com/username"
-              className="admin-input"
-            />
-          </label>
-          </div>
-          <div className="grid gap-1.5 text-sm font-bold text-[var(--ink)]">
-            프로필 이미지
-            <div className="flex flex-wrap items-center gap-2">
-              <ImageUploadButton
-                purpose="profile-image"
-                successMessage="프로필 이미지를 업로드했습니다. 저장하면 반영됩니다."
-                onUploaded={(url) => setImage(url)}
+            <label className="grid min-w-0 gap-1.5">
+              <span className="text-[13px] font-bold text-[var(--ink)]">
+                좋아하는 보컬로이드
+              </span>
+              <input
+                value={favoriteVocaloid}
+                maxLength={100}
+                onChange={(e) => setFavoriteVocaloid(e.target.value)}
+                placeholder="예: 하츠네 미쿠"
+                className="admin-input h-11 rounded-xl px-4 transition-shadow focus:shadow-[0_0_0_3px_var(--mint-chip)]"
               />
-              {image && (
-                <button
-                  type="button"
-                  onClick={() => setImage(null)}
-                  className="admin-btn"
-                >
-                  기본 이미지로
-                </button>
-              )}
-            </div>
-            <p className="text-xs font-medium text-[var(--muted)]">
-              이미지가 없으면 이름 첫 글자 이니셜이 표시됩니다.
-            </p>
+            </label>
+            <label className="grid min-w-0 gap-1.5">
+              <span className="text-[13px] font-bold text-[var(--ink)]">SNS 링크</span>
+              <input
+                value={snsUrl}
+                maxLength={2048}
+                inputMode="url"
+                onChange={(e) => setSnsUrl(e.target.value)}
+                placeholder="예: x.com/username"
+                className="admin-input h-11 rounded-xl px-4 transition-shadow focus:shadow-[0_0_0_3px_var(--mint-chip)]"
+              />
+            </label>
           </div>
         </div>
 
         {message && (
           <p
             role="status"
-            className={`mt-4 rounded-[10px] px-3.5 py-2.5 text-sm font-semibold ${
+            className={`mt-5 rounded-xl px-4 py-3 text-sm font-semibold ${
               message.ok
                 ? "bg-[var(--mint-chip)] text-[var(--accent)]"
                 : "bg-[var(--danger)]/10 text-[var(--danger-ink)]"
@@ -330,14 +372,19 @@ export function MemberProfileClient({
           </p>
         )}
 
-        <button
-          type="button"
-          onClick={save}
-          disabled={saving || !name.trim()}
-          className="admin-btn admin-btn-primary mt-5 flex min-h-11 w-full items-center justify-center rounded-full text-[15px] disabled:opacity-50"
-        >
-          {saving ? "저장 중…" : "저장하기"}
-        </button>
+        <div className="mt-6 flex flex-col gap-3 border-t border-[var(--line)] pt-5 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-[13px] font-medium text-[var(--muted)]" aria-live="polite">
+            {dirty ? "저장하지 않은 변경 사항이 있습니다." : "모든 변경 사항이 저장됐습니다."}
+          </p>
+          <button
+            type="button"
+            onClick={save}
+            disabled={saving || !name.trim() || !dirty}
+            className="admin-btn admin-btn-primary flex min-h-11 w-full items-center justify-center rounded-full px-8 text-[15px] disabled:opacity-50 sm:w-auto"
+          >
+            {saving ? "저장 중…" : "저장하기"}
+          </button>
+        </div>
       </section>
 
       {showLogout && (

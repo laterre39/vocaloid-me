@@ -10,7 +10,7 @@ import { adminToast } from "@/components/admin/AdminToast";
  * purpose는 서버(src/lib/imageUpload.ts)의 용도 표와 맞춘다.
  * 용도별 권한 검사는 서버에서 하며, 성공하면 공개 URL을 콜백으로 넘긴다.
  */
-export function ImageUploadButton({
+export function useImageUpload({
   purpose,
   successMessage = "이미지를 업로드했습니다.",
   onUploaded,
@@ -58,28 +58,44 @@ export function ImageUploadButton({
     }
   };
 
+  const fileInput = (
+    <input
+      ref={inputRef}
+      type="file"
+      accept="image/jpeg,image/png,image/webp,image/gif"
+      className="hidden"
+      onChange={(e) => {
+        const file = e.target.files?.[0];
+        e.target.value = "";
+        if (file) void handleFile(file);
+      }}
+    />
+  );
+  return {
+    uploading,
+    openFilePicker: () => inputRef.current?.click(),
+    fileInput,
+  };
+}
+
+export function ImageUploadButton(props: {
+  purpose: string;
+  successMessage?: string;
+  onUploaded: (url: string) => void;
+}) {
+  const { uploading, openFilePicker, fileInput } = useImageUpload(props);
   return (
     <>
       <button
         type="button"
         disabled={uploading}
-        onClick={() => inputRef.current?.click()}
+        onClick={openFilePicker}
         className="admin-btn flex-none disabled:opacity-40"
       >
         <ImageUp size={16} aria-hidden />
         {uploading ? "업로드 중…" : "업로드"}
       </button>
-      <input
-        ref={inputRef}
-        type="file"
-        accept="image/jpeg,image/png,image/webp,image/gif"
-        className="hidden"
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          e.target.value = "";
-          if (file) void handleFile(file);
-        }}
-      />
+      {fileInput}
     </>
   );
 }

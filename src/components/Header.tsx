@@ -31,13 +31,20 @@ export function Header() {
   // 로그인 상태일 때만 회원 정보 진입점을 보여준다. 세션은 클라이언트에서
   // 한 번만 확인해 서버 렌더링·캐시에 영향을 주지 않는다.
   const [member, setMember] = useState<{ name: string; image: string | null } | null>(null);
+  const [memberImageFailed, setMemberImageFailed] = useState<string | null>(null);
 
+  // 경로가 바뀔 때마다 다시 확인해, 회원 정보에서 프로필을 바꾼 뒤에도
+  // 헤더 아바타가 옛 값(이니셜 등)으로 남지 않게 한다.
   useEffect(() => {
     let cancelled = false;
     fetch('/api/auth/session')
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (cancelled || !data?.user) return;
+        if (cancelled) return;
+        if (!data?.user) {
+          setMember(null);
+          return;
+        }
         setMember({
           name: data.user.name ?? '',
           image: data.user.image ?? null,
@@ -47,7 +54,7 @@ export function Header() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [pathname]);
 
   useEffect(() => {
     const handleScroll = () => setIsScrolled(window.scrollY > 10);
@@ -145,9 +152,15 @@ export function Header() {
               title="회원 정보"
               className="ml-0.5 grid h-9 w-9 flex-none place-items-center overflow-hidden rounded-full bg-miku-400 text-sm font-extrabold text-miku-ink transition-opacity hover:opacity-80"
             >
-              {member.image ? (
+              {member.image && memberImageFailed !== member.image ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={member.image} alt="" className="h-full w-full object-cover" />
+                <img
+                  src={member.image}
+                  alt=""
+                  referrerPolicy="no-referrer"
+                  onError={() => setMemberImageFailed(member.image)}
+                  className="h-full w-full object-cover"
+                />
               ) : (
                 (member.name.trim().slice(0, 1) || '?').toUpperCase()
               )}

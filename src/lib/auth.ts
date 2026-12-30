@@ -156,6 +156,12 @@ export const authOptions: NextAuthOptions = {
     async session({ session, user }) {
       if (session.user) {
         session.user.id = user.id;
+        // 이름·이메일·프로필 이미지는 DB 유저 행이 원본이다.
+        // 기본 세션 구성에 기대지 않고 명시적으로 실어, 프로필 수정 후
+        // 사이드바·헤더 아바타가 이니셜로 남지 않게 한다.
+        session.user.name = user.name;
+        session.user.email = user.email;
+        session.user.image = user.image;
         session.user.role = user.role;
         session.user.permissions = await loadPermissions(user.id, user.role);
       }

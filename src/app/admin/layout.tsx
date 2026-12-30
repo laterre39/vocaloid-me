@@ -81,6 +81,15 @@ export default async function AdminLayout({ children }: { children: ReactNode })
     }
   };
 
+  // 사이드바 프로필은 세션이 아니라 DB 유저 행을 원본으로 읽는다.
+  // (회원 정보 페이지와 같은 출처라 프로필 수정이 바로 반영된다.)
+  const profile = await prisma.user
+    .findUnique({
+      where: { id: session.user.id },
+      select: { name: true, image: true },
+    })
+    .catch(() => null);
+
   const [albums, playlists, events, news, picks, classics, birthdays, promoPopups, communities, sites, users] =
     await Promise.all([
       can("albums")
@@ -123,8 +132,8 @@ export default async function AdminLayout({ children }: { children: ReactNode })
       </a>
     <AdminShell
       user={{
-        name: session.user.name ?? "사용자",
-        image: session.user.image ?? null,
+        name: profile?.name ?? session.user.name ?? "사용자",
+        image: profile?.image ?? session.user.image ?? null,
         roleLabel: session.user.role === "ADMIN" ? "관리자" : "에디터",
       }}
       permissions={effectivePermissions(session.user)}

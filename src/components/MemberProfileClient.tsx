@@ -17,7 +17,7 @@ export interface MemberProfile {
   snsUrl: string;
 }
 
-/** 이니셜 원형 아바타. 이미지가 있으면 이미지를, 없으면 이름 첫 글자를 보여준다. */
+/** 이니셜 원형 아바타. 이미지가 있으면 이미지를, 없거나 로드에 실패하면 이름 첫 글자를 보여준다. */
 export function MemberAvatar({
   name,
   image,
@@ -27,7 +27,9 @@ export function MemberAvatar({
   image: string | null;
   size?: number;
 }) {
-  if (image) {
+  // 실패한 주소만 기억해, 이미지가 바뀌면 새 이미지를 다시 시도한다.
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  if (image && failedSrc !== image) {
     return (
       // 업로드·소셜 프로필 이미지는 외부 주소라 최적화를 거치지 않는다.
       // eslint-disable-next-line @next/next/no-img-element
@@ -36,6 +38,8 @@ export function MemberAvatar({
         alt=""
         width={size}
         height={size}
+        referrerPolicy="no-referrer"
+        onError={() => setFailedSrc(image)}
         className="flex-none rounded-full object-cover"
         style={{ width: size, height: size }}
       />

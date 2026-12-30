@@ -47,6 +47,17 @@ export async function getYouTubeVideoMeta(
   }
 }
 
+/**
+ * 일시 실패를 throw하는 조회. 결과를 다시 캐시에 넣는 호출부
+ * (시즌 랭킹 목록)가 제목 없는 열화 결과를 캐시하지 않게 쓴다.
+ * 삭제·비공개 같은 영구 실패만 null이다.
+ */
+export async function getYouTubeVideoMetaOrThrow(
+  videoId: string,
+): Promise<YouTubeVideoMeta | null> {
+  return getYouTubeVideoMetaCached(videoId);
+}
+
 export interface VocaPick {
   id: number;
   videoId: string;

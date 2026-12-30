@@ -1,4 +1,5 @@
 import prisma from '@/lib/prisma';
+import { isMissingColumnError } from '@/lib/prismaError';
 import { isTransientStatus, withRetry } from '@/lib/fetchWithRetry';
 import { unstable_cache } from 'next/cache';
 import {
@@ -101,14 +102,7 @@ export interface AlbumDelegate {
 }
 
 /** 수정본 컬럼이 아직 없는 DB인지 판정한다 (Prisma P2022). */
-export function isMissingAlbumColumnError(error: unknown): boolean {
-  const code = (error as { code?: unknown })?.code;
-  if (code === 'P2022') return true;
-  const message = error instanceof Error ? error.message : '';
-  return /column .* does not exist|does not exist in the current database/i.test(
-    message,
-  );
-}
+export const isMissingAlbumColumnError = isMissingColumnError;
 
 /** vocadb_id NOT NULL 제약이 아직 남은 DB인지 판정한다 (직접 등록 전 SQL 필요). */
 export function isVocadbIdNotNullError(error: unknown): boolean {
@@ -513,7 +507,9 @@ function mapAlbum(
 const getVocaAlbumRows = unstable_cache(
   async (): Promise<VocaAlbumRow[]> => {
     const delegate = getAlbumDelegate();
-    if (!delegate) return [];
+    if (!delegate) {
+      throw new Error('Prisma 클라이언트에 vocaAlbum 모델이 없습니다.');
+    }
     return findAlbumRows(delegate);
   },
   // v5: 프로덕션에서 빈 목록이 캐시된 v4를 버린다.

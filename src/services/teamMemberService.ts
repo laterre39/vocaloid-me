@@ -1,4 +1,5 @@
 import prisma from "@/lib/prisma";
+import { isMissingColumnError } from "@/lib/prismaError";
 import { unstable_cache } from "next/cache";
 
 export interface TeamMember {
@@ -32,7 +33,9 @@ function roleLabel(role: string, email: string | null): string {
 
 /**
  * 소개 페이지 팀 멤버: 관리자·에디터(권한 보유자) 유저를 회원 정보 DB에서 불러온다.
- * 프로필 컬럼 SQL 실행 전에도 페이지가 깨지지 않게 폴백한다.
+ * 프로필 컬럼 SQL 실행 전(P2022)에만 기본 필드 폴백을 쓴다.
+ * 연결 타임아웃 등 일시 장애는 throw해 기존 캐시가 유지되고,
+ * 소개글 없는 열화 결과가 새 캐시로 교체되지 않게 한다.
  * 캐시 태그 'users'는 어드민 유저 변경·회원 정보 수정 시 무효화된다.
  */
 export const getTeamMembers = unstable_cache(
@@ -55,7 +58,8 @@ export const getTeamMembers = unstable_cache(
         },
         orderBy: [{ role: "asc" }, { name: "asc" }],
       })
-      .catch(async () => {
+      .catch(async (error: unknown) => {
+        if (!isMissingColumnError(error)) throw error;
         const fallback = await prisma.user.findMany({
           where,
           select: { id: true, name: true, email: true, image: true, role: true },
@@ -82,6 +86,7 @@ export const getTeamMembers = unstable_cache(
         roleLabel: roleLabel(row.role, row.email),
       }));
   },
-  ["team-members-list-v2"],
+  // v3: 일시 장애 폴백 결과가 저장된 v2 캐시를 버린다.
+  ["team-members-list-v3"],
   { revalidate: 21600, tags: ["users"] },
 );

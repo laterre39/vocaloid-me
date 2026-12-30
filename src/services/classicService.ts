@@ -1,6 +1,7 @@
 import prisma, { prismaBase } from "@/lib/prisma";
+import { isMissingTableError } from "@/lib/prismaError";
 import { unstable_cache } from "next/cache";
-import { getYouTubeVideoMeta } from "@/services/pickService";
+import { getYouTubeVideoMetaOrThrow } from "@/services/pickService";
 import {
   classicPeriodKey,
   compareClassicPeriodsDesc,
@@ -98,8 +99,10 @@ async function loadClassicRankings(): Promise<ClassicRankingPeriod[]> {
       orderBy: [{ year: "desc" }, { half: "desc" }, { rank: "asc" }],
     });
   } catch (error) {
-    // 테이블이 아직 없으면(SQL 미실행) 빈 목록으로 둔다.
-    console.error("시즌 랭킹 조회 실패:", error);
+    // 테이블이 아직 없을 때(SQL 미실행)만 빈 목록으로 둔다.
+    // 연결 타임아웃 등 일시 장애는 throw해 기존 캐시를 교체하지 않는다.
+    if (!isMissingTableError(error)) throw error;
+    console.error("시즌 랭킹 테이블 없음 (SQL 미실행):", error);
     return [];
   }
 
@@ -120,7 +123,8 @@ async function loadClassicRankings(): Promise<ClassicRankingPeriod[]> {
       };
       const songs = await Promise.all(
         periodRows.map(async (row): Promise<ClassicSong> => {
-          const meta = await getYouTubeVideoMeta(row.video_id);
+          // 일시 실패는 throw해 제목 없는 목록이 캐시로 교체되지 않게 한다.
+          const meta = await getYouTubeVideoMetaOrThrow(row.video_id);
           return {
             id: row.id,
             rank: row.rank,
@@ -150,7 +154,8 @@ const loadClassicRankingsCached = unstable_cache(
     if (periods.length === 0) throw new Error("empty classic rankings");
     return periods;
   },
-  ["voca-classics-list-v2"],
+  // v3: 메타데이터 일시 실패로 제목이 비었던 v2 캐시를 버린다.
+  ["voca-classics-list-v3"],
   { revalidate: 21600, tags: ["voca-classics"] },
 );
 

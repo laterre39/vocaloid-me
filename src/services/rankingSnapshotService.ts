@@ -67,7 +67,9 @@ const getPreviousRankEntries = unstable_cache(
     period: RankingPeriodKey,
   ): Promise<Array<[number, number]> | null> => {
     const delegate = getDelegate();
-    if (!delegate) return null;
+    if (!delegate) {
+      throw new Error('Prisma 클라이언트에 vocaRankingSnapshot 모델이 없습니다.');
+    }
 
     const threshold = new Date(Date.now() - 12 * 60 * 60 * 1000);
     const latest = await delegate.findFirst({

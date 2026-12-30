@@ -34,36 +34,6 @@ function MemberAvatar({ member, color }: { member: TeamMember; color: string }) 
   );
 }
 
-/** 소개글이 없을 때 빈 공간 대신 채우는 피아노롤 노트 패턴. */
-function EmptyBioPattern({ color }: { color: string }) {
-  const notes = [
-    { left: "4%", top: "18%", width: "22%" },
-    { left: "34%", top: "18%", width: "14%" },
-    { left: "16%", top: "46%", width: "28%" },
-    { left: "56%", top: "46%", width: "18%" },
-    { left: "8%", top: "74%", width: "16%" },
-    { left: "42%", top: "74%", width: "24%" },
-  ];
-  return (
-    <div
-      aria-hidden
-      className="relative mt-1.5 min-h-[76px] flex-1 overflow-hidden rounded-xl bg-[var(--panel-soft)]"
-      style={{
-        backgroundImage:
-          "repeating-linear-gradient(90deg, var(--line-soft) 0 1px, transparent 1px 28px), repeating-linear-gradient(0deg, var(--line-soft) 0 1px, transparent 1px 19px)",
-      }}
-    >
-      {notes.map((note, i) => (
-        <span
-          key={i}
-          className="absolute h-[9px] rounded-full opacity-70"
-          style={{ ...note, backgroundColor: i % 3 === 2 ? "#ff7aa8" : color }}
-        />
-      ))}
-    </div>
-  );
-}
-
 function CardHead({ index, muted = false }: { index: number; muted?: boolean }) {
   return (
     <div className="mb-[1.375rem] flex items-center justify-between gap-4">
@@ -89,11 +59,9 @@ function MemberCard({ member, index }: { member: TeamMember; index: number }) {
 
       <blockquote className="mt-5 flex flex-1 flex-col">
         <span aria-hidden className="block h-[1.375rem] text-[2rem] leading-none font-black text-[var(--quote-mark)]">&ldquo;</span>
-        {member.bio ? (
-          <p className="mt-1.5 flex-1 text-[14.5px] leading-[1.8] break-keep whitespace-pre-line text-[var(--ink-body)]">{member.bio}</p>
-        ) : (
-          <EmptyBioPattern color={color} />
-        )}
+        <p className="mt-1.5 flex-1 text-[14.5px] leading-[1.8] break-keep whitespace-pre-line text-[var(--ink-body)]">
+          {member.bio?.trim() ? member.bio : "소개글 준비 중"}
+        </p>
       </blockquote>
 
       {(member.favoriteVocaloid || member.snsUrl) && (

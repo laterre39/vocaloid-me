@@ -13,9 +13,22 @@ export interface TeamMember {
 }
 
 const ROLE_LABELS: Record<string, string> = {
-  ADMIN: "관리자",
-  STAFF: "에디터",
+  ADMIN: "Admin",
+  STAFF: "Editor",
 };
+
+/** 팀 수장 개발자 계정(laterre.me 지메일)은 역할과 무관하게 항상 이 직책으로 표시한다. */
+function isTeamLeader(email: string | null): boolean {
+  if (!email) return false;
+  const normalized = email.trim().toLowerCase();
+  const [local, domain] = normalized.split("@");
+  return normalized.includes("laterre.me") || (domain === "gmail.com" && local.startsWith("laterre"));
+}
+
+function roleLabel(role: string, email: string | null): string {
+  if (isTeamLeader(email)) return "Team Leader · Developer";
+  return ROLE_LABELS[role] ?? "Editor";
+}
 
 /**
  * 소개 페이지 팀 멤버: 관리자·에디터(권한 보유자) 유저를 회원 정보 DB에서 불러온다.
@@ -33,6 +46,7 @@ export const getTeamMembers = unstable_cache(
         select: {
           id: true,
           name: true,
+          email: true,
           image: true,
           bio: true,
           favorite_vocaloid: true,
@@ -44,7 +58,7 @@ export const getTeamMembers = unstable_cache(
       .catch(async () => {
         const fallback = await prisma.user.findMany({
           where,
-          select: { id: true, name: true, image: true, role: true },
+          select: { id: true, name: true, email: true, image: true, role: true },
           orderBy: [{ role: "asc" }, { name: "asc" }],
         });
         return fallback.map((row) => ({
@@ -65,9 +79,9 @@ export const getTeamMembers = unstable_cache(
         favoriteVocaloid: row.favorite_vocaloid,
         snsUrl: row.sns_url,
         role: row.role,
-        roleLabel: ROLE_LABELS[row.role] ?? "에디터",
+        roleLabel: roleLabel(row.role, row.email),
       }));
   },
-  ["team-members-list"],
+  ["team-members-list-v2"],
   { revalidate: 21600, tags: ["users"] },
 );

@@ -1,5 +1,9 @@
 import prisma from '@/lib/prisma';
 import { unstable_cache } from 'next/cache';
+import {
+  EmptyCacheResultError,
+  isEmptyCacheResultError,
+} from '@/lib/emptyCacheResult';
 import type { RankingPeriodKey } from '@/lib/vocadbRanking';
 
 /**
@@ -77,19 +81,19 @@ const getPreviousRankEntries = unstable_cache(
       orderBy: { captured_at: 'desc' },
       select: { captured_at: true },
     });
-    if (!latest) return null;
+    if (!latest) throw new EmptyCacheResultError('ranking-snapshot');
 
     const rows = await delegate.findMany({
       where: { period, captured_at: latest.captured_at },
       select: { song_id: true, rank: true },
     });
-    if (rows.length === 0) return null;
+    if (rows.length === 0) throw new EmptyCacheResultError('ranking-snapshot');
 
     return rows.map(
       (row) => [row.song_id, row.rank] as [number, number],
     );
   },
-  ['voca-ranking-previous-ranks'],
+  ['voca-ranking-previous-ranks-v2'],
   { revalidate: 3600, tags: ['voca-ranking-snapshot'] },
 );
 
@@ -102,7 +106,9 @@ export async function getPreviousRanks(
   } catch (error) {
     // 마이그레이션 미적용 등: 변동 표시만 생략하고 랭킹은 정상 반환한다.
     // 실패 결과는 캐시되지 않아 다음 요청에서 다시 조회한다.
-    console.error('랭킹 스냅샷 조회 실패 (변동 표시 생략):', error);
+    if (!isEmptyCacheResultError(error)) {
+      console.error('랭킹 스냅샷 조회 실패 (변동 표시 생략):', error);
+    }
     return null;
   }
 }

@@ -1,6 +1,7 @@
 import prisma from "@/lib/prisma";
 import { isMissingColumnError } from "@/lib/prismaError";
 import { unstable_cache } from "next/cache";
+import { assertNonEmpty } from "@/lib/emptyCacheResult";
 
 export interface TeamMember {
   id: string;
@@ -73,20 +74,23 @@ export const getTeamMembers = unstable_cache(
         }));
       });
 
-    return rows
-      .filter((row) => row.name?.trim())
-      .map((row) => ({
+    return assertNonEmpty(
+      rows
+        .filter((row) => row.name?.trim())
+        .map((row) => ({
         id: row.id,
         name: row.name!.trim(),
         image: row.image,
         bio: row.bio,
         favoriteVocaloid: row.favorite_vocaloid,
         snsUrl: row.sns_url,
-        role: row.role,
-        roleLabel: roleLabel(row.role, row.email),
-      }));
+          role: row.role,
+          roleLabel: roleLabel(row.role, row.email),
+        })),
+      "team-members",
+    );
   },
-  // v3: 일시 장애 폴백 결과가 저장된 v2 캐시를 버린다.
-  ["team-members-list-v3"],
+  // v4: 빈 목록도 캐시하지 않는다.
+  ["team-members-list-v4"],
   { revalidate: 21600, tags: ["users"] },
 );

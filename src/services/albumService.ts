@@ -1,5 +1,10 @@
 import prisma from '@/lib/prisma';
 import { isMissingColumnError } from '@/lib/prismaError';
+import {
+  assertNonEmpty,
+  EmptyCacheResultError,
+  isEmptyCacheResultError,
+} from '@/lib/emptyCacheResult';
 import { isTransientStatus, withRetry } from '@/lib/fetchWithRetry';
 import { unstable_cache } from 'next/cache';
 import {
@@ -293,9 +298,14 @@ async function fetchVocaDbAlbum(
 // 큐레이션 변경이 메타데이터 캐시까지 비워 전체 앨범을 한꺼번에
 // 재조회(병렬 버스트 → Cloudflare 챌린지)하게 만들면 안 된다.
 const getVocaDbAlbumDataCached = unstable_cache(
-  fetchVocaDbAlbum,
+  async (vocadbId: number) => {
+    const data = await fetchVocaDbAlbum(vocadbId);
+    // 404(null)도 캐시하지 않는다. 앨범이 뒤늦게 등록돼도 바로 보인다.
+    if (!data) throw new EmptyCacheResultError('voca-album-data');
+    return data;
+  },
   // v2: fetch 캐시와 겹치던 v1 항목을 버리고 태그를 분리한다.
-  ['voca-album-data-v3'],
+  ['voca-album-data-v4'],
   { revalidate: 21600, tags: ['voca-album-data'] },
 );
 
@@ -311,7 +321,9 @@ async function getVocaDbAlbumData(
   try {
     return (await getVocaDbAlbumDataCached(vocadbId)) ?? { id: 0, name: '' };
   } catch (error) {
-    console.error('앨범 메타데이터 조회 실패 (수정본 폴백):', error);
+    if (!isEmptyCacheResultError(error)) {
+      console.error('앨범 메타데이터 조회 실패 (수정본 폴백):', error);
+    }
     return { id: 0, name: '' };
   }
 }
@@ -510,10 +522,10 @@ const getVocaAlbumRows = unstable_cache(
     if (!delegate) {
       throw new Error('Prisma 클라이언트에 vocaAlbum 모델이 없습니다.');
     }
-    return findAlbumRows(delegate);
+    return assertNonEmpty(await findAlbumRows(delegate), 'voca-albums');
   },
   // v5: 프로덕션에서 빈 목록이 캐시된 v4를 버린다.
-  ['voca-album-rows-v7'],
+  ['voca-album-rows-v8'],
   { revalidate: 21600, tags: ['voca-albums'] },
 );
 
@@ -523,7 +535,9 @@ export async function getVocaAlbums(): Promise<CuratedAlbum[]> {
     rows = await getVocaAlbumRows();
   } catch (error) {
     // 마이그레이션 미적용 등: 앨범 섹션만 숨기고 페이지는 정상 표시한다.
-    console.error('앨범 큐레이션 조회 실패 (섹션 숨김):', error);
+    if (!isEmptyCacheResultError(error)) {
+      console.error('앨범 큐레이션 조회 실패 (섹션 숨김):', error);
+    }
     return [];
   }
   if (rows.length === 0) return [];

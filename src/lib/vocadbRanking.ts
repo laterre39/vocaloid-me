@@ -1,4 +1,6 @@
+import { unstable_cache } from 'next/cache';
 import { fetchWithRetry } from '@/lib/fetchWithRetry';
+import { assertNonEmpty } from '@/lib/emptyCacheResult';
 
 /**
  * VocaDB 랭킹 조회 공용 로직.
@@ -112,7 +114,7 @@ function normalizeSong(value: unknown): VocaDbRankingSong | null {
  * - "all": 기간 제한 없는 전체 보카로곡 랭킹
  * 중복 곡명 제거 + 유효 PV 필터 후 상위 50곡을 반환한다.
  */
-export async function fetchVocaDbRanking(
+async function loadVocaDbRanking(
   period: RankingPeriodKey,
 ): Promise<VocaDbRankingSong[]> {
   // VocaDB 앞단 Cloudflare가 일부 데이터센터 IP(iad1/pdx1 등)에
@@ -136,12 +138,11 @@ export async function fetchVocaDbRanking(
     apiUrl.searchParams.append('maxResults', '100');
     if (start > 0) apiUrl.searchParams.append('start', String(start));
 
-    // 첫 시도는 데이터 캐시(revalidate), 재시도는 캐시를 우회한다.
-    const response = await fetchWithRetry(apiUrl.toString(), (attempt) => ({
+    // fetch 캐시를 쓰면 빈 응답(items 0건)이 6시간 남는다. 캐시는 바깥
+    // unstable_cache(빈 결과 throw)가 담당하고 fetch는 no-store로 둔다.
+    const response = await fetchWithRetry(apiUrl.toString(), () => ({
       headers,
-      ...(attempt === 0
-        ? { next: { revalidate: 21600, tags: ['vocadb-ranking'] } }
-        : { cache: 'no-store' as const }),
+      cache: 'no-store' as const,
       signal: AbortSignal.timeout(8000),
     }));
 
@@ -198,11 +199,20 @@ export async function fetchVocaDbRanking(
     if (usable >= 50 || items.length < 100) break;
   }
 
-  return uniqueSongs
+  const songs = uniqueSongs
     .map((song) => ({
       ...song,
       pvs: song.pvs.filter((pv) => !pv.disabled),
     }))
     .filter((song) => song.pvs.length > 0)
     .slice(0, 50);
+  // 빈 랭킹은 캐시하지 않는다. 호출부(API)는 빈 목록으로 표시한다.
+  return assertNonEmpty(songs, 'vocadb-ranking');
 }
+
+/** 기간별 6시간 캐시. 빈 결과·실패는 캐시에 저장되지 않는다. */
+export const fetchVocaDbRanking = unstable_cache(
+  loadVocaDbRanking,
+  ['vocadb-ranking-v2'],
+  { revalidate: 21600, tags: ['vocadb-ranking'] },
+);

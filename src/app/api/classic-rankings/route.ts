@@ -28,8 +28,11 @@ export async function GET(request: Request) {
       { periods },
       {
         headers: {
+          // 빈 기간 목록은 CDN에 캐시하지 않는다 (SQL 직접 입력이 바로 보이게).
           "Cache-Control":
-            "public, max-age=300, s-maxage=21600, stale-while-revalidate=3600",
+            periods.length === 0
+              ? "no-store"
+              : "public, max-age=300, s-maxage=21600, stale-while-revalidate=3600",
         },
       },
     );

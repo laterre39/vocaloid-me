@@ -1,6 +1,7 @@
 import prisma, { prismaBase } from "@/lib/prisma";
 import { isMissingTableError } from "@/lib/prismaError";
 import { unstable_cache } from "next/cache";
+import { assertNonEmpty } from "@/lib/emptyCacheResult";
 import { getYouTubeVideoMetaOrThrow } from "@/services/pickService";
 import {
   classicPeriodKey,
@@ -151,11 +152,10 @@ const loadClassicRankingsCached = unstable_cache(
   async () => {
     const periods = await loadClassicRankings();
     // SQL로 직접 넣은 데이터가 빈 캐시에 가려지지 않게 빈 결과는 캐시하지 않는다.
-    if (periods.length === 0) throw new Error("empty classic rankings");
-    return periods;
+    return assertNonEmpty(periods, "classic-rankings");
   },
   // v3: 메타데이터 일시 실패로 제목이 비었던 v2 캐시를 버린다.
-  ["voca-classics-list-v3"],
+  ["voca-classics-list-v4"],
   { revalidate: 21600, tags: ["voca-classics"] },
 );
 

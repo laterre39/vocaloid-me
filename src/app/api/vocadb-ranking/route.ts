@@ -2,9 +2,10 @@ import { NextResponse } from 'next/server';
 import { fetchVocaDbRanking } from '@/lib/vocadbRanking';
 import { getPreviousRanks } from '@/services/rankingSnapshotService';
 import { checkRateLimit } from '@/lib/rateLimit';
+import { isEmptyCacheResultError } from '@/lib/emptyCacheResult';
 
-// Revalidate at most every 6 hours
-export const revalidate = 21600;
+// 라우트 자체 캐시는 걸지 않는다. 빈 응답이 라우트 캐시에 남으면 안 되고,
+// 데이터 캐시(6시간)와 CDN 헤더로 충분하다.
 
 // VocaDB 앞단 Cloudflare가 미국 리전(iad1/pdx1) 함수 IP에 403 챌린지를
 // 걸어 프로덕션 랭킹이 실패했다. 챌린지가 없는 서울 리전으로 고정한다.
@@ -91,6 +92,13 @@ export async function GET(request: Request) {
       },
     );
   } catch (error) {
+    if (isEmptyCacheResultError(error)) {
+      // 빈 랭킹은 CDN에도 캐시하지 않고 빈 목록으로만 표시한다.
+      return NextResponse.json(
+        { lastUpdated: new Date().toISOString(), items: [] },
+        { headers: { 'Cache-Control': 'no-store' } },
+      );
+    }
     console.error('VocaDB API processing error:', error);
     return NextResponse.json(
       {

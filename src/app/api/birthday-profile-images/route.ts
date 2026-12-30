@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getVocaBirthdays } from '@/services/birthdayService';
 import { getBirthdayProfiles } from '@/services/birthdayImageService';
 import { checkRateLimit } from '@/lib/rateLimit';
+import { isEmptyCacheResultError } from '@/lib/emptyCacheResult';
 
 // VocaDB 앞단 Cloudflare가 미국 리전 함수 IP에 403 챌린지를 거는 경우가 있어
 // 랭킹 API와 마찬가지로 서울 리전에서 조회한다.
@@ -35,7 +36,10 @@ export async function POST(request: Request) {
     const body = (await request.json()) as { names?: unknown };
     names = body.names;
   } catch {
-    return NextResponse.json({ profiles: {} });
+    return NextResponse.json(
+      { profiles: {} },
+      { headers: { 'Cache-Control': 'no-store' } },
+    );
   }
 
   if (
@@ -44,11 +48,17 @@ export async function POST(request: Request) {
     names.length > 4 ||
     names.some((name) => typeof name !== 'string' || name.length > 80)
   ) {
-    return NextResponse.json({ profiles: {} });
+    return NextResponse.json(
+      { profiles: {} },
+      { headers: { 'Cache-Control': 'no-store' } },
+    );
   }
 
   try {
-    const birthdays = await getVocaBirthdays();
+    const birthdays = await getVocaBirthdays().catch((error: unknown) => {
+      if (isEmptyCacheResultError(error)) return [];
+      throw error;
+    });
     const allowedNames = new Set([
       ...birthdays.map((birthday) => birthday.name),
       ...PREVIEW_SAMPLE_NAMES,
@@ -63,6 +73,9 @@ export async function POST(request: Request) {
     );
   } catch (error) {
     console.error('생일 프로필 이미지 조회 실패:', error);
-    return NextResponse.json({ profiles: {} });
+    return NextResponse.json(
+      { profiles: {} },
+      { headers: { 'Cache-Control': 'no-store' } },
+    );
   }
 }

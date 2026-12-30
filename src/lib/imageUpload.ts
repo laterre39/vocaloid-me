@@ -12,6 +12,7 @@ import type { AdminPermission } from "@/lib/permissions";
  */
 export const IMAGE_UPLOAD_PURPOSES = {
   "album-cover": { permission: "albums", folder: "albums" },
+  "promo-popup": { permission: "promoPopups", folder: "promo-popups" },
 } as const satisfies Record<
   string,
   { permission: AdminPermission; folder: string }

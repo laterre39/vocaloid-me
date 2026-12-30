@@ -22,6 +22,7 @@ import {
   useAdminList,
 } from "@/components/admin/AdminUI";
 import { adminToast, adminToastTarget } from "@/components/admin/AdminToast";
+import { ImageUploadButton } from "@/components/admin/ImageUploadButton";
 
 export interface VocaPromoPopup {
   id: number;
@@ -550,14 +551,23 @@ export default function PromoPopupManagementClient({
               rows={3}
             />
           </AdminField>
-          <AdminField label="이미지 URL" hint="(선택) https 주소">
-            <input
-              type="url"
-              value={formData.image_url}
-              onChange={(e) => setFormData({ ...formData, image_url: e.target.value })}
-              className="admin-input"
-              placeholder="https://..."
-            />
+          <AdminField label="이미지 URL" hint="(선택) https 주소 또는 파일 업로드">
+            <div className="flex gap-2">
+              <input
+                type="url"
+                value={formData.image_url}
+                onChange={(e) => setFormData({ ...formData, image_url: e.target.value })}
+                className="admin-input min-w-0 flex-1"
+                placeholder="https://..."
+              />
+              <ImageUploadButton
+                purpose="promo-popup"
+                successMessage="팝업 이미지를 업로드했습니다."
+                onUploaded={(url) =>
+                  setFormData((prev) => ({ ...prev, image_url: url }))
+                }
+              />
+            </div>
             <p className="mt-1.5 text-xs leading-relaxed text-[var(--muted)]">
               권장 비율은 4:3~16:9 가로형(예: 1200×900)입니다. 그 외 비율도
               잘리지 않고 원본 비율 그대로 축소되어 표시됩니다.

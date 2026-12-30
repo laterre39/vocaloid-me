@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { getCachedSession } from "@/lib/session";
 import prisma from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/rateLimit";
+import { changedFieldsDetail, recordAudit } from "@/lib/auditLog";
+import { deleteReplacedStorageImage } from "@/lib/imageUpload";
 
 export const runtime = "nodejs";
 
@@ -113,6 +115,61 @@ export async function PATCH(request: Request) {
     }
   }
 
+  // 감사 로그(바뀐 항목 이름만)와 옛 프로필 이미지 정리용 수정 전 값.
+  // 프로필 컬럼 SQL 실행 전이면 조회가 실패할 수 있어 이름·이미지만으로 폴백한다.
+  const beforeUser = await prisma.user
+    .findUnique({
+      where: { id: userId },
+      select: {
+        name: true,
+        image: true,
+        bio: true,
+        favorite_vocaloid: true,
+        sns_url: true,
+      },
+    })
+    .catch(() =>
+      prisma.user
+        .findUnique({
+          where: { id: userId },
+          select: { name: true, image: true },
+        })
+        .then((row: { name: string | null; image: string | null } | null) =>
+          row
+            ? { ...row, bio: null, favorite_vocaloid: null, sns_url: null }
+            : null,
+        )
+        .catch(() => null),
+    );
+
+  const recordProfileAudit = async (after: {
+    name: string | null;
+    image: string | null;
+    bio?: string | null;
+    favorite_vocaloid?: string | null;
+    sns_url?: string | null;
+  }) => {
+    // 업로드 자체는 기록하지 않고, 저장될 때 수정 기록에 포함한다.
+    await deleteReplacedStorageImage(beforeUser?.image, after.image);
+    const details = changedFieldsDetail(beforeUser, after, {
+      name: "이름",
+      image: "프로필 이미지",
+      bio: "소개글",
+      favorite_vocaloid: "좋아하는 보컬로이드",
+      sns_url: "SNS 링크",
+    });
+    if (details) {
+      await recordAudit(
+        session.user,
+        "update",
+        "users",
+        null,
+        `${after.name ?? session.user?.name ?? "회원"} · 회원 정보`,
+        details,
+      );
+    }
+  };
+
   try {
     const user = await prisma.user.update({
       where: { id: userId },
@@ -133,6 +190,7 @@ export async function PATCH(request: Request) {
         sns_url: true,
       },
     });
+    await recordProfileAudit(user);
     return NextResponse.json({ user });
   } catch (error) {
     // 프로필 컬럼 SQL 실행 전이면 해당 값 저장은 안내 오류로, 나머지는 저장한다.
@@ -152,6 +210,7 @@ export async function PATCH(request: Request) {
       data: { name: name.trim(), image: imageValue },
       select: { name: true, email: true, image: true, role: true },
     });
+    await recordProfileAudit(user);
     return NextResponse.json({
       user: { ...user, bio: null, favorite_vocaloid: null, sns_url: null },
     });

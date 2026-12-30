@@ -57,7 +57,7 @@ interface OptimizedImage {
  * - 실제 포맷은 파일 내용(sharp 메타데이터)으로 확인해 MIME 위조를 막는다.
  * - EXIF 회전을 반영하고 메타데이터를 제거한다.
  * - 긴 변 1600px 상한으로 줄이고 WebP(품질 82)로 변환한다.
- * - GIF는 애니메이션 보존을 위해 원본 그대로 둔다.
+ * - 애니메이션(gif·움직이는 webp/png)은 프레임을 보존해 긴 변 상한까지만 줄인다.
  */
 export async function optimizeImage(
   input: Buffer,
@@ -94,8 +94,8 @@ export async function optimizeImage(
     throw new ImageUploadError("이미지 해상도가 너무 큽니다.");
   }
 
-  // 애니메이션(gif·움직이는 webp/png)은 변환하면 첫 프레임만 남아
-  // 원본 그대로 둔다.
+  // 애니메이션(gif·움직이는 webp/png)은 프레임을 보존한다.
+  // 긴 변이 상한을 넘으면 animated 모드로 줄이고, 프레임이 줄면 거부한다.
   if (metadata.format === "gif" || pages > 1) {
     const contentTypes: Record<string, string> = {
       gif: "image/gif",
@@ -103,13 +103,53 @@ export async function optimizeImage(
       png: "image/png",
       jpeg: "image/jpeg",
     };
-    return {
-      body: input,
-      contentType: contentTypes[metadata.format] ?? "application/octet-stream",
-      extension: metadata.format === "jpeg" ? "jpg" : metadata.format,
-      width: metadata.width ?? null,
-      height: metadata.pageHeight ?? metadata.height ?? null,
-    };
+    const frameHeight = metadata.pageHeight ?? metadata.height ?? null;
+    const longest = Math.max(metadata.width ?? 0, frameHeight ?? 0);
+    if (longest <= MAX_DIMENSION) {
+      return {
+        body: input,
+        contentType: contentTypes[metadata.format] ?? "application/octet-stream",
+        extension: metadata.format === "jpeg" ? "jpg" : metadata.format,
+        width: metadata.width ?? null,
+        height: frameHeight,
+      };
+    }
+    try {
+      const pipeline = sharp(input, {
+        animated: true,
+        limitInputPixels: MAX_IMAGE_PIXELS,
+      }).resize({
+        width: MAX_DIMENSION,
+        height: MAX_DIMENSION,
+        fit: "inside",
+        withoutEnlargement: true,
+      });
+      const { data, info } = await (
+        metadata.format === "webp"
+          ? pipeline.webp({ quality: 82 })
+          : metadata.format === "png"
+            ? pipeline.png()
+            : pipeline.gif()
+      ).toBuffer({ resolveWithObject: true });
+      const outMeta = await sharp(data).metadata();
+      if ((outMeta.pages ?? 1) < pages) {
+        throw new ImageUploadError(
+          `애니메이션 이미지는 긴 변 ${MAX_DIMENSION}px 이하로 줄여서 업로드해 주세요.`,
+        );
+      }
+      return {
+        body: data,
+        contentType: contentTypes[metadata.format] ?? "application/octet-stream",
+        extension: metadata.format === "jpeg" ? "jpg" : metadata.format,
+        width: info.width,
+        height: outMeta.pageHeight ?? info.height,
+      };
+    } catch (error) {
+      if (error instanceof ImageUploadError) throw error;
+      throw new ImageUploadError(
+        `애니메이션 이미지를 줄이지 못했습니다. 긴 변 ${MAX_DIMENSION}px 이하로 줄여서 업로드해 주세요.`,
+      );
+    }
   }
 
   try {
@@ -197,4 +237,53 @@ export async function uploadImageToStorage(
     url: `${baseUrl}/storage/v1/object/public/images/${path}`,
     path,
   };
+}
+
+/**
+ * 우리 스토리지(images 버킷) 공개 URL이면 해당 파일을 삭제한다.
+ * 외부 URL은 건드리지 않고, 실패해도 예외를 던지지 않는다
+ * (삭제 실패가 저장을 막으면 안 된다).
+ */
+export async function deleteStorageImageByUrl(
+  url: string | null | undefined,
+): Promise<void> {
+  const baseUrl = process.env.SUPABASE_URL?.replace(/\/+$/, "");
+  const secretKey = process.env.SUPABASE_SECRET_KEY;
+  if (!url || !baseUrl || !secretKey) return;
+  let path: string;
+  try {
+    const parsed = new URL(url);
+    if (parsed.origin !== new URL(baseUrl).origin) return;
+    const prefix = "/storage/v1/object/public/images/";
+    if (!parsed.pathname.startsWith(prefix)) return;
+    path = decodeURIComponent(parsed.pathname.slice(prefix.length));
+    if (!path || path.includes("..")) return;
+  } catch {
+    return;
+  }
+  try {
+    const response = await fetch(`${baseUrl}/storage/v1/object/images/${path}`, {
+      method: "DELETE",
+      headers: { apikey: secretKey },
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!response.ok && response.status !== 404) {
+      console.error(
+        "[image-upload] 옛 이미지 삭제 실패:",
+        response.status,
+        await response.text().catch(() => ""),
+      );
+    }
+  } catch (error) {
+    console.error("[image-upload] 옛 이미지 삭제 실패:", error);
+  }
+}
+
+/** 저장으로 이미지가 교체됐으면 옛 업로드 파일을 정리한다. */
+export async function deleteReplacedStorageImage(
+  beforeUrl: string | null | undefined,
+  afterUrl: string | null | undefined,
+): Promise<void> {
+  if (!beforeUrl || beforeUrl === afterUrl) return;
+  await deleteStorageImageByUrl(beforeUrl);
 }

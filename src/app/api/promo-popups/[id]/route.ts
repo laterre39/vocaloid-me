@@ -4,6 +4,7 @@ import { revalidateTag, revalidatePath } from "next/cache";
 import { parsePromoPopupInput } from "@/lib/promoPopup";
 import { requirePermission } from "@/lib/adminAuth";
 import { changedFieldsDetail, recordAudit } from "@/lib/auditLog";
+import { deleteReplacedStorageImage } from "@/lib/imageUpload";
 import {
   parseIntId,
   prismaErrorMessage,
@@ -42,6 +43,7 @@ export async function PATCH(
     revalidateTag("voca-promo-popups");
     revalidatePath("/", "layout");
 
+    await deleteReplacedStorageImage(beforePopup?.image_url, updatedPopup.image_url);
     await recordAudit(session.user, "update", "promoPopups", updatedPopup.id, updatedPopup.title, changedFieldsDetail(beforePopup, updatedPopup, { title: "제목", description: "설명", image_url: "이미지", link_url: "링크", button_label: "버튼 문구", is_active: { label: "노출", toggle: true }, display_scope: "노출 페이지", priority: "우선순위", starts_at: "시작 일시", ends_at: "종료 일시" }));
     return NextResponse.json(updatedPopup);
   } catch (error) {

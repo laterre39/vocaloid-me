@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { ImageUploadButton } from "@/components/admin/ImageUploadButton";
@@ -72,6 +72,49 @@ export function MemberProfileClient({
   );
   const [snsUrl, setSnsUrl] = useState(profile.snsUrl);
   const [saving, setSaving] = useState(false);
+  const [pendingHref, setPendingHref] = useState<string | null>(null);
+  // 저장된 값 스냅샷과 비교해 이탈 경고를 띄운다 (어드민 폼 dirty 확인과 같은 문구).
+  const savedRef = useRef({
+    name: profile.name,
+    image: profile.image,
+    bio: profile.bio,
+    favoriteVocaloid: profile.favoriteVocaloid,
+    snsUrl: profile.snsUrl,
+  });
+  const dirty =
+    name !== savedRef.current.name ||
+    image !== savedRef.current.image ||
+    bio !== savedRef.current.bio ||
+    favoriteVocaloid !== savedRef.current.favoriteVocaloid ||
+    snsUrl !== savedRef.current.snsUrl;
+  const dirtyRef = useRef(dirty);
+  dirtyRef.current = dirty;
+
+  useEffect(() => {
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (!dirtyRef.current) return;
+      event.preventDefault();
+    };
+    const onClick = (event: MouseEvent) => {
+      if (!dirtyRef.current || event.defaultPrevented) return;
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const anchor = (event.target as HTMLElement).closest?.("a[href]");
+      if (!anchor) return;
+      const href = anchor.getAttribute("href");
+      if (!href || href.startsWith("#")) return;
+      const url = new URL(href, window.location.href);
+      if (url.origin !== window.location.origin) return;
+      if (url.pathname === window.location.pathname && url.search === window.location.search) return;
+      event.preventDefault();
+      setPendingHref(url.pathname + url.search + url.hash);
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    document.addEventListener("click", onClick, true);
+    return () => {
+      window.removeEventListener("beforeunload", onBeforeUnload);
+      document.removeEventListener("click", onClick, true);
+    };
+  }, []);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(
     null,
   );
@@ -110,6 +153,13 @@ export function MemberProfileClient({
         setFavoriteVocaloid(data.user.favorite_vocaloid ?? "");
         setSnsUrl(data.user.sns_url ?? "");
       }
+      savedRef.current = {
+        name: data?.user?.name ?? name,
+        image: data?.user ? data.user.image : image,
+        bio: data?.user?.bio ?? bio,
+        favoriteVocaloid: data?.user?.favorite_vocaloid ?? favoriteVocaloid,
+        snsUrl: data?.user?.sns_url ?? snsUrl,
+      };
       setMessage({ ok: true, text: "회원 정보를 저장했습니다." });
       router.refresh();
     } catch {
@@ -246,6 +296,48 @@ export function MemberProfileClient({
           <ChevronRight className="h-5 w-5 text-[var(--muted)]" aria-hidden />
         </LogoutButton>
       </section>
+      {pendingHref && (
+        <div
+          className="fixed inset-0 z-[90] grid place-items-center bg-black/45 p-4"
+          role="alertdialog"
+          aria-modal="true"
+          aria-label="입력 내용 확인"
+          onClick={() => setPendingHref(null)}
+        >
+          <div
+            className="w-full max-w-sm rounded-2xl border-[1.5px] border-[var(--line)] bg-[var(--card)] p-5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <p className="text-base font-extrabold text-[var(--ink)]">
+              입력 내용을 버리시겠습니까?
+            </p>
+            <p className="mt-1.5 text-sm text-[var(--muted)]">
+              저장하지 않은 변경 내용이 있습니다.
+            </p>
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                className="admin-btn"
+                onClick={() => setPendingHref(null)}
+              >
+                계속 작성
+              </button>
+              <button
+                type="button"
+                className="admin-btn admin-btn-primary"
+                onClick={() => {
+                  const href = pendingHref;
+                  dirtyRef.current = false;
+                  setPendingHref(null);
+                  router.push(href);
+                }}
+              >
+                나가기
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       <AdminToastViewport />
     </div>
   );

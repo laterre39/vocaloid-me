@@ -17,6 +17,7 @@ import {
 } from "@/lib/validation";
 import { softDeleteResources } from "@/lib/softDelete";
 import { getVocaDbAlbumName } from "@/services/albumService";
+import { deleteReplacedStorageImage } from "@/lib/imageUpload";
 
 async function requireAdmin() {
   return requirePermission("albums");
@@ -143,6 +144,7 @@ export async function PUT(
         : null;
     const albumLabel =
       album.title ?? albumMeta?.name ?? `VocaDB 앨범 #${album.vocadb_id}`;
+    await deleteReplacedStorageImage(beforeAlbum?.cover_url, album.cover_url);
     await recordAudit(session.user, "update", "albums", album.id, albumLabel, changedFieldsDetail(beforeAlbum, album, { vocadb_id: "앨범", title: "제목", artist: "아티스트", release_year: "발매연도", release_date: "발매일", cover_url: "표지", tracks: "추천 트랙", purchase_links: "링크", disc_type: "종류", genres: "장르", vocalists: "보컬로이드", producers: "참여 프로듀서", comment: "코멘트", is_featured: { label: "추천 노출", toggle: true }, order: "순서" }));
     return NextResponse.json(album);
   } catch (error) {

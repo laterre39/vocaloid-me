@@ -100,26 +100,8 @@ function MemberCard({ member, index }: { member: TeamMember; index: number }) {
           </p>
         )}
 
-        {member.areas.length > 0 && (
-          <div className="mt-4">
-            <p className="text-[11px] font-black tracking-[0.14em] text-[var(--muted-faint)]">
-              담당 분야
-            </p>
-            <ul className="mt-2 flex flex-wrap gap-1.5">
-              {member.areas.map((area) => (
-                <li
-                  key={area}
-                  className="rounded-full bg-[var(--mint-chip)] px-2.5 py-1 text-[12px] font-bold text-[var(--ink-body)]"
-                >
-                  {area}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-
         {(member.favoriteVocaloid || member.snsUrl) && (
-          <div className="mt-5 flex items-start justify-between gap-2 border-t border-dashed border-[var(--line)] pt-4">
+          <div className="mt-5 flex items-stretch justify-between gap-2 border-t border-dashed border-[var(--line)] pt-4">
             {member.favoriteVocaloid ? (
               <span className="inline-flex min-h-[46px] min-w-0 flex-1 items-center gap-2.5 rounded-[23px] border-[1.5px] border-[var(--line)] bg-[var(--card)] px-4 py-2 text-[14.5px] leading-snug font-bold break-keep text-[var(--ink-body)]">
                 <i
@@ -138,7 +120,7 @@ function MemberCard({ member, index }: { member: TeamMember; index: number }) {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label={`${member.name} SNS 링크`}
-                className="flex h-[46px] w-[46px] flex-none items-center justify-center rounded-full border-[1.5px] border-[var(--line)] bg-[var(--card)] text-[var(--ink-body)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                className="flex min-h-[46px] w-[46px] flex-none self-stretch items-center justify-center rounded-full border-[1.5px] border-[var(--line)] bg-[var(--card)] text-[var(--ink-body)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
               >
                 <ExternalLink size={16} aria-hidden />
               </a>

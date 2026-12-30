@@ -234,9 +234,15 @@ export function AdminShell({
         </nav>
 
         {/* 모바일: 메뉴와 본문 사이 행. 헤더에 넣으면 로고·브랜드와 겹쳐 잘리므로
-            프로필 칩(남는 너비 사용) → 사이트 보기 → 다크 토글 순으로 여기 둔다.
+            사이트 보기 → 다크 토글 → 프로필 칩(남는 너비 사용) 순으로 여기 둔다.
             로그아웃은 넣지 않는다(회원 정보 페이지 안에만). */}
         <div className="mt-2 flex min-w-0 items-center gap-2 min-[821px]:hidden">
+          <span className="flex-none">
+            <SiteViewLink iconOnly />
+          </span>
+          <span className="flex-none">
+            <ThemeToggle variant="square" />
+          </span>
           <Link
             href="/admin/mypage"
             title="회원 정보 수정"
@@ -249,12 +255,6 @@ export function AdminShell({
             </span>
             <ChevronRight className="h-4 w-4 flex-none text-[var(--muted)]" aria-hidden />
           </Link>
-          <span className="flex-none">
-            <SiteViewLink iconOnly />
-          </span>
-          <span className="flex-none">
-            <ThemeToggle variant="square" />
-          </span>
         </div>
 
         <div className="mt-auto hidden border-t border-[var(--line)] pt-3 min-[821px]:block">

@@ -42,16 +42,15 @@ function MemberAvatar({ member, color }: { member: TeamMember; color: string }) 
         alt=""
         referrerPolicy="no-referrer"
         onError={() => setFailed(true)}
-        className="h-[72px] w-[72px] flex-none rounded-full object-cover ring-[3px] ring-offset-2 ring-offset-[var(--card)]"
-        style={{ ["--tw-ring-color" as string]: color }}
+        className="h-[76px] w-[76px] flex-none rounded-2xl object-cover md:h-[84px] md:w-[84px]"
       />
     );
   }
   return (
     <span
       aria-hidden
-      className="flex h-[72px] w-[72px] flex-none items-center justify-center rounded-full text-[28px] font-black text-white ring-[3px] ring-offset-2 ring-offset-[var(--card)]"
-      style={{ backgroundColor: color, ["--tw-ring-color" as string]: color }}
+      className="flex h-[76px] w-[76px] flex-none items-center justify-center rounded-2xl text-[30px] font-black text-white md:h-[84px] md:w-[84px]"
+      style={{ backgroundColor: color }}
     >
       {member.name.charAt(0).toUpperCase()}
     </span>
@@ -71,7 +70,7 @@ function EmptyBioPattern({ color }: { color: string }) {
   return (
     <div
       aria-hidden
-      className="relative mt-4 min-h-[76px] flex-1 overflow-hidden rounded-xl bg-[var(--panel-soft)]"
+      className="relative mt-1.5 min-h-[76px] flex-1 overflow-hidden rounded-xl bg-[var(--panel-soft)]"
       style={{
         backgroundImage:
           "repeating-linear-gradient(90deg, var(--line-soft) 0 1px, transparent 1px 28px), repeating-linear-gradient(0deg, var(--line-soft) 0 1px, transparent 1px 19px)",
@@ -88,61 +87,48 @@ function EmptyBioPattern({ color }: { color: string }) {
   );
 }
 
+function CardHead({ index, muted = false }: { index: number; muted?: boolean }) {
+  return (
+    <div className="mb-[1.375rem] flex items-center justify-between gap-4">
+      <span aria-hidden className={`text-[13px] font-black tracking-[0.04em] tabular-nums ${muted ? "text-[var(--muted-strong)]" : "text-[var(--accent)]"}`}>
+        {String(index + 1).padStart(2, "0")}
+      </span>
+      <span aria-hidden className="text-[11.5px] font-black tracking-[0.14em] text-[var(--muted-faint)]">39AREA</span>
+    </div>
+  );
+}
+
 function MemberCard({ member, index }: { member: TeamMember; index: number }) {
   const color = MEMBER_COLORS[index % MEMBER_COLORS.length];
   return (
-    <li className="group relative flex flex-col overflow-hidden rounded-2xl border-[1.5px] border-[var(--line)] bg-[var(--card)] p-6 transition-[transform,border-color] duration-[180ms] hover:-translate-y-[3px] hover:border-[var(--border-hover)]">
-      <span aria-hidden className="absolute inset-x-0 top-0 h-[3px]" style={{ backgroundColor: color }} />
-      <span
-        aria-hidden
-        className="pointer-events-none absolute top-4 right-5 text-[34px] leading-none font-black tabular-nums text-[var(--line-soft)] select-none"
-      >
-        {String(index + 1).padStart(2, "0")}
-      </span>
+    <li className="relative flex min-h-[30rem] flex-col rounded-2xl border-[1.5px] border-[var(--line)] bg-[var(--card)] px-[1.375rem] pt-[1.625rem] pb-[1.375rem] transition-[transform,border-color] duration-[180ms] hover:-translate-y-[3px] hover:border-[var(--border-hover)] md:min-h-[33rem] md:px-[1.625rem] md:pt-[1.875rem] md:pb-6">
+      <CardHead index={index} />
+      <div className="mb-5"><MemberAvatar member={member} color={color} /></div>
+      <h3 className="text-[21px] font-black tracking-[-0.01em] break-keep text-[var(--ink-strong)]">{member.name}</h3>
+      <p className="mt-2.5 inline-flex items-center gap-[0.4375rem] self-start text-[11px] font-black tracking-[0.08em] text-[var(--muted-strong)] uppercase">
+        <i aria-hidden className="h-[7px] w-[7px] flex-none rounded-full" style={{ backgroundColor: color }} />
+        {member.roleLabel}
+      </p>
 
-      <div className="flex items-center gap-4 pr-12">
-        <MemberAvatar member={member} color={color} />
-        <div className="min-w-0">
-          <h3 className="text-[21px] leading-tight font-black tracking-[-0.01em] break-keep text-[var(--ink-strong)]">
-            {member.name}
-          </h3>
-          <p className="mt-1.5 inline-flex items-center gap-1.5 text-[13px] font-bold text-[var(--accent)]">
-            <i aria-hidden className="h-2 w-2 rounded-full" style={{ backgroundColor: color }} />
-            {member.roleLabel}
-          </p>
-        </div>
-      </div>
-
-      {member.bio ? (
-        <p className="mt-5 flex-1 text-[14.5px] leading-[1.8] break-keep whitespace-pre-line text-[var(--ink-body)]">
-          {member.bio}
-        </p>
-      ) : (
-        <EmptyBioPattern color={color} />
-      )}
+      <blockquote className="mt-5 flex flex-1 flex-col">
+        <span aria-hidden className="block h-[1.375rem] text-[2rem] leading-none font-black text-[var(--quote-mark)]">&ldquo;</span>
+        {member.bio ? (
+          <p className="mt-1.5 flex-1 text-[14.5px] leading-[1.8] break-keep whitespace-pre-line text-[var(--ink-body)]">{member.bio}</p>
+        ) : (
+          <EmptyBioPattern color={color} />
+        )}
+      </blockquote>
 
       {(member.favoriteVocaloid || member.snsUrl) && (
-        <div className="mt-5 flex items-stretch justify-between gap-2 border-t border-[var(--line-soft)] pt-4">
+        <div className="mt-[1.375rem] flex items-stretch justify-between gap-2 border-t border-[var(--line)] pt-[1.375rem]">
           {member.favoriteVocaloid ? (
             <span className="inline-flex min-h-[46px] min-w-0 flex-1 items-center gap-2.5 rounded-[23px] border-[1.5px] border-[var(--line)] bg-[var(--card)] px-4 py-2 text-[14.5px] leading-snug font-bold break-keep text-[var(--ink-body)]">
-              <i
-                aria-hidden
-                className="h-2.5 w-2.5 flex-none rounded-full"
-                style={{ backgroundColor: vocaloidColor(member.favoriteVocaloid) }}
-              />
+              <i aria-hidden className="h-2.5 w-2.5 flex-none rounded-full" style={{ backgroundColor: vocaloidColor(member.favoriteVocaloid) }} />
               <span className="min-w-0">{member.favoriteVocaloid}</span>
             </span>
-          ) : (
-            <span />
-          )}
+          ) : (<span />)}
           {member.snsUrl && (
-            <a
-              href={member.snsUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={`${member.name} SNS 링크`}
-              className="flex min-h-[46px] w-[46px] flex-none self-stretch items-center justify-center rounded-full border-[1.5px] border-[var(--line)] bg-[var(--card)] text-[var(--ink-body)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
-            >
+            <a href={member.snsUrl} target="_blank" rel="noopener noreferrer" aria-label={`${member.name} SNS 링크`} className="flex min-h-[46px] w-[46px] flex-none self-stretch items-center justify-center rounded-full border-[1.5px] border-[var(--line)] bg-[var(--card)] text-[var(--ink-body)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]">
               <ExternalLink size={16} aria-hidden />
             </a>
           )}
@@ -153,27 +139,24 @@ function MemberCard({ member, index }: { member: TeamMember; index: number }) {
 }
 
 /** 에디터 모집 중단 카드. 멤버가 3명 미만일 때만 표시된다. */
-function RecruitClosedCard() {
+function RecruitClosedCard({ index }: { index: number }) {
   return (
-    <li className="relative flex flex-col overflow-hidden rounded-2xl border-[1.5px] border-dashed border-[var(--line-soft)] bg-[var(--card)] p-6">
-      <span aria-hidden className="absolute inset-x-0 top-0 h-[3px] bg-[var(--line-soft)]" />
-      <div className="flex items-center gap-4">
-        <span
-          aria-hidden
-          className="flex h-[72px] w-[72px] flex-none items-center justify-center rounded-full bg-[var(--panel-soft)] text-[var(--muted-faint)]"
-        >
-          <UserPlus className="h-8 w-8" />
-        </span>
-        <div className="min-w-0">
-          <h3 className="text-[21px] leading-tight font-black tracking-[-0.01em] break-keep text-[var(--ink-strong)]">
-            에디터 모집 중단
-          </h3>
-          <p className="mt-1.5 text-[13px] font-bold text-[var(--muted-faint)]">39AREA</p>
-        </div>
-      </div>
-      <p className="mt-5 flex-1 text-[14.5px] leading-[1.8] break-keep text-[var(--ink-body)]">
-        현재 에디터 모집은 중단된 상태입니다. 다시 열리면 이곳에서 안내하겠습니다.
+    <li className="relative flex min-h-[30rem] flex-col rounded-2xl border-[1.5px] border-dashed border-[var(--line-soft)] bg-[var(--card)] px-[1.375rem] pt-[1.625rem] pb-[1.375rem] transition-[transform,border-color] duration-[180ms] hover:-translate-y-[3px] hover:border-[var(--border-hover)] md:min-h-[33rem] md:px-[1.625rem] md:pt-[1.875rem] md:pb-6">
+      <CardHead index={index} muted />
+      <span aria-hidden className="mb-5 flex h-[76px] w-[76px] items-center justify-center rounded-2xl border-[1.5px] border-dashed border-[var(--line-soft)] text-[var(--muted-faint)] md:h-[84px] md:w-[84px]">
+        <UserPlus className="h-8 w-8" />
+      </span>
+      <h3 className="text-[21px] font-black tracking-[-0.01em] break-keep text-[var(--ink-strong)]">에디터 모집 중단</h3>
+      <p className="mt-2.5 inline-flex items-center gap-[0.4375rem] self-start text-[11px] font-black tracking-[0.08em] text-[var(--muted-strong)] uppercase">
+        <i aria-hidden className="h-[7px] w-[7px] flex-none rounded-full bg-miku-pink" />
+        Editor
       </p>
+      <blockquote className="mt-5 flex-1">
+        <span aria-hidden className="block h-[1.375rem] text-[2rem] leading-none font-black text-[var(--quote-mark)]">&ldquo;</span>
+        <p className="mt-1.5 text-[14.5px] leading-[1.8] break-keep text-[var(--ink-body)]">
+          현재 에디터 모집은 중단된 상태입니다. 다시 열리면 이곳에서 안내하겠습니다.
+        </p>
+      </blockquote>
     </li>
   );
 }
@@ -194,7 +177,7 @@ export function TeamMembers({ members }: { members: TeamMember[] }) {
         {visible.map((member, index) => (
           <MemberCard key={member.id} member={member} index={index} />
         ))}
-        {showRecruit && <RecruitClosedCard />}
+        {showRecruit && <RecruitClosedCard index={visible.length} />}
       </ul>
 
       {members.length > VISIBLE_COUNT && (

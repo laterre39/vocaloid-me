@@ -33,7 +33,7 @@ export function ThemeToggle({
   variant = 'circle',
 }: {
   /**
-   * circle: 사이트 헤더용. 모바일은 테두리 없이, lg부터 원형 테두리.
+   * circle: 사이트 헤더용. 모바일·데스크톱 모두 원형 테두리.
    * square: 어드민 상단바용. 옆 버튼들과 같은 네모 테두리를 버튼 자체에
    * 입힌다. 네모 래퍼로 감싸면 lg에서 원형 테두리와 겹쳐 보인다.
    */
@@ -102,7 +102,7 @@ export function ThemeToggle({
       className={
         variant === 'square'
           ? "relative flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] border-[1.5px] border-[var(--line)] bg-[var(--card)] text-neutral-600 transition-colors before:absolute before:-inset-1 before:content-[''] hover:border-miku-400 hover:text-[var(--accent)] dark:text-neutral-300"
-          : "relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-[1.5px] border-transparent text-neutral-600 transition-colors before:absolute before:-inset-1 before:content-[''] hover:text-[var(--accent)] dark:border-transparent dark:text-neutral-300 lg:border-neutral-300 lg:hover:border-miku-400 dark:lg:border-[var(--line)] dark:lg:hover:border-miku-400"
+          : "relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-[1.5px] border-neutral-300 text-neutral-600 transition-colors before:absolute before:-inset-1 before:content-[''] hover:border-miku-400 hover:text-[var(--accent)] dark:border-[var(--line)] dark:text-neutral-300 dark:hover:border-miku-400"
       }
     >
       <AnimatePresence initial={false}>

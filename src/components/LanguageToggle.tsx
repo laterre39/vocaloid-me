@@ -22,7 +22,7 @@ export function LanguageToggle({
     <div
       role="group"
       aria-label="메뉴 언어 / Menu language"
-      className={`flex shrink-0 items-center rounded-full border-[1.5px] border-transparent p-0.5 dark:border-transparent lg:border-[var(--line)] ${className}`}
+      className={`flex shrink-0 items-center rounded-full border-[1.5px] border-[var(--line)] p-0.5 ${className}`}
     >
       {(['ko', 'en'] as const).map((value) => (
         <button

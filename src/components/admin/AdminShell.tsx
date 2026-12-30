@@ -67,8 +67,10 @@ export interface AdminShellUser {
   providerLabel?: string;
 }
 
-/** 어드민 본문 상단바 (사이트 보기·테마·모바일 로그아웃). 권한 없는 최소 프레임에서도 공유한다. */
-export function AdminTopBar({ showLogout = true }: { showLogout?: boolean }) {
+/** 어드민 본문 상단바 (사이트 보기·테마). 권한 없는 최소 프레임에서도 공유한다.
+ * 로그아웃은 여기 두지 않는다 — 데스크톱은 사이드바 프로필 행 아래,
+ * 모바일은 프로필 칩으로 들어가는 회원 정보 페이지 안에만 있다. */
+export function AdminTopBar() {
   return (
     <div className="mb-[22px] flex items-center gap-3">
       <div className="flex-1" />
@@ -85,16 +87,6 @@ export function AdminTopBar({ showLogout = true }: { showLogout?: boolean }) {
       <span className="max-[820px]:hidden">
         <ThemeToggle variant="square" />
       </span>
-      {showLogout && (
-        <span className="min-[821px]:hidden">
-          <LogoutButton
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-[10px] border-[1.5px] border-[var(--line)] bg-[var(--card)] px-3 text-[13.5px] font-semibold text-[var(--muted)]"
-            iconSize={15}
-          >
-            로그아웃
-          </LogoutButton>
-        </span>
-      )}
     </div>
   );
 }
@@ -260,20 +252,22 @@ export function AdminShell({
             />
           </Link>
           {showLogout && (
-            <div className="flex justify-end px-1 pt-1">
-              <LogoutButton
-                className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold text-[var(--muted)] transition-colors hover:bg-[var(--danger)]/10 hover:text-[var(--danger-ink)]"
-                iconSize={14}
-              >
-                로그아웃
-              </LogoutButton>
-            </div>
+            <LogoutButton
+              className="group mt-1 flex w-full items-center gap-2.5 rounded-[12px] border-[1.5px] border-transparent px-2 py-2 text-left text-[13.5px] font-bold text-[var(--ink)] transition-colors hover:border-[var(--line)] hover:bg-[var(--hover-surface)] hover:text-[var(--danger-ink)]"
+              iconSize={18}
+            >
+              <span className="flex-1">로그아웃</span>
+              <ChevronRight
+                className="h-4 w-4 flex-none text-[var(--muted)] transition-transform group-hover:translate-x-0.5"
+                aria-hidden
+              />
+            </LogoutButton>
           )}
         </div>
       </aside>
 
       <div id="admin-main-content" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[1180px] px-4 pb-14 pt-5 outline-none min-[821px]:px-8 min-[821px]:pb-16 min-[821px]:pt-[26px]">
-        <AdminTopBar showLogout={showLogout} />
+        <AdminTopBar />
         {children}
       </div>
       <AdminToastViewport />

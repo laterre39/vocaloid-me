@@ -207,7 +207,7 @@ export function Header() {
               visible: { transition: { staggerChildren: 0.025 } },
             }}
           >
-            {[{ href: '/', ko: '홈', en: 'Home' }, ...navItems, ...(member ? [{ href: '/mypage', ko: '회원 정보', en: 'My Page' }] : [])].map((item) => (
+            {[{ href: '/', ko: '홈', en: 'Home' }, ...navItems].map((item) => (
               <motion.li
                 key={item.href}
                 variants={{

@@ -84,9 +84,14 @@ function MemberCard({ member, index }: { member: TeamMember; index: number }) {
       <div className="flex min-w-0 flex-1 flex-col border-l border-dashed border-[var(--line)] px-5 py-5 md:px-6">
         <div className="flex items-center gap-3.5">
           <MemberAvatar member={member} />
-          <h3 className="min-w-0 text-[20px] font-black tracking-[-0.01em] break-keep text-[var(--ink-strong)]">
-            {member.name}
-          </h3>
+          <div className="min-w-0">
+            <h3 className="text-[20px] font-black tracking-[-0.01em] break-keep text-[var(--ink-strong)]">
+              {member.name}
+            </h3>
+            <p className="mt-0.5 text-[13px] font-bold text-[var(--muted-strong)]">
+              {member.roleLabel}
+            </p>
+          </div>
         </div>
 
         {member.bio && (
@@ -95,16 +100,34 @@ function MemberCard({ member, index }: { member: TeamMember; index: number }) {
           </p>
         )}
 
+        {member.areas.length > 0 && (
+          <div className="mt-4">
+            <p className="text-[11px] font-black tracking-[0.14em] text-[var(--muted-faint)]">
+              담당 분야
+            </p>
+            <ul className="mt-2 flex flex-wrap gap-1.5">
+              {member.areas.map((area) => (
+                <li
+                  key={area}
+                  className="rounded-full bg-[var(--mint-chip)] px-2.5 py-1 text-[12px] font-bold text-[var(--ink-body)]"
+                >
+                  {area}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
         {(member.favoriteVocaloid || member.snsUrl) && (
-          <div className="mt-5 flex items-center justify-between gap-2 border-t border-dashed border-[var(--line)] pt-4">
+          <div className="mt-5 flex items-start justify-between gap-2 border-t border-dashed border-[var(--line)] pt-4">
             {member.favoriteVocaloid ? (
-              <span className="inline-flex min-h-[38px] min-w-0 items-center gap-2 rounded-full border-[1.5px] border-[var(--line)] bg-[var(--card)] px-3.5 text-[13px] font-bold text-[var(--ink-body)]">
+              <span className="inline-flex min-h-[46px] min-w-0 flex-1 items-center gap-2.5 rounded-[23px] border-[1.5px] border-[var(--line)] bg-[var(--card)] px-4 py-2 text-[14.5px] leading-snug font-bold break-keep text-[var(--ink-body)]">
                 <i
                   aria-hidden
-                  className="h-2 w-2 flex-none rounded-full"
+                  className="h-2.5 w-2.5 flex-none rounded-full"
                   style={{ backgroundColor: vocaloidColor(member.favoriteVocaloid) }}
                 />
-                <span className="truncate">{member.favoriteVocaloid}</span>
+                <span className="min-w-0">{member.favoriteVocaloid}</span>
               </span>
             ) : (
               <span />
@@ -115,7 +138,7 @@ function MemberCard({ member, index }: { member: TeamMember; index: number }) {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label={`${member.name} SNS 링크`}
-                className="flex h-[38px] w-[38px] flex-none items-center justify-center rounded-full border-[1.5px] border-[var(--line)] bg-[var(--card)] text-[var(--ink-body)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                className="flex h-[46px] w-[46px] flex-none items-center justify-center rounded-full border-[1.5px] border-[var(--line)] bg-[var(--card)] text-[var(--ink-body)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
               >
                 <ExternalLink size={16} aria-hidden />
               </a>

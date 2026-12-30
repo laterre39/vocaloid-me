@@ -1,5 +1,6 @@
 import prisma from "@/lib/prisma";
 import { unstable_cache } from "next/cache";
+import { PERMISSION_LABELS, effectivePermissions } from "@/lib/permissions";
 
 export interface TeamMember {
   id: string;
@@ -10,6 +11,8 @@ export interface TeamMember {
   snsUrl: string | null;
   role: string;
   roleLabel: string;
+  /** 담당 분야 라벨. ADMIN은 전체 관리로 축약한다. */
+  areas: string[];
 }
 
 const ROLE_LABELS: Record<string, string> = {
@@ -38,13 +41,14 @@ export const getTeamMembers = unstable_cache(
           favorite_vocaloid: true,
           sns_url: true,
           role: true,
+          permissions: true,
         },
         orderBy: [{ role: "asc" }, { name: "asc" }],
       })
       .catch(async () => {
         const fallback = await prisma.user.findMany({
           where,
-          select: { id: true, name: true, image: true, role: true },
+          select: { id: true, name: true, image: true, role: true, permissions: true },
           orderBy: [{ role: "asc" }, { name: "asc" }],
         });
         return fallback.map((row) => ({
@@ -66,8 +70,12 @@ export const getTeamMembers = unstable_cache(
         snsUrl: row.sns_url,
         role: row.role,
         roleLabel: ROLE_LABELS[row.role] ?? "에디터",
+        areas:
+          row.role === "ADMIN"
+            ? ["전체 관리"]
+            : effectivePermissions(row).map((permission) => PERMISSION_LABELS[permission]),
       }));
   },
-  ["team-members-list"],
+  ["team-members-list-v2"],
   { revalidate: 21600, tags: ["users"] },
 );

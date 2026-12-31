@@ -71,7 +71,6 @@ export default function BirthdayManagementClient({ initialBirthdays }: BirthdayM
     birthdays,
     (b) => `${b.name} ${birthdayInfo(b.date).mmdd}`,
     (b, filter) => {
-      if (filter === "오늘 생일") return birthdayInfo(b.date).diff === 0;
       if (filter === "이번 달") return birthdayInfo(b.date).month === new Date().getMonth() + 1;
       return true;
     },
@@ -205,7 +204,6 @@ export default function BirthdayManagementClient({ initialBirthdays }: BirthdayM
         placeholder="캐릭터명·날짜(MM-DD) 검색"
         filters={[
           { value: "전체", label: "전체" },
-          { value: "오늘 생일", label: "오늘 생일" },
           { value: "이번 달", label: "이번 달" },
         ]}
         filter={list.filter}

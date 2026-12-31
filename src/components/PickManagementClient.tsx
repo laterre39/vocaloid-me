@@ -66,11 +66,7 @@ export default function PickManagementClient({
   const list = useAdminList(
     picks,
     (pick) => `${pick.title ?? ""} ${pick.author ?? ""} ${pick.video_id} ${pick.comment ?? ""}`,
-    (pick, filter) => {
-      if (filter === "설명 있음") return Boolean(pick.comment?.trim());
-      if (filter === "설명 없음") return !pick.comment?.trim();
-      return true;
-    },
+    undefined,
     () => setSelectedIds(new Set()),
   );
 
@@ -229,13 +225,6 @@ export default function PickManagementClient({
         query={list.query}
         onQueryChange={list.setQuery}
         placeholder="곡 제목·채널·유튜브 ID·설명 검색"
-        filters={[
-          { value: "전체", label: "전체" },
-          { value: "설명 있음", label: "설명 있음" },
-          { value: "설명 없음", label: "설명 없음" },
-        ]}
-        filter={list.filter}
-        onFilterChange={list.setFilter}
         total={list.filtered.length}
         selectedCount={selectedIds.size}
         onDeleteSelected={() => {

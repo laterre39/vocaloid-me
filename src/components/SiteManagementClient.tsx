@@ -130,8 +130,7 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
     sites,
     (s) => `${s.name} ${s.url}`,
     (s, filter) => {
-      if (filter === "푸터 표시") return s.show;
-      if (filter === "전체 보기만") return !s.show;
+      if (filter === "푸터 노출") return s.show;
       return true;
     },
     () => setSelectedIds(new Set()),
@@ -371,8 +370,7 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
         placeholder="이름·URL 검색"
         filters={[
           { value: "전체", label: "전체" },
-          { value: "푸터 표시", label: "푸터 표시" },
-          { value: "전체 보기만", label: "전체 보기만" },
+          { value: "푸터 노출", label: "푸터 노출" },
         ]}
         filter={list.filter}
         onFilterChange={list.setFilter}

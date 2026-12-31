@@ -202,7 +202,7 @@ export async function POST(request: NextRequest) {
 }
 
 // 추천 앨범 순서 일괄 변경 (PATCH)
-// 전체 앨범 목록은 등록순으로 표시하므로, 순서는 추천 노출 앨범끼리만 조정한다.
+// 전체 앨범 목록은 최신순·오래된순으로 표시하므로, 순서는 추천 노출 앨범끼리만 조정한다.
 export async function PATCH(request: NextRequest) {
   const session = await requireAdmin();
   if (!session) {

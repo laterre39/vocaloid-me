@@ -24,10 +24,7 @@ export async function GET() {
 
   try {
     const playlists = await prisma.vocaPlaylist.findMany({
-      orderBy: [
-        { order: 'asc' },
-        { id: 'desc' }
-      ],
+      orderBy: { id: 'desc' },
     });
     return NextResponse.json(playlists);
   } catch (error) {
@@ -106,7 +103,8 @@ export async function POST(request: NextRequest) {
   }
 }
 
-// 순서 일괄 변경 (PATCH)
+// 추천 플레이리스트 순서 일괄 변경 (PATCH)
+// 전체 목록은 최신순/오래된순으로 표시하므로, 순서는 추천 노출 항목끼리만 조정한다.
 export async function PATCH(request: NextRequest) {
   const session = await requirePermission("playlists");
   if (!session) {
@@ -119,6 +117,28 @@ export async function PATCH(request: NextRequest) {
 
     if (!isValidOrderItems(items)) {
       return NextResponse.json({ message: "입력값이 올바르지 않습니다." }, { status: 400 });
+    }
+
+    // 추천 노출 항목 전체와 정확히 일치할 때만 저장한다.
+    // 조정 중에 추천 노출이 바뀌면 부분 순서가 섞이는 것을 막는다.
+    const sliders = await prisma.vocaPlaylist.findMany({
+      where: { is_slider: true },
+      select: { id: true },
+    });
+    const sliderIds = new Set(sliders.map((p: { id: number }) => p.id));
+    const itemIds = items.map((item: { id: number }) => item.id);
+    if (
+      itemIds.length !== sliderIds.size ||
+      new Set(itemIds).size !== itemIds.length ||
+      itemIds.some((id: number) => !sliderIds.has(id))
+    ) {
+      return NextResponse.json(
+        {
+          message:
+            "추천 플레이리스트 목록이 바뀌었습니다. 새로고침 후 다시 시도해 주세요.",
+        },
+        { status: 400 },
+      );
     }
 
     // 트랜잭션으로 일괄 업데이트
@@ -137,7 +157,7 @@ export async function PATCH(request: NextRequest) {
     revalidateTag("playlist-tracks");
     revalidatePath("/playlists");
 
-    await recordAudit(session.user, "update", "playlists", null, `순서 변경 (${items.length}건)`);
+    await recordAudit(session.user, "update", "playlists", null, `추천 플레이리스트 순서 변경 (${items.length}건)`);
     return NextResponse.json({ message: "순서 저장이 완료됐습니다." });
   } catch (error) {
     console.error("Error updating order:", error);

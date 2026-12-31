@@ -21,12 +21,12 @@ export const metadata: Metadata = createPageMetadata({
 export default async function AlbumsPage() {
   // VocaDB 장애 시에도 빈 상태로 렌더링해 빌드·페이지가 죽지 않게 한다.
   const albums = await withFallback('앨범 목록', getVocaAlbums(), []);
-  // 추천 쇼케이스는 어드민에서 조정한 추천 순서, 전체 목록은 등록순.
+  // 추천 쇼케이스는 어드민에서 조정한 추천 순서, 전체 목록은 최신순·오래된순 토글.
   const featured = albums
     .filter((album) => album.isFeatured)
     .sort((a, b) => a.order - b.order || b.id - a.id)
     .slice(0, 5);
-  const listAlbums = [...albums].sort((a, b) => a.id - b.id);
+  const listAlbums = albums;
 
   return (
     <div>

@@ -69,8 +69,12 @@ export default async function Home() {
     .filter((album) => album.isFeatured)
     .sort((a, b) => a.order - b.order || b.id - a.id)
     .slice(0, 4);
-  // 추천 플레이리스트: 플레이리스트 페이지 추천 플리와 같은 기준(isSlider 최대 3개, 순서순)
-  const featuredPlaylists = playlists.filter((p) => p.isSlider).slice(0, 3);
+  // 추천 플레이리스트: 플레이리스트 페이지 추천 플리와 같은 기준
+  // (isSlider 최대 3개, 추천 순서순). 전체 목록 정렬과는 별개다.
+  const featuredPlaylists = playlists
+    .filter((p) => p.isSlider)
+    .sort((a, b) => a.featuredOrder - b.featuredOrder || b.sortId - a.sortId)
+    .slice(0, 3);
 
   return (
     <>

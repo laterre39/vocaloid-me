@@ -124,8 +124,8 @@ export default function PromoPopupManagementClient({
     popups,
     (p) => `${p.title} ${p.description ?? ""}`,
     (p, filter) => {
-      if (filter === "노출 가능") return statusOf(p).label === "노출 가능";
-      if (filter === "꺼짐") return !p.is_active;
+      if (filter === "활성화") return p.is_active;
+      if (filter === "비활성화") return !p.is_active;
       return true;
     },
     () => setSelectedIds(new Set()),
@@ -324,8 +324,8 @@ export default function PromoPopupManagementClient({
         placeholder="제목·설명 검색"
         filters={[
           { value: "전체", label: "전체" },
-          { value: "노출 가능", label: "노출 가능" },
-          { value: "꺼짐", label: "꺼짐" },
+          { value: "활성화", label: "활성화" },
+          { value: "비활성화", label: "비활성화" },
         ]}
         filter={list.filter}
         onFilterChange={list.setFilter}

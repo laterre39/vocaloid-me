@@ -189,7 +189,7 @@ export default async function AdminDashboard() {
     safe(async () => {
       const delegate = getAlbumDelegate();
       if (!delegate) return null;
-      return delegate.findMany({ orderBy: [{ order: "asc" }, { id: "desc" }] });
+      return delegate.findMany({ orderBy: { id: "desc" } });
     }),
     // 총합+부분합 카운트. groupBy는 Prisma 확장 클라이언트에서 제네릭
     // 추론이 깨져 타입 오류가 나므로(Vercel 빌드) count 조합으로 센다.

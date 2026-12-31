@@ -77,7 +77,7 @@ export interface AlbumEditData {
 
 export interface AlbumDelegate {
   findMany: (args: {
-    orderBy: Array<{ order: 'asc' } | { id: 'desc' }>;
+    orderBy: { id: 'desc' };
     select?: Record<string, boolean>;
   }) => Promise<VocaAlbumRow[]>;
   findFirst: (args: {
@@ -133,13 +133,14 @@ export async function findAlbumRows(
   delegate: AlbumDelegate,
 ): Promise<VocaAlbumRow[]> {
   try {
+    // 전체 목록은 등록 최신순. 추천 순서는 order 필드로 따로 정렬한다.
     return await delegate.findMany({
-      orderBy: [{ order: 'asc' }, { id: 'desc' }],
+      orderBy: { id: 'desc' },
     });
   } catch (error) {
     if (!isMissingAlbumColumnError(error)) throw error;
     return delegate.findMany({
-      orderBy: [{ order: 'asc' }, { id: 'desc' }],
+      orderBy: { id: 'desc' },
       select: LEGACY_ALBUM_SELECT,
     });
   }

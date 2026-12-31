@@ -5,6 +5,7 @@ import Image from 'next/image';
 import { ExternalLink } from 'lucide-react';
 import Pagination from '@/components/Pagination';
 import { ListTransition } from '@/components/motion';
+import { SortToggle, parseSortParam, type ListSort } from '@/components/SortToggle';
 import type { CuratedAlbum } from '@/services/albumService';
 import { formatProducerLine } from '@/lib/albumArtist';
 import {
@@ -39,16 +40,24 @@ export function AlbumListClient({ albums }: { albums: CuratedAlbum[] }) {
   const [currentPage, setCurrentPage] = useState(() =>
     parsePageParam(initialParams.get('page')),
   );
-  useUrlChangeEffect(onUrlChange, (params) =>
-    setCurrentPage(parsePageParam(params.get('page'))),
+  const [sort, setSort] = useState<ListSort>(() =>
+    parseSortParam(initialParams.get('sort')),
   );
+  useUrlChangeEffect(onUrlChange, (params) => {
+    setCurrentPage(parsePageParam(params.get('page')));
+    setSort(parseSortParam(params.get('sort')));
+  });
   const [expandedLinkIds, setExpandedLinkIds] = useState<Set<number>>(
     () => new Set(),
   );
   const listTopRef = useRef<HTMLDivElement>(null);
   const pendingScrollIdRef = useRef<string | null>(null);
 
-  const totalPages = Math.max(1, Math.ceil(albums.length / ITEMS_PER_PAGE));
+  // 전체 목록은 등록 순서 기준 정렬 (기본 최신순). 추천 쇼케이스는 기존 순서 유지.
+  const sortedAlbums = [...albums].sort((a, b) =>
+    sort === 'new' ? b.id - a.id : a.id - b.id,
+  );
+  const totalPages = Math.max(1, Math.ceil(sortedAlbums.length / ITEMS_PER_PAGE));
   // 범위 밖 ?page=로 들어와도 빈 목록이 되지 않게 표시 페이지를 클램프하고,
   // URL도 replace로 맞춘다 (해시는 딥링크 처리 전이라 그대로 둔다).
   const effectivePage = Math.min(Math.max(currentPage, 1), totalPages);
@@ -60,14 +69,14 @@ export function AlbumListClient({ albums }: { albums: CuratedAlbum[] }) {
       );
     }
   }, [currentPage, effectivePage, updateParams]);
-  const paginatedAlbums = albums.slice(
+  const paginatedAlbums = sortedAlbums.slice(
     (effectivePage - 1) * ITEMS_PER_PAGE,
     effectivePage * ITEMS_PER_PAGE,
   );
 
   const goToAlbum = useCallback(
     (anchorId: string, mode: 'push' | 'replace' = 'replace') => {
-      const index = albums.findIndex((album) => album.anchorId === anchorId);
+      const index = sortedAlbums.findIndex((album) => album.anchorId === anchorId);
       if (index < 0) return false;
       const targetPage = Math.floor(index / ITEMS_PER_PAGE) + 1;
       const elementId = anchorId;
@@ -85,7 +94,7 @@ export function AlbumListClient({ albums }: { albums: CuratedAlbum[] }) {
       );
       return true;
     },
-    [albums, effectivePage, updateParams],
+    [sortedAlbums, effectivePage, updateParams],
   );
 
   // 페이지 전환 후 대기 중인 앨범으로 스크롤
@@ -152,17 +161,35 @@ export function AlbumListClient({ albums }: { albums: CuratedAlbum[] }) {
     );
   };
 
+  const handleSortChange = (nextSort: ListSort) => {
+    if (nextSort === sort) return;
+    setSort(nextSort);
+    setCurrentPage(1);
+    updateParams(
+      { sort: nextSort === 'old' ? 'old' : null, page: null },
+      'push',
+      { clearHash: true },
+    );
+  };
+
   return (
     <>
-          <div ref={listTopRef} className="mb-2 flex scroll-mt-24 items-center gap-2.5 border-t border-[var(--line)] pt-10">
+          <div ref={listTopRef} className="mb-2 flex scroll-mt-24 flex-wrap items-center gap-2.5 border-t border-[var(--line)] pt-10">
             <h2 className="text-lg font-extrabold tracking-tight text-[var(--ink)]">
               앨범 목록
             </h2>
             <span className="inline-flex items-center rounded-full bg-[var(--mint-band)] px-2.5 py-1 text-xs font-extrabold text-[var(--accent)]">
               총 {albums.length}장
             </span>
+            <span className="ml-auto">
+              <SortToggle
+                value={sort}
+                onChange={handleSortChange}
+                ariaLabel="앨범 목록 정렬"
+              />
+            </span>
           </div>
-          <ListTransition transitionKey={effectivePage}>
+          <ListTransition transitionKey={`${sort}-${effectivePage}`}>
           <ul>
           {paginatedAlbums.map((album) => (
             <li

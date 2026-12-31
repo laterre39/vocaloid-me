@@ -525,8 +525,8 @@ const getVocaAlbumRows = unstable_cache(
     }
     return assertNonEmpty(await findAlbumRows(delegate), 'voca-albums');
   },
-  // v9: 정렬 브랜치와 캐시 정책 머지 후 기존 항목을 버린다.
-  ['voca-album-rows-v9'],
+  // v5: 프로덕션에서 빈 목록이 캐시된 v4를 버린다.
+  ['voca-album-rows-v8'],
   { revalidate: false, tags: ['voca-albums'] }, // DB 행: 어드민 수정 시 무효화로만 갱신
 );
 

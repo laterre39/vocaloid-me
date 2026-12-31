@@ -315,7 +315,7 @@ export default async function AboutPage() {
         </div>
       </section>
 
-      {/* 팀: 민트 밴드 위에 기존 DB 멤버 카드/더보기/팀 소개 문구 카드 유지 */}
+      {/* 팀: 민트 밴드 위에 기존 DB 멤버 카드/더보기/팀원 모집 문의 카드 유지 */}
       <section
         id="about-team"
         className="relative isolate scroll-mt-24 overflow-hidden rounded-[2rem] bg-[var(--mint-band)] px-5 py-12 sm:px-8 sm:py-14 lg:px-10 lg:py-16"

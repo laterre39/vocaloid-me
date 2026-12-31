@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, Users } from "lucide-react";
+import { ChevronDown, Mail, UserPlus } from "lucide-react";
 import type { TeamMember } from "@/services/teamMemberService";
 import { SnsIcon, snsLabel } from "@/components/SnsIcon";
 import { vocaloidColor } from "@/lib/vocaloidColor";
@@ -88,25 +88,34 @@ function MemberCard({ member, index }: { member: TeamMember; index: number }) {
   );
 }
 
-/** 팀 소개 문구 카드. 멤버가 3명 미만일 때만 표시된다. */
-function TeamIntroCard({ index }: { index: number }) {
+/** 팀원 모집 문의 카드. 멤버가 3명 미만일 때만 표시된다. */
+function RecruitCard({ index }: { index: number }) {
   return (
     <li className="relative flex min-h-[30rem] flex-col rounded-2xl border-[1.5px] border-dashed border-[var(--line-soft)] bg-[var(--card)] px-[1.375rem] pt-[1.625rem] pb-[1.375rem] transition-[transform,border-color] duration-[180ms] hover:-translate-y-[3px] hover:border-[var(--border-hover)] md:min-h-[33rem] md:px-[1.625rem] md:pt-[1.875rem] md:pb-6">
       <CardHead index={index} muted />
       <span aria-hidden className="mb-5 flex h-[76px] w-[76px] items-center justify-center rounded-2xl border-[1.5px] border-dashed border-[var(--line-soft)] text-[var(--muted-faint)] md:h-[84px] md:w-[84px]">
-        <Users className="h-8 w-8" />
+        <UserPlus className="h-8 w-8" />
       </span>
-      <h3 className="text-[21px] font-black tracking-[-0.01em] break-keep text-[var(--ink-strong)]">39AREA</h3>
+      <h3 className="text-[21px] font-black tracking-[-0.01em] break-keep text-[var(--ink-strong)]">팀원 모집</h3>
       <p className="mt-2.5 inline-flex items-center gap-[0.4375rem] self-start text-[11px] font-black tracking-[0.08em] text-[var(--muted-strong)] uppercase">
         <i aria-hidden className="h-[7px] w-[7px] flex-none rounded-full bg-miku-pink" />
-        Team
+        Join Us
       </p>
       <blockquote className="mt-5 flex-1">
         <span aria-hidden className="block h-[1.375rem] text-[2rem] leading-none font-black text-[var(--quote-mark)]">&ldquo;</span>
         <p className="mt-1.5 text-[14.5px] leading-[1.8] break-keep text-[var(--ink-body)]">
-          보컬로이드 음악을 사랑하는 팬들이 모여 Vocaloid.me를 함께 만들어 가고 있습니다.
+          Vocaloid.me를 함께 만들어 갈 팀원을 찾고 있습니다. 관심 있으시면 편하게 문의해 주세요.
         </p>
       </blockquote>
+      <div className="mt-[1.375rem] border-t border-[var(--line)] pt-[1.375rem]">
+        <a
+          href="mailto:contact@vocaloid.me"
+          className="inline-flex min-h-11 items-center gap-2 rounded-full border-[1.5px] border-[var(--line)] bg-[var(--card)] px-5 text-sm font-bold text-[var(--ink-body)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
+        >
+          <Mail size={16} aria-hidden />
+          문의하기
+        </a>
+      </div>
     </li>
   );
 }
@@ -114,12 +123,12 @@ function TeamIntroCard({ index }: { index: number }) {
 /**
  * 소개 페이지 팀 멤버 에디토리얼 프로필 카드 목록.
  * 3장 초과 시 처음 3장만 보이고 더보기로 펼친다.
- * 팀 소개 문구 카드는 멤버 3명 미만일 때만 표시한다.
+ * 팀원 모집 문의 카드는 멤버 3명 미만일 때만 표시한다.
  */
 export function TeamMembers({ members }: { members: TeamMember[] }) {
   const [expanded, setExpanded] = useState(false);
   const visible = expanded ? members : members.slice(0, VISIBLE_COUNT);
-  const showTeamIntro = members.length < VISIBLE_COUNT;
+  const showRecruitCard = members.length < VISIBLE_COUNT;
 
   return (
     <div>
@@ -127,7 +136,7 @@ export function TeamMembers({ members }: { members: TeamMember[] }) {
         {visible.map((member, index) => (
           <MemberCard key={member.id} member={member} index={index} />
         ))}
-        {showTeamIntro && <TeamIntroCard index={visible.length} />}
+        {showRecruitCard && <RecruitCard index={visible.length} />}
       </ul>
 
       {members.length > VISIBLE_COUNT && (

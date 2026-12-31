@@ -1,5 +1,6 @@
 import prisma from "@/lib/prisma";
 import { unstable_cache } from "next/cache";
+import { assertNonEmpty } from "@/lib/emptyCacheResult";
 import { normalizeYouTubePlaylistId } from "@/lib/validation";
 
 export interface VocaPlaylist {
@@ -23,7 +24,7 @@ export const getVocaPlaylists = unstable_cache(
       orderBy: { id: 'desc' },
     });
 
-    return playlists.map((pl) => ({
+    return assertNonEmpty(playlists.map((pl) => ({
       id: normalizeYouTubePlaylistId(pl.playlist_id) ?? pl.playlist_id,
       platform: 'youtube',
       title: pl.name,
@@ -32,11 +33,11 @@ export const getVocaPlaylists = unstable_cache(
       isSlider: pl.is_slider,
       sortId: pl.id,
       featuredOrder: pl.order,
-    }));
+    })), "playlists");
   },
   ['voca-playlists-list-youtube-only-v4'],
   { 
-    revalidate: 21600,
+    revalidate: false, // DB 데이터: 기간 만료 없이 어드민 수정 시 태그 무효화로만 갱신
     tags: ['voca-playlists']
   }
 );

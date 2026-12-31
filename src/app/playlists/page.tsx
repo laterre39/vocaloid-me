@@ -3,6 +3,7 @@ import PlaylistsClient from '@/components/PlaylistsClient';
 import { Metadata } from "next";
 import { createPageMetadata } from '@/lib/seo';
 import { getVocaPlaylists } from "@/services/playlistService";
+import { withFallback } from "@/lib/safeData";
 
 export const metadata: Metadata = createPageMetadata({
   path: '/playlists',
@@ -14,7 +15,7 @@ export const metadata: Metadata = createPageMetadata({
 
 export default async function PlaylistsPage() {
   // DB에서 플레이리스트 목록 조회
-  const playlists = await getVocaPlaylists();
+  const playlists = await withFallback('플레이리스트 목록', getVocaPlaylists(), []);
 
   return (
     <div>

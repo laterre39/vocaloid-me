@@ -9,8 +9,9 @@ import { getVocaEvents } from '@/services/eventService';
 import { getVocaBirthdays } from '@/services/birthdayService';
 import { getTodayInKST } from '@/lib/dateUtils';
 import { checkRateLimit } from '@/lib/rateLimit';
+import { isEmptyCacheResultError } from '@/lib/emptyCacheResult';
 
-export const revalidate = 21600;
+// 라우트 자체 캐시는 걸지 않는다. 빈 피드가 캐시에 남으면 안 된다.
 
 /** iCal 줄 주입 방지: 개행·제어문자를 제거하고 https URL만 허용한다. */
 function sanitizeUrl(value: string | null | undefined): string | null {
@@ -92,9 +93,16 @@ export async function GET(request: Request) {
   let events;
   let birthdays;
   try {
+    // 한쪽만 비어 있으면 빈 목록으로 두고 다른 쪽 피드는 정상 제공한다.
+    // 빈 결과는 서비스 캐시에 저장되지 않으므로 다음 동기화 때 다시 조회된다.
+    const emptyToList = <T,>(promise: Promise<T[]>): Promise<T[]> =>
+      promise.catch((error: unknown) => {
+        if (isEmptyCacheResultError(error)) return [];
+        throw error;
+      });
     [events, birthdays] = await Promise.all([
-      getVocaEvents(),
-      getVocaBirthdays(),
+      emptyToList(getVocaEvents()),
+      emptyToList(getVocaBirthdays()),
     ]);
   } catch (error) {
     console.error('캘린더 피드 조회 실패:', error);
@@ -171,8 +179,11 @@ export async function GET(request: Request) {
     headers: {
       'Content-Type': 'text/calendar; charset=utf-8',
       'Content-Disposition': 'inline; filename="vocaloid-calendar.ics"',
+      // 이벤트·생일이 모두 비면 빈 피드를 CDN에 캐시하지 않는다.
       'Cache-Control':
-        'public, max-age=21600, s-maxage=21600, stale-while-revalidate=3600',
+        events.length === 0 && birthdays.length === 0
+          ? 'no-store'
+          : 'public, max-age=3600, s-maxage=3600, stale-while-revalidate=3600',
     },
   });
 }

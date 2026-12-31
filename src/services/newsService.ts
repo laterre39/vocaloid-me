@@ -40,7 +40,7 @@ export const getVocaNews = unstable_cache(
   },
   ['voca-news-list'], // Cache Key
   { 
-    revalidate: 21600,
+    revalidate: false, // DB 데이터: 기간 만료 없이 어드민 수정 시 태그 무효화로만 갱신
     tags: ['voca-news'] // Cache Tag
   }
 );

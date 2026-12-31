@@ -1,5 +1,9 @@
 import { unstable_cache } from 'next/cache';
 import { fetchWithRetry } from '@/lib/fetchWithRetry';
+import {
+  EmptyCacheResultError,
+  isEmptyCacheResultError,
+} from '@/lib/emptyCacheResult';
 
 /**
  * 생일 모달 프로필 이미지.
@@ -130,11 +134,11 @@ async function fetchArtists(
   apiUrl.searchParams.set('lang', 'English');
   apiUrl.searchParams.set('maxResults', nameMatchMode === 'Exact' ? '10' : '20');
 
-  const response = await fetchWithRetry(apiUrl.toString(), (attempt) => ({
+  // fetch 캐시를 쓰면 빈 검색 응답이 하루 동안 남는다. 캐시는 바깥
+  // unstable_cache(찾은 이미지만 저장)가 담당하고 fetch는 no-store로 둔다.
+  const response = await fetchWithRetry(apiUrl.toString(), () => ({
     headers: VOCADB_HEADERS,
-    ...(attempt === 0
-      ? { next: { revalidate: 86400, tags: ['birthday-profile-images'] } }
-      : { cache: 'no-store' as const }),
+    cache: 'no-store' as const,
     signal: AbortSignal.timeout(5000),
   }));
 
@@ -192,9 +196,14 @@ async function findProfileImage(query: string): Promise<string | null> {
 }
 
 const getCachedProfileImage = unstable_cache(
-  async (query: string): Promise<string | null> => findProfileImage(query),
-  ['birthday-profile-image-v1'],
-  { revalidate: 86400, tags: ['birthday-profile-images'] },
+  async (query: string): Promise<string> => {
+    const imageUrl = await findProfileImage(query);
+    // 못 찾은 결과(null)는 캐시하지 않는다. 뒤늦게 이미지가 등록되면 바로 보인다.
+    if (!imageUrl) throw new EmptyCacheResultError('birthday-profile-image');
+    return imageUrl;
+  },
+  ['birthday-profile-image-v2'],
+  { revalidate: 21600, tags: ['birthday-profile-images'] },
 );
 
 /**
@@ -229,10 +238,12 @@ export async function getBirthdayProfiles(
             };
           } catch (error) {
             // 일시적인 VocaDB 실패는 캐시하지 않고 색상 원으로 대체한다.
-            console.error(
-              `VocaDB 생일 프로필 조회 실패 (${profileName}):`,
-              error,
-            );
+            if (!isEmptyCacheResultError(error)) {
+              console.error(
+                `VocaDB 생일 프로필 조회 실패 (${profileName}):`,
+                error,
+              );
+            }
             return { name: profileName, imageUrl: null };
           }
         }),

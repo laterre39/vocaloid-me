@@ -1,4 +1,5 @@
 import { unstable_cache } from "next/cache";
+import { EmptyCacheResultError } from "@/lib/emptyCacheResult";
 
 export interface PlaylistTrack {
   id: string;
@@ -100,11 +101,9 @@ async function getYouTubePlaylist(playlistId: string): Promise<PlaylistTracks> {
       if (!nextPageToken) break;
     } catch (error) {
       console.error("Error fetching YouTube page:", error);
-      // 첫 페이지 실패(키 제한·할당량 등)는 빈 목록으로 숨기지 않고
-      // throw해서 500으로 올리고, 실패 응답이 캐시되지 않게 한다.
-      // 중간 페이지 실패는 이미 가져온 곡까지만 반환한다.
-      if (i === 0) throw error;
-      break;
+      // 어느 페이지든 실패하면 throw한다. 중간 페이지까지만 가져온
+      // 부분 목록을 반환하면 그 열화 결과가 6시간 캐시로 교체된다.
+      throw error;
     }
   }
 
@@ -116,9 +115,16 @@ async function getYouTubePlaylist(playlistId: string): Promise<PlaylistTracks> {
 // 호출해 캐시했는데, 프리뷰 Deployment Protection에 내부 호출이 막혔다.
 // unstable_cache로 같은 6시간 캐시를 직접 건다. throw된 실패는 캐시되지 않는다.
 export const getPlaylistTracks = unstable_cache(
-  async (playlistId: string): Promise<PlaylistTracks> =>
-    getYouTubePlaylist(playlistId),
-  ["playlist-tracks"],
+  async (playlistId: string): Promise<PlaylistTracks> => {
+    const tracks = await getYouTubePlaylist(playlistId);
+    // 빈 트랙 목록은 캐시하지 않는다 (비공개 전환·일시 빈 응답 대비).
+    if (tracks.items.length === 0) {
+      throw new EmptyCacheResultError("playlist-tracks");
+    }
+    return tracks;
+  },
+  // v2: 중간 페이지 실패로 부분 목록이 저장됐을 수 있는 기존 캐시를 버린다.
+  ["playlist-tracks-v3"],
   {
     revalidate: 21600, // 6시간 캐시 (하루 4번)
     tags: ["playlist-tracks"],

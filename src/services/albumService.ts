@@ -1,4 +1,10 @@
 import prisma from '@/lib/prisma';
+import { isMissingColumnError } from '@/lib/prismaError';
+import {
+  assertNonEmpty,
+  EmptyCacheResultError,
+  isEmptyCacheResultError,
+} from '@/lib/emptyCacheResult';
 import { isTransientStatus, withRetry } from '@/lib/fetchWithRetry';
 import { unstable_cache } from 'next/cache';
 import {
@@ -101,14 +107,7 @@ export interface AlbumDelegate {
 }
 
 /** 수정본 컬럼이 아직 없는 DB인지 판정한다 (Prisma P2022). */
-export function isMissingAlbumColumnError(error: unknown): boolean {
-  const code = (error as { code?: unknown })?.code;
-  if (code === 'P2022') return true;
-  const message = error instanceof Error ? error.message : '';
-  return /column .* does not exist|does not exist in the current database/i.test(
-    message,
-  );
-}
+export const isMissingAlbumColumnError = isMissingColumnError;
 
 /** vocadb_id NOT NULL 제약이 아직 남은 DB인지 판정한다 (직접 등록 전 SQL 필요). */
 export function isVocadbIdNotNullError(error: unknown): boolean {
@@ -300,9 +299,14 @@ async function fetchVocaDbAlbum(
 // 큐레이션 변경이 메타데이터 캐시까지 비워 전체 앨범을 한꺼번에
 // 재조회(병렬 버스트 → Cloudflare 챌린지)하게 만들면 안 된다.
 const getVocaDbAlbumDataCached = unstable_cache(
-  fetchVocaDbAlbum,
+  async (vocadbId: number) => {
+    const data = await fetchVocaDbAlbum(vocadbId);
+    // 404(null)도 캐시하지 않는다. 앨범이 뒤늦게 등록돼도 바로 보인다.
+    if (!data) throw new EmptyCacheResultError('voca-album-data');
+    return data;
+  },
   // v2: fetch 캐시와 겹치던 v1 항목을 버리고 태그를 분리한다.
-  ['voca-album-data-v3'],
+  ['voca-album-data-v4'],
   { revalidate: 21600, tags: ['voca-album-data'] },
 );
 
@@ -318,7 +322,9 @@ async function getVocaDbAlbumData(
   try {
     return (await getVocaDbAlbumDataCached(vocadbId)) ?? { id: 0, name: '' };
   } catch (error) {
-    console.error('앨범 메타데이터 조회 실패 (수정본 폴백):', error);
+    if (!isEmptyCacheResultError(error)) {
+      console.error('앨범 메타데이터 조회 실패 (수정본 폴백):', error);
+    }
     return { id: 0, name: '' };
   }
 }
@@ -514,12 +520,14 @@ function mapAlbum(
 const getVocaAlbumRows = unstable_cache(
   async (): Promise<VocaAlbumRow[]> => {
     const delegate = getAlbumDelegate();
-    if (!delegate) return [];
-    return findAlbumRows(delegate);
+    if (!delegate) {
+      throw new Error('Prisma 클라이언트에 vocaAlbum 모델이 없습니다.');
+    }
+    return assertNonEmpty(await findAlbumRows(delegate), 'voca-albums');
   },
-  // v5: 프로덕션에서 빈 목록이 캐시된 v4를 버린다.
-  ['voca-album-rows-v8'],
-  { revalidate: 21600, tags: ['voca-albums'] },
+  // v9: 정렬 브랜치와 캐시 정책 머지 후 기존 항목을 버린다.
+  ['voca-album-rows-v9'],
+  { revalidate: false, tags: ['voca-albums'] }, // DB 행: 어드민 수정 시 무효화로만 갱신
 );
 
 export async function getVocaAlbums(): Promise<CuratedAlbum[]> {
@@ -528,7 +536,9 @@ export async function getVocaAlbums(): Promise<CuratedAlbum[]> {
     rows = await getVocaAlbumRows();
   } catch (error) {
     // 마이그레이션 미적용 등: 앨범 섹션만 숨기고 페이지는 정상 표시한다.
-    console.error('앨범 큐레이션 조회 실패 (섹션 숨김):', error);
+    if (!isEmptyCacheResultError(error)) {
+      console.error('앨범 큐레이션 조회 실패 (섹션 숨김):', error);
+    }
     return [];
   }
   if (rows.length === 0) return [];

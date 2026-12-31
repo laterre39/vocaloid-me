@@ -27,6 +27,10 @@ import { isTransientStatus, withRetry } from '../src/lib/fetchWithRetry.ts';
 import { isAuthorizedBearer } from '../src/lib/secrets.ts';
 import { snsService } from '../src/lib/snsLink.ts';
 import {
+  isMissingColumnError,
+  isMissingTableError,
+} from '../src/lib/prismaError.ts';
+import {
   classicPeriodKey,
   classicPeriodLabel,
   compareClassicPeriodsDesc,
@@ -490,5 +494,33 @@ describe('snsService', () => {
     assert.equal(snsService('https://example.com/user'), 'link');
     assert.equal(snsService('https://notx.com/user'), 'link');
     assert.equal(snsService(''), 'link');
+  });
+});
+
+describe('prismaError', () => {
+  it('컬럼 없음만 마이그레이션 전 폴백 대상으로 본다', () => {
+    assert.equal(isMissingColumnError({ code: 'P2022' }), true);
+    assert.equal(
+      isMissingColumnError(
+        new Error('The column `bio` does not exist in the current database.'),
+      ),
+      true,
+    );
+    assert.equal(
+      isMissingColumnError(
+        new Error('Connection terminated due to connection timeout'),
+      ),
+      false,
+    );
+    assert.equal(isMissingColumnError({ code: 'P2024' }), false);
+    assert.equal(isMissingColumnError(null), false);
+  });
+
+  it('테이블 없음만 구분한다', () => {
+    assert.equal(isMissingTableError({ code: 'P2021' }), true);
+    assert.equal(
+      isMissingTableError(new Error('Connection terminated due to connection timeout')),
+      false,
+    );
   });
 });

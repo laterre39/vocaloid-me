@@ -1,5 +1,6 @@
 import prisma from "@/lib/prisma";
 import { unstable_cache } from "next/cache";
+import { assertNonEmpty } from "@/lib/emptyCacheResult";
 
 export interface VocaSite {
   id: number;
@@ -17,16 +18,16 @@ export const getVocaSites = unstable_cache(
       ],
     });
 
-    return sites.map((site) => ({
+    return assertNonEmpty(sites.map((site) => ({
       id: site.id,
       name: site.name,
       url: site.url,
       show: site.show,
-    }));
+    })), "sites");
   },
-  ['voca-sites-list'], // Cache Key
+  ['voca-sites-list-v2'], // Cache Key
   { 
-    revalidate: 21600,
+    revalidate: false, // DB 데이터: 기간 만료 없이 어드민 수정 시 태그 무효화로만 갱신
     tags: ['voca-sites'] // Cache Tag
   }
 );

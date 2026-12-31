@@ -109,6 +109,38 @@ function SectionRail({
   );
 }
 
+/** 다른 채팅에서 만든 39AREA 스티커 로고. 팀 소개 섹션의 디자인 요소로 쓴다. */
+function TeamLogo() {
+  return (
+    <svg
+      viewBox="0 0 720 300"
+      role="img"
+      aria-label="39AREA!"
+      className="h-auto w-52 max-w-full drop-shadow-[0_10px_24px_rgba(16,20,24,0.14)] sm:w-64 lg:w-72"
+    >
+      <g transform="rotate(-2 360 150)">
+        <rect x="72" y="72" width="576" height="156" rx="62" fill="#FF7EB6" />
+        <rect x="56" y="56" width="576" height="156" rx="62" fill="#FFFFFF" stroke="#101418" strokeWidth="11" />
+        <text
+          x="344"
+          y="170"
+          textAnchor="middle"
+          fontFamily="'Noto Sans','Arial Black',Arial,sans-serif"
+          fontSize="96"
+          fontWeight="900"
+          letterSpacing="-5"
+        >
+          <tspan fill="#39C5BB">39</tspan>
+          <tspan fill="#101418">AREA</tspan>
+          <tspan fill="#FF7EB6">!</tspan>
+        </text>
+        <path d="M640 18 L650 46 L678 56 L650 66 L640 94 L630 66 L602 56 L630 46 Z" fill="#39C5BB" />
+        <path d="M52 196 L62 224 L90 234 L62 244 L52 272 L42 244 L14 234 L42 224 Z" fill="#FF7EB6" />
+      </g>
+    </svg>
+  );
+}
+
 export default async function AboutPage() {
   const teamMembers = await getTeamMembers().catch(() => []);
 
@@ -290,12 +322,6 @@ export default async function AboutPage() {
         aria-labelledby="about-team-title"
       >
         <div aria-hidden className="piano-roll absolute inset-0 -z-10 opacity-60" />
-        <span
-          aria-hidden
-          className="outline-word absolute top-5 right-5 -z-10 hidden text-[7rem] leading-none font-black select-none md:block"
-        >
-          39AREA
-        </span>
         <div className="grid gap-6 lg:grid-cols-[17rem_minmax(0,1fr)] lg:items-end lg:gap-14">
           <div id="about-team-title">
             <SectionRail
@@ -304,6 +330,9 @@ export default async function AboutPage() {
               title="팀 소개"
               description={`39AREA · ${String(teamMembers.length).padStart(2, '0')} MEMBER`}
             />
+          </div>
+          <div className="flex lg:justify-end">
+            <TeamLogo />
           </div>
         </div>
         <TeamMembers members={teamMembers} />

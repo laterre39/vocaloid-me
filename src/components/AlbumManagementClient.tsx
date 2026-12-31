@@ -303,7 +303,6 @@ export default function AlbumManagementClient({
     (album) => `${album.name ?? ""} ${album.title ?? ""} ${album.artistString ?? ""} ${album.artist ?? ""} ${album.vocadb_id != null ? `#${album.vocadb_id} ${album.vocadb_id}` : "직접 등록"} ${album.comment ?? ""}`,
     (album, filter) => {
       if (filter === "추천 노출") return album.is_featured;
-      if (filter === "미노출") return !album.is_featured;
       return true;
     },
     () => setSelectedIds(new Set()),
@@ -906,7 +905,6 @@ export default function AlbumManagementClient({
         filters={[
           { value: "전체", label: "전체" },
           { value: "추천 노출", label: "추천 노출" },
-          { value: "미노출", label: "미노출" },
         ]}
         filter={list.filter}
         onFilterChange={list.setFilter}

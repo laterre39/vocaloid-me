@@ -9,7 +9,8 @@ export interface VocaPlaylist {
   description?: string;
   creator?: string;
   isSlider: boolean;
-  sortId: number; // 내부 등록 순서 (최신순/오래된순 정렬 기준)
+  sortId: number; // 내부 등록 순서 (전체 목록 최신순/오래된순 정렬 기준)
+  featuredOrder: number; // 추천 플리 순서 (추천 노출 항목끼리만 의미 있음)
 }
 
 export const getVocaPlaylists = unstable_cache(
@@ -18,10 +19,8 @@ export const getVocaPlaylists = unstable_cache(
     // DB 행은 남겨두므로 정책이 바뀌면 이 필터만 풀면 된다.
     const playlists = await prisma.vocaPlaylist.findMany({
       where: { platform: 'youtube' },
-      orderBy: [
-        { order: 'asc' }, // 순서 기준 정렬
-        { id: 'desc' }
-      ],
+      // 전체 목록은 등록 최신순. 추천 순서는 featuredOrder로 따로 정렬한다.
+      orderBy: { id: 'desc' },
     });
 
     return playlists.map((pl) => ({
@@ -32,9 +31,10 @@ export const getVocaPlaylists = unstable_cache(
       creator: pl.creator || undefined,
       isSlider: pl.is_slider,
       sortId: pl.id,
+      featuredOrder: pl.order,
     }));
   },
-  ['voca-playlists-list-youtube-only-v3'],
+  ['voca-playlists-list-youtube-only-v4'],
   { 
     revalidate: 21600,
     tags: ['voca-playlists']

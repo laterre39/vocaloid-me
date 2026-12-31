@@ -261,7 +261,6 @@ export default function AlbumManagementClient({
     label: "",
     comment: "",
     isFeatured: false,
-    order: "",
     title: "",
     artist: "",
     releaseYear: "",
@@ -503,7 +502,6 @@ export default function AlbumManagementClient({
       label: "",
       comment: "",
       isFeatured: false,
-      order: "",
       title: "",
       artist: "",
       releaseYear: "",
@@ -541,7 +539,6 @@ export default function AlbumManagementClient({
           : `VocaDB #${album.vocadb_id}`,
       comment: album.comment ?? "",
       isFeatured: album.is_featured,
-      order: String(album.order),
       title: album.title ?? album.name ?? "",
       artist: album.artist ?? album.artistString ?? "",
       releaseYear: album.release_year ? String(album.release_year) : "",
@@ -662,7 +659,6 @@ export default function AlbumManagementClient({
         vocadbId,
         comment: form.comment,
         isFeatured: form.isFeatured,
-        order: form.order === "" ? undefined : Number(form.order),
         title: form.title,
         artist: form.artist,
         releaseYear: form.releaseYear === "" ? null : Number(form.releaseYear),
@@ -687,7 +683,7 @@ export default function AlbumManagementClient({
         ? await fetch(`/api/albums/${editing.id}`, {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ ...body, order: body.order ?? editing.order }),
+            body: JSON.stringify({ ...body, order: editing.order }),
           })
         : await fetch("/api/albums", {
             method: "POST",
@@ -705,7 +701,7 @@ export default function AlbumManagementClient({
               album.id === saved.id ? { ...album, ...saved } : album,
             )
           : [...prev, saved]
-        ).sort((a, b) => a.order - b.order || b.id - a.id),
+        ).sort((a, b) => b.id - a.id),
       );
       setIsModalOpen(false);
       adminToast.success(
@@ -814,7 +810,13 @@ export default function AlbumManagementClient({
     }
   };
 
-  const featuredAlbums = albums.filter((album) => album.is_featured);
+  // 순서 조정은 추천 노출 앨범만 대상으로 한다. 전체 목록은 등록 최신순이다.
+  const featuredAlbums = albums
+    .filter((album) => album.is_featured)
+    .sort((a, b) => a.order - b.order || b.id - a.id);
+  const featuredPositionById = new Map(
+    featuredAlbums.map((album, index) => [album.id, index + 1]),
+  );
 
   const handleSaveOrder = async (orderedIds: number[]) => {
     if (orderSaving) return;
@@ -836,13 +838,11 @@ export default function AlbumManagementClient({
       }
       const orderById = new Map(orderedIds.map((id, index) => [id, index]));
       setAlbums((prev) =>
-        prev
-          .map((album) =>
-            orderById.has(album.id)
-              ? { ...album, order: orderById.get(album.id) as number }
-              : album,
-          )
-          .sort((a, b) => a.order - b.order || b.id - a.id),
+        prev.map((album) =>
+          orderById.has(album.id)
+            ? { ...album, order: orderById.get(album.id) as number }
+            : album,
+        ),
       );
       setOrderMode(false);
       adminToast.success("추천 앨범 순서를 저장했습니다.");
@@ -858,7 +858,7 @@ export default function AlbumManagementClient({
     return (
       <AdminOrderMode
         title="추천 앨범 순서 조정"
-        description="추천 노출 앨범만 드래그로 순서를 바꿉니다. 메인 앞 4장과 앨범 페이지 쇼케이스 앞 5장의 순서가 됩니다. 전체 앨범 목록은 등록순으로 표시됩니다."
+        description="추천 노출 앨범만 드래그로 순서를 바꿉니다. 메인 앞 4장과 앨범 페이지 쇼케이스 앞 5장의 순서가 됩니다. 전체 앨범 목록은 최신순·오래된순으로 표시됩니다."
         items={featuredAlbums.map((album) => ({
           id: album.id,
           title: albumLabel(album),
@@ -884,7 +884,7 @@ export default function AlbumManagementClient({
     <div>
       <AdminPageHead
         title="앨범"
-        description="VocaDB 앨범 또는 직접 입력한 앨범과 추천 코멘트를 등록합니다. 추천 지정 앨범 중 순서 기준 앞 4장이 메인에, 앞 5장이 앨범 페이지 쇼케이스에 표시됩니다."
+        description="VocaDB 앨범 또는 직접 입력한 앨범과 추천 코멘트를 등록합니다. 전체 목록은 등록 최신순이며, 추천 지정 앨범 중 추천 순서 기준 앞 4장이 메인에, 앞 5장이 앨범 페이지 쇼케이스에 표시됩니다."
         addLabel="앨범 등록"
         onAdd={openCreate}
       >
@@ -938,7 +938,7 @@ export default function AlbumManagementClient({
                       className={checkboxClass}
                     />
                   </th>
-                  <th className="w-20">순서</th>
+                  <th className="w-24">추천 순서</th>
                   <th>앨범</th>
                   <th className="w-28">추천 노출</th>
                   <th className="w-32 text-right">관리</th>
@@ -960,7 +960,7 @@ export default function AlbumManagementClient({
                         style={{ accentColor: "var(--accent)" }}
                       />
                     </td>
-                    <td className="font-mono">{album.order}</td>
+                    <td className="font-mono">{featuredPositionById.get(album.id) ?? "-"}</td>
                     <td>
                       <div className="flex min-w-0 items-center gap-3">
                         {album.coverUrl && (
@@ -1048,7 +1048,9 @@ export default function AlbumManagementClient({
                     <AdminBadge tone={album.is_featured ? "mint" : "neutral"}>
                       {album.is_featured ? "추천 노출" : "미노출"}
                     </AdminBadge>
-                    <span>순서 {album.order}</span>
+                    {album.is_featured && (
+                      <span>추천 순서 {featuredPositionById.get(album.id)}</span>
+                    )}
                   </>
                 ),
                 meta2: (
@@ -1084,7 +1086,7 @@ export default function AlbumManagementClient({
                   ...(album.artistString
                     ? [{ label: "아티스트", value: album.artistString }]
                     : []),
-                  { label: "순서", value: album.order },
+                  { label: "추천 순서", value: featuredPositionById.get(album.id) ?? "-" },
                   album.vocadb_id != null
                     ? {
                         label: "VocaDB ID",
@@ -1660,23 +1662,10 @@ export default function AlbumManagementClient({
 
         <AdminToggleField
           label="추천 노출"
-          hint="추천 지정 중 순서 기준 메인 앞 4장·쇼케이스 앞 5장까지만 표시"
+          hint="추천 지정 중 추천 순서 기준 메인 앞 4장·쇼케이스 앞 5장까지만 표시 · 순서는 추천 순서 조정에서 변경"
           checked={form.isFeatured}
           onChange={(next) => setForm((f) => ({ ...f, isFeatured: next }))}
         />
-
-        <AdminField
-          label="순서"
-          hint={editing ? "(비우면 기존 순서 유지)" : "(비우면 자동)"}
-        >
-          <input
-            value={form.order}
-            onChange={(e) => setForm((f) => ({ ...f, order: e.target.value }))}
-            placeholder={editing ? "기존 순서 유지" : "자동"}
-            inputMode="numeric"
-            className="admin-input"
-          />
-        </AdminField>
 
         <AdminError error={error} />
         <div className="mt-6 flex flex-wrap items-center gap-2">

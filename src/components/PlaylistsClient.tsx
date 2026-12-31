@@ -49,7 +49,10 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
   const [targetPlaylistId, setTargetPlaylistId] = useState<string | null>(null);
   const highlightTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const sliderPlaylists = playlists.filter((p) => p.isSlider).slice(0, 3);
+  const sliderPlaylists = playlists
+    .filter((p) => p.isSlider)
+    .sort((a, b) => a.featuredOrder - b.featuredOrder || b.sortId - a.sortId)
+    .slice(0, 3);
   // 전체 목록은 등록 순서 기준 정렬 (기본 최신순). 추천 플리는 기존 순서 유지.
   const sortedPlaylists = [...playlists].sort((a, b) =>
     sort === 'new' ? b.sortId - a.sortId : a.sortId - b.sortId,

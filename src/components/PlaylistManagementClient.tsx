@@ -53,7 +53,7 @@ function PlaylistRow({
   onDelete,
 }: {
   playlist: VocaPlaylist;
-  position: number;
+  position: number | null;
   selected: boolean;
   toggling: boolean;
   onSelect: (id: number) => void;
@@ -100,7 +100,7 @@ function PlaylistRow({
         </div>
       </td>
       <td>{playlist.creator || "-"}</td>
-      <td className="font-mono">{position}</td>
+      <td className="font-mono">{position ?? "-"}</td>
       <td>
         <AdminSwitch
           checked={playlist.is_slider}
@@ -182,6 +182,19 @@ export default function PlaylistManagementClient({
   const isAllSelected =
     list.pageRows.length > 0 &&
     list.pageRows.every((playlist) => selectedIds.has(playlist.id));
+
+  // 순서 조정은 추천 노출 항목만 대상으로 한다. 전체 목록은 등록 최신순이다.
+  const featuredPlaylists = useMemo(
+    () =>
+      playlists
+        .filter((p) => p.is_slider)
+        .sort((a, b) => a.order - b.order || b.id - a.id),
+    [playlists],
+  );
+  const featuredPositionById = useMemo(
+    () => new Map(featuredPlaylists.map((p, index) => [p.id, index + 1])),
+    [featuredPlaylists],
+  );
 
   const sliderCount = useMemo(
     () =>
@@ -300,7 +313,7 @@ export default function PlaylistManagementClient({
           ? prev.map((playlist) =>
               playlist.id === saved.id ? saved : playlist,
             )
-          : [...prev, saved],
+          : [saved, ...prev],
       );
       closeModal();
       adminToast.success(
@@ -428,17 +441,16 @@ export default function PlaylistManagementClient({
         );
         return;
       }
-      const byId = new Map(playlists.map((p) => [p.id, p]));
-      setPlaylists(
-        orderedIds
-          .map((id, index) => {
-            const playlist = byId.get(id);
-            return playlist ? { ...playlist, order: index } : null;
-          })
-          .filter((p): p is VocaPlaylist => p !== null),
+      const orderById = new Map(orderedIds.map((id, index) => [id, index]));
+      setPlaylists((prev) =>
+        prev.map((playlist) =>
+          orderById.has(playlist.id)
+            ? { ...playlist, order: orderById.get(playlist.id) as number }
+            : playlist,
+        ),
       );
       setOrderMode(false);
-      adminToast.success("플레이리스트 순서를 저장했습니다.");
+      adminToast.success("추천 플레이리스트 순서를 저장했습니다.");
       router.refresh();
     } catch {
       setOrderError("순서 저장에 실패했습니다. 네트워크 상태를 확인해 주세요.");
@@ -452,19 +464,16 @@ export default function PlaylistManagementClient({
   if (orderMode) {
     return (
       <AdminOrderMode
-        title="플레이리스트 순서 조정"
-        description="전체 목록을 펼쳐 드래그로 순서를 바꿉니다. 공개 미표시 항목도 포함되며, 저장하면 플레이리스트 페이지와 메인 추천 플레이리스트 순서에 바로 반영됩니다."
-        items={playlists.map((p) => ({
+        title="추천 플레이리스트 순서 조정"
+        description="추천 노출 플레이리스트만 드래그로 순서를 바꿉니다. 메인 추천 플레이리스트와 플레이리스트 페이지 상단 추천 플리의 순서가 됩니다. 전체 목록은 최신순·오래된순으로 표시됩니다."
+        items={featuredPlaylists.map((p) => ({
           id: p.id,
           title: p.name,
           subtitle: [p.creator, p.platform === "youtube" ? "YouTube" : "Spotify"]
             .filter(Boolean)
             .join(" · "),
-          badge: p.is_slider
-            ? "추천 노출"
-            : p.platform !== "youtube"
-              ? "공개 미표시"
-              : undefined,
+          badge:
+            p.platform !== "youtube" ? "공개 미표시" : "추천 노출",
         }))}
         saving={orderSaving}
         error={orderError}
@@ -481,7 +490,7 @@ export default function PlaylistManagementClient({
     <div>
       <AdminPageHead
         title="플레이리스트"
-        description="유튜브 플레이리스트만 공개 표시됩니다. 추천 노출 항목은 순서순 앞 3개가 메인 추천 플레이리스트와 플레이리스트 페이지 상단에 표시됩니다."
+        description="유튜브 플레이리스트만 공개 표시됩니다. 전체 목록은 등록 최신순이며, 추천 노출 항목은 추천 순서순 앞 3개가 메인 추천 플레이리스트와 플레이리스트 페이지 상단에 표시됩니다."
         addLabel="플레이리스트 등록"
         onAdd={() => openModal()}
       >
@@ -489,11 +498,11 @@ export default function PlaylistManagementClient({
           type="button"
           data-admin-order-trigger
           onClick={() => setOrderMode(true)}
-          disabled={playlists.length < 2}
+          disabled={featuredPlaylists.length < 2}
           className="admin-btn"
         >
           <ArrowUpDown className="h-4 w-4" aria-hidden />
-          순서 조정
+          추천 순서 조정
         </button>
       </AdminPageHead>
       <AdminToolbar
@@ -537,7 +546,7 @@ export default function PlaylistManagementClient({
                     <th className="w-32">플랫폼</th>
                     <th>플레이리스트</th>
                     <th className="w-32">제작자</th>
-                    <th className="w-20">순서</th>
+                    <th className="w-24">추천 순서</th>
                     <th className="w-28">추천 노출</th>
                     <th className="w-32 text-right">관리</th>
                   </tr>
@@ -548,7 +557,7 @@ export default function PlaylistManagementClient({
                         key={playlist.id}
                         playlist={playlist}
                         position={
-                          playlists.findIndex((p) => p.id === playlist.id) + 1
+                          featuredPositionById.get(playlist.id) ?? null
                         }
                         selected={selectedIds.has(playlist.id)}
                         toggling={togglingId === playlist.id}
@@ -591,9 +600,9 @@ export default function PlaylistManagementClient({
                 meta2: (
                   <span className="min-w-0 truncate">
                     {playlist.description ||
-                      `순서 ${playlists.findIndex((p) => p.id === playlist.id) + 1} · ${
-                        playlist.is_slider ? "추천 노출" : "추천 미노출"
-                      }`}
+                      (playlist.is_slider
+                        ? `추천 순서 ${featuredPositionById.get(playlist.id)} · 추천 노출`
+                        : "추천 미노출")}
                   </span>
                 ),
                 checked: selectedIds.has(playlist.id),
@@ -627,9 +636,8 @@ export default function PlaylistManagementClient({
                   { label: "제작자", value: playlist.creator || "-" },
                   { label: "설명", value: playlist.description || "-" },
                   {
-                    label: "순서",
-                    value:
-                      playlists.findIndex((p) => p.id === playlist.id) + 1,
+                    label: "추천 순서",
+                    value: featuredPositionById.get(playlist.id) ?? "-",
                   },
                   {
                     label: "추천 노출",
@@ -755,7 +763,7 @@ export default function PlaylistManagementClient({
 
           <AdminToggleField
             label="추천 플레이리스트에 노출"
-            hint={`메인과 플레이리스트 페이지 상단에 순서순 앞 3개 표시 · 유튜브 항목 최대 ${MAX_SLIDERS}개 지정`}
+            hint={`메인과 플레이리스트 페이지 상단에 추천 순서순 앞 3개 표시 · 유튜브 항목 최대 ${MAX_SLIDERS}개 지정`}
             checked={formData.isSlider}
             onChange={(next) => setFormData({ ...formData, isSlider: next })}
           />

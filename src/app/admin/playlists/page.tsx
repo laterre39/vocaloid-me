@@ -15,11 +15,9 @@ export default async function PlaylistManagementPage() {
     return <AccessDenied />;
   }
 
+  // 전체 목록은 등록 최신순. 추천 순서는 추천 노출 항목끼리만 조정한다.
   const playlists = await prisma.vocaPlaylist.findMany({
-    orderBy: [
-      { order: 'asc' }, // 순서 기준 정렬
-      { id: 'desc' }
-    ],
+    orderBy: { id: 'desc' },
   });
 
   return <PlaylistManagementClient initialPlaylists={playlists} />;

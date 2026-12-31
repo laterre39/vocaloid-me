@@ -8,7 +8,7 @@ interface FeaturedPlaylistsProps {
 
 export default function FeaturedPlaylists({ playlists, layout = 'default' }: FeaturedPlaylistsProps) {
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+    <div className={layout === 'page' ? 'flex flex-col gap-6 sm:gap-8' : 'grid grid-cols-1 gap-6 lg:grid-cols-3'}>
       {playlists.map((playlist, index) => (
         <PlaylistCardFeatured
           key={`${playlist.platform}-${playlist.id}`}

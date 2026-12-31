@@ -3,6 +3,7 @@ import { EventPageClient } from '@/components/EventPageClient';
 import type { Metadata } from "next";
 import { createPageMetadata } from '@/lib/seo';
 import { getVocaEvents } from "@/services/eventService";
+import { withFallback } from "@/lib/safeData";
 
 export const metadata: Metadata = createPageMetadata({
   path: '/event',
@@ -13,7 +14,7 @@ export const metadata: Metadata = createPageMetadata({
 });
 
 export default async function EventPage() {
-  const events = await getVocaEvents();
+  const events = await withFallback('이벤트 목록', getVocaEvents(), []);
   return (
     <Suspense>
       <EventPageClient initialEvents={events} />

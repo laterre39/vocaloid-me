@@ -7,6 +7,8 @@
  * 페이지 전체 렌더를 붙잡지 않게). 원래 조회는 뒤에서 계속 진행되며
  * 결과는 버려진다.
  */
+import { isEmptyCacheResultError } from './emptyCacheResult';
+
 const FALLBACK_TIMEOUT_MS = 15_000;
 
 export async function withFallback<T>(
@@ -31,7 +33,10 @@ export async function withFallback<T>(
       }),
     ]);
   } catch (error) {
-    console.error(`${label} 조회 실패 (빈 데이터로 대체):`, error);
+    // 빈 결과(캐시 방지 throw)는 장애가 아니므로 로그를 남기지 않는다.
+    if (!isEmptyCacheResultError(error)) {
+      console.error(`${label} 조회 실패 (빈 데이터로 대체):`, error);
+    }
     return fallback;
   } finally {
     if (timer) clearTimeout(timer);

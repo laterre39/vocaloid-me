@@ -1,5 +1,6 @@
 import prisma from "@/lib/prisma";
 import { unstable_cache } from "next/cache";
+import { assertNonEmpty } from "@/lib/emptyCacheResult";
 
 export interface VocaCommunity {
   id: number;
@@ -20,16 +21,16 @@ export const getVocaCommunities = unstable_cache(
       ],
     });
 
-    return communities.map((item) => ({
+    return assertNonEmpty(communities.map((item) => ({
       id: item.id,
       name: item.name,
       description: item.description,
       url: item.url,
-    }));
+    })), "communities");
   },
-  ['voca-communities-list'], // Cache Key
+  ['voca-communities-list-v2'], // Cache Key
   { 
-    revalidate: 21600,
+    revalidate: false, // DB 데이터: 기간 만료 없이 어드민 수정 시 태그 무효화로만 갱신
     tags: ['voca-communities'] // Cache Tag
   }
 );

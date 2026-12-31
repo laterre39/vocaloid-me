@@ -3,6 +3,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { AdminPageHead } from "@/components/admin/AdminUI";
 import { MemberProfileClient } from "@/components/MemberProfileClient";
 import { getCachedSession } from "@/lib/session";
+import { isMissingColumnError } from "@/lib/prismaError";
 import prisma from "@/lib/prisma";
 
 const ROLE_LABELS: Record<string, string> = {
@@ -27,7 +28,8 @@ export async function MemberProfileSection({
     redirect(`/auth/signin?callbackUrl=${callbackUrl}`);
   }
 
-  // 프로필 컬럼 SQL 실행 전에도 페이지가 깨지지 않게 폴백한다.
+  // 프로필 컬럼 SQL 실행 전(P2022)에만 폴백한다. 일시 장애까지
+  // 빈 소개글로 받으면 그대로 저장해 기존 소개글을 지울 수 있다.
   const user = await prisma.user
     .findUnique({
       where: { id: session.user.id },
@@ -41,7 +43,8 @@ export async function MemberProfileSection({
         sns_url: true,
       },
     })
-    .catch(async () => {
+    .catch(async (error: unknown) => {
+      if (!isMissingColumnError(error)) throw error;
       const fallback = await prisma.user.findUnique({
         where: { id: session.user.id },
         select: { name: true, email: true, image: true, role: true },

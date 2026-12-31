@@ -53,10 +53,11 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
     .filter((p) => p.isSlider)
     .sort((a, b) => a.featuredOrder - b.featuredOrder || b.sortId - a.sortId)
     .slice(0, 3);
-  // 전체 목록은 등록 순서 기준 정렬 (기본 최신순). 추천 플리는 기존 순서 유지.
-  const sortedPlaylists = [...playlists].sort((a, b) =>
-    sort === 'new' ? b.sortId - a.sortId : a.sortId - b.sortId,
-  );
+  // 추천 플리는 위 추천 영역에서 완결되므로 아래 목록에서는 제외한다.
+  // 목록은 등록 순서 기준 정렬 (기본 최신순·오래된순 토글).
+  const sortedPlaylists = playlists
+    .filter((p) => !p.isSlider)
+    .sort((a, b) => (sort === 'new' ? b.sortId - a.sortId : a.sortId - b.sortId));
 
   const totalPages = Math.max(1, Math.ceil(sortedPlaylists.length / ITEMS_PER_PAGE));
   // 범위 밖 ?page=로 들어와도 빈 목록이 되지 않게 표시 페이지를 클램프하고,
@@ -110,26 +111,16 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
     );
   };
 
-  // 추천 카드의 '플레이리스트 보기' → 전체 목록의 해당 카드로 이동
-  const handleMoveToPlaylist = (playlistId: string, platform: string) => {
-    const index = sortedPlaylists.findIndex(
-      (p) => p.id === playlistId && p.platform === platform,
-    );
-    if (index === -1) return;
-    const targetPage = Math.floor(index / ITEMS_PER_PAGE) + 1;
-    setCurrentPage(targetPage);
-    setTargetPlaylistId(`playlist-${platform}-${playlistId}`);
-    updateParams(
-      { page: targetPage <= 1 ? null : String(targetPage) },
-      'push',
-      { clearHash: true },
-    );
-  };
-
   // 메인 위젯 등에서 #playlist-{platform}-{id} 해시로 들어오면 해당 카드 페이지로 이동
   useEffect(() => {
     const hash = window.location.hash.slice(1);
     if (!hash.startsWith('playlist-')) return;
+    // 추천 플리는 목록에 없으므로 추천 카드 자체를 하이라이트한다.
+    if (sliderPlaylists.some((p) => `playlist-${p.platform}-${p.id}` === hash)) {
+      setTargetPlaylistId(hash);
+      updateParams({}, 'replace', { clearHash: true });
+      return;
+    }
     const index = sortedPlaylists.findIndex(
       (p) => `playlist-${p.platform}-${p.id}` === hash,
     );
@@ -181,10 +172,7 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
             description="큐레이터가 골라둔 플레이리스트를 대표 트랙으로 먼저 만나보세요."
             headingLevel={1}
           />
-          <FeaturedPlaylists
-            playlists={sliderPlaylists}
-            onMoveToPlaylist={handleMoveToPlaylist}
-          />
+          <FeaturedPlaylists playlists={sliderPlaylists} />
         </section>
       )}
 
@@ -201,9 +189,11 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
           headingLevel={sliderPlaylists.length > 0 ? 2 : 1}
         />
 
-        {playlists.length === 0 ? (
+        {sortedPlaylists.length === 0 ? (
           <p className="rounded-2xl border-[1.5px] border-dashed border-[var(--line)] px-4 py-16 text-center text-sm text-[var(--muted)]">
-            표시할 플레이리스트가 없습니다.
+            {playlists.length === 0
+              ? '표시할 플레이리스트가 없습니다.'
+              : '추천 플리 외에 표시할 플레이리스트가 없습니다.'}
           </p>
         ) : (
           <>

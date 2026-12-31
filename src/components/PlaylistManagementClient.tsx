@@ -460,7 +460,7 @@ export default function PlaylistManagementClient({
     return (
       <AdminOrderMode
         title="추천 플레이리스트 순서 조정"
-        description="추천 노출 플레이리스트만 드래그로 순서를 바꿉니다. 메인 추천 플레이리스트와 플레이리스트 페이지 상단 추천 플리의 순서가 됩니다. 전체 목록은 최신순·오래된순으로 표시됩니다."
+        description="추천 노출 플레이리스트만 드래그로 순서를 바꿉니다. 메인 추천 플레이리스트와 플레이리스트 페이지 상단 추천 플리의 순서가 됩니다. 아래 목록은 추천을 제외하고 최신순·오래된순으로 표시됩니다."
         items={featuredPlaylists.map((p) => ({
           id: p.id,
           title: p.name,
@@ -484,7 +484,7 @@ export default function PlaylistManagementClient({
     <div>
       <AdminPageHead
         title="플레이리스트"
-        description="유튜브 플레이리스트만 공개 표시됩니다. 전체 목록은 등록 최신순이며, 추천 노출 항목은 추천 순서순 앞 3개가 메인 추천 플레이리스트와 플레이리스트 페이지 상단에 표시됩니다."
+        description="유튜브 플레이리스트만 공개 표시됩니다. 목록은 추천을 제외하고 등록 최신순이며, 추천 노출 항목은 추천 순서순 앞 3개가 메인 추천 플레이리스트와 플레이리스트 페이지 상단 추천 영역에 표시됩니다."
         addLabel="플레이리스트 등록"
         onAdd={() => openModal()}
       >

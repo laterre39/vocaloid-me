@@ -7,7 +7,7 @@ import {
 import { FaFacebook, FaInstagram, FaXTwitter, FaGithub } from 'react-icons/fa6';
 import React from 'react';
 import { specialThanksList } from '@/data/specialThanksList';
-import { PageHeader } from '@/components/PageHeader';
+import Link from 'next/link';
 import { Metadata } from 'next';
 import { createPageMetadata } from '@/lib/seo';
 import { getTeamMembers } from '@/services/teamMemberService';
@@ -114,72 +114,39 @@ export default async function AboutPage() {
   const teamMembers = await getTeamMembers().catch(() => []);
   return (
     <div>
-      {/* 페이지 제목: 다른 서브페이지와 같은 형식(ABOUT 워터마크+민트 도트+제목+설명) */}
-      <PageHeader
-        word="ABOUT"
-        title={
-          <>
-            About <span className="text-miku-400">Vocaloid.me</span>
-          </>
-        }
-        description="이곳은 하츠네 미쿠와 보컬로이드 문화를 사랑하는 모든 팬들을 위한 공간입니다."
-        className=""
-        titleClassName="text-[var(--ink-strong)]"
-        descriptionClassName="mt-2 max-w-2xl text-sm leading-relaxed break-keep text-[var(--muted-strong)]"
-      />
-
-      {/* 프로젝트 소개: 리드 문장 + 2열 본문 + 하는 일 3열 */}
-      <section className="pt-10 sm:pt-12" aria-labelledby="about-project-title">
-        <div id="about-project-title">
-          <AboutSectionHead no="01" word="Project" title="프로젝트 소개" description="추천곡부터 이벤트까지, 한곳에서" />
-        </div>
-        <div className="mt-7">
-          <p className="max-w-[54rem] text-[19px] leading-[1.65] font-extrabold tracking-[-0.015em] break-keep text-balance text-[var(--ink-strong)] md:text-[22px]">
-            <strong className="text-[var(--accent)]">Vocaloid.me</strong>는 하츠네 미쿠와
-            보컬로이드 음악을 사랑하는 팬들을 위한 비영리 팬 프로젝트입니다.
-          </p>
-          <div className="mt-5 grid gap-4 text-[15px] leading-[1.85] break-keep text-pretty text-[var(--ink-body)] min-[900px]:grid-cols-2 min-[900px]:gap-x-12">
-            <p>
-              보컬로이드 정보는 유튜브와 니코니코, 각 커뮤니티에 흩어져 있어 처음 접하는 팬에게는 어디서부터
-              봐야 할지 막막할 수 있습니다. 이곳은 그 정보들을 한국 팬이 한곳에서 확인할 수 있게 모으는 것을
-              목표로 합니다.
-            </p>
-            <p>
-              오늘의 추천곡과 신곡·시즌 랭킹으로 들을 곡을 찾고, 큐레이션한 유튜브 플레이리스트와 다가오는
-              이벤트·보컬로이드 생일 일정을 확인할 수 있습니다. 커뮤니티 링크와 갤러리까지, 좋아하는 마음을
-              이어갈 자리를 조금씩 넓혀가고 있습니다.
-            </p>
-          </div>
-          <ul className="mt-9 grid border-t border-[var(--line-soft)] min-[820px]:grid-cols-3 min-[820px]:border-t-0">
-            {projectDoes.map((item, index) => (
-              <li
-                key={item.title}
-                className="grid grid-cols-[2rem_minmax(0,1fr)] gap-x-3 gap-y-1 border-b border-[var(--line-soft)] py-4 min-[820px]:flex min-[820px]:flex-col min-[820px]:gap-2 min-[820px]:border-b-0 min-[820px]:border-t-[3px] min-[820px]:pt-[1.125rem] min-[820px]:pr-6 min-[820px]:[&:not(:first-child)]:border-l min-[820px]:[&:not(:first-child)]:border-l-[var(--line-soft)] min-[820px]:[&:not(:first-child)]:pl-6"
-                style={{ borderTopColor: item.color }}
-              >
-                <span
-                  aria-hidden
-                  className="row-span-2 pt-0.5 text-[13px] font-black tabular-nums text-[var(--accent)] min-[820px]:pt-0"
-                >
-                  {String(index + 1).padStart(2, '0')}
-                </span>
-                <b className="text-[15.5px] font-extrabold text-[var(--ink-strong)] min-[820px]:text-[16.5px]">
-                  {item.title}
-                  <i
-                    aria-hidden
-                    className="ml-2 inline-block h-2 w-2 rounded-full align-[1px]"
-                    style={{ backgroundColor: item.color }}
-                  />
-                </b>
-                <span className="text-[13.5px] leading-[1.65] break-keep text-[var(--muted-strong)] min-[820px]:text-sm min-[820px]:leading-[1.7]">
-                  {item.body}
-                </span>
-              </li>
-            ))}
-          </ul>
+      {/* 히어로: 큰 타이포 + 피아노롤 패턴, 콘텐츠 영역 안 패널 */}
+      <section className="relative isolate overflow-hidden rounded-[1.75rem] border-[1.5px] border-[var(--line-soft)] bg-[var(--mint-band)] px-6 py-10 sm:px-10 md:py-14" aria-labelledby="about-hero-title" style={{backgroundImage:'repeating-linear-gradient(90deg, rgba(11,110,102,.08) 0 1px, transparent 1px 56px), repeating-linear-gradient(0deg, rgba(11,110,102,.08) 0 1px, transparent 1px 28px)'}}>
+        <span aria-hidden className="outline-word pointer-events-none absolute -right-2 -bottom-8 -z-10 text-[9rem] leading-none font-black opacity-50 select-none md:text-[13rem]">39</span>
+        <p className="text-[11px] font-black tracking-[0.18em] text-[var(--accent)]">ABOUT VOCALOID.ME</p>
+        <h1 id="about-hero-title" className="mt-4 max-w-[12ch] text-[clamp(2.5rem,7vw,4.5rem)] leading-[1.04] font-black tracking-[-0.045em] break-keep text-[var(--ink-strong)]">보컬로이드 음악을 함께 듣는 곳</h1>
+        <p className="mt-5 max-w-2xl text-[15px] leading-[1.8] break-keep text-[var(--muted-strong)] md:text-base">이곳은 하츠네 미쿠와 보컬로이드 문화를 사랑하는 모든 팬들을 위한 공간입니다. 추천곡부터 랭킹, 플레이리스트, 앨범, 이벤트까지 한곳에서 만나보세요.</p>
+        <div className="mt-7 flex flex-wrap gap-2.5">
+          <Link href="/music" className="inline-flex min-h-12 items-center rounded-full bg-miku-400 px-6 text-[14.5px] font-extrabold text-miku-ink transition-colors hover:bg-miku-hover">음악 듣기</Link>
+          <a href="#about-team-title" className="inline-flex min-h-12 items-center rounded-full border-[1.5px] border-[var(--line)] bg-[var(--card)] px-6 text-[14.5px] font-extrabold text-[var(--ink-strong)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]">팀 소개</a>
         </div>
       </section>
 
+      {/* 프로젝트 소개: 리드 문장 + 기능 카드 그리드 */}
+      <section className="pt-12 md:pt-16" aria-labelledby="about-project-title">
+        <div id="about-project-title">
+          <AboutSectionHead no="01" word="Project" title="프로젝트 소개" description="추천곡부터 이벤트까지, 한곳에서" />
+        </div>
+        <p className="mt-7 max-w-[54rem] text-[19px] leading-[1.65] font-extrabold tracking-[-0.015em] break-keep text-balance text-[var(--ink-strong)] md:text-[22px]"><strong className="text-[var(--accent)]">Vocaloid.me</strong>는 하츠네 미쿠와 보컬로이드 음악을 사랑하는 팬들을 위한 비영리 팬 프로젝트입니다.</p>
+        <div className="mt-5 grid gap-4 text-[15px] leading-[1.85] break-keep text-pretty text-[var(--ink-body)] min-[900px]:grid-cols-2 min-[900px]:gap-x-12">
+          <p>보컬로이드 정보는 유튜브와 니코니코, 각 커뮤니티에 흩어져 있어 처음 접하는 팬에게는 어디서부터 봐야 할지 막막할 수 있습니다. 이곳은 그 정보들을 한국 팬이 한곳에서 확인할 수 있게 모으는 것을 목표로 합니다.</p>
+          <p>오늘의 추천곡과 신곡·시즌 랭킹으로 들을 곡을 찾고, 큐레이션한 유튜브 플레이리스트와 다가오는 이벤트·보컬로이드 생일 일정을 확인할 수 있습니다. 커뮤니티 링크와 갤러리까지, 좋아하는 마음을 이어갈 자리를 조금씩 넓혀가고 있습니다.</p>
+        </div>
+        <ul className="mt-8 grid gap-4 min-[820px]:grid-cols-3">
+          {projectDoes.map((item,index)=>(
+            <li key={item.title} className="relative overflow-hidden rounded-3xl border-[1.5px] border-[var(--line)] bg-[var(--card)] p-6 transition-[transform,border-color] duration-[180ms] hover:-translate-y-[3px] hover:border-[var(--border-hover)]">
+              <span aria-hidden className="absolute top-0 left-0 h-1.5 w-full" style={{backgroundColor:item.color}} />
+              <span aria-hidden className="text-[13px] font-black tabular-nums text-[var(--accent)]">{String(index+1).padStart(2,'0')}</span>
+              <b className="mt-3 block text-lg font-extrabold text-[var(--ink-strong)]">{item.title}<i aria-hidden className="ml-2 inline-block h-2 w-2 rounded-full align-[1px]" style={{backgroundColor:item.color}} /></b>
+              <span className="mt-2 block text-sm leading-[1.7] break-keep text-[var(--muted-strong)]">{item.body}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
 
       {/* 팀 소개: 39AREA 워드마크 인트로 + 회원 정보 DB 멤버 카드 */}
       <section className="pt-12 md:pt-16" aria-labelledby="about-team-title">

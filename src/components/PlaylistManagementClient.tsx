@@ -90,9 +90,6 @@ function PlaylistRow({
         <div className="flex min-w-0 flex-col gap-0.5">
           <span className="flex flex-wrap items-center gap-2">
             <span className="font-medium">{playlist.name}</span>
-            {playlist.platform !== "youtube" && (
-              <AdminBadge tone="warn">공개 미표시</AdminBadge>
-            )}
           </span>
           <span className="break-all font-mono text-xs text-[var(--muted)]">
             {playlist.playlist_id}
@@ -171,9 +168,7 @@ export default function PlaylistManagementClient({
     (playlist) =>
       `${playlist.name} ${playlist.playlist_id} ${playlist.creator ?? ""} ${playlist.description ?? ""}`,
     (playlist, filter) => {
-      if (filter === "youtube") return playlist.platform === "youtube";
       if (filter === "추천 노출") return playlist.is_slider;
-      if (filter === "공개 미표시") return playlist.platform !== "youtube";
       return true;
     },
     () => setSelectedIds(new Set()),
@@ -472,8 +467,7 @@ export default function PlaylistManagementClient({
           subtitle: [p.creator, p.platform === "youtube" ? "YouTube" : "Spotify"]
             .filter(Boolean)
             .join(" · "),
-          badge:
-            p.platform !== "youtube" ? "공개 미표시" : "추천 노출",
+          badge: "추천 노출",
         }))}
         saving={orderSaving}
         error={orderError}
@@ -511,9 +505,7 @@ export default function PlaylistManagementClient({
         placeholder="제목·제작자·설명·플레이리스트 ID 검색"
         filters={[
           { value: "전체", label: "전체" },
-          { value: "youtube", label: "YouTube" },
           { value: "추천 노출", label: "추천 노출" },
-          { value: "공개 미표시", label: "공개 미표시" },
         ]}
         filter={list.filter}
         onFilterChange={list.setFilter}
@@ -589,9 +581,6 @@ export default function PlaylistManagementClient({
                     >
                       {playlist.platform === "youtube" ? "YouTube" : "Spotify"}
                     </AdminBadge>
-                    {playlist.platform !== "youtube" && (
-                      <AdminBadge tone="warn">공개 미표시</AdminBadge>
-                    )}
                     <span className="min-w-0 truncate">
                       {playlist.creator || "제작자 없음"}
                     </span>

@@ -101,12 +101,33 @@ function RecruitCard({ index }: { index: number }) {
         <i aria-hidden className="h-[7px] w-[7px] flex-none rounded-full bg-miku-pink" />
         Join Us
       </p>
-      <blockquote className="mt-5 flex-1">
-        <span aria-hidden className="block h-[1.375rem] text-[2rem] leading-none font-black text-[var(--quote-mark)]">&ldquo;</span>
-        <p className="mt-1.5 text-[14.5px] leading-[1.8] break-keep text-[var(--ink-body)]">
+      <div className="mt-5 flex-1">
+        <p className="text-[14.5px] leading-[1.8] break-keep text-[var(--ink-body)]">
           Vocaloid.me를 함께 만들어 갈 팀원을 찾고 있습니다. 관심 있으시면 편하게 문의해 주세요.
         </p>
-      </blockquote>
+        <dl className="mt-6 space-y-4">
+          <div className="border-t border-[var(--line)] pt-4">
+            <dt className="flex items-center gap-2 text-[14.5px] font-black text-[var(--ink-strong)]">
+              <i aria-hidden className="h-[7px] w-[7px] flex-none rounded-full bg-miku-400" />
+              개발자
+              <span className="text-[11px] font-black tracking-[0.08em] text-[var(--muted-strong)] uppercase">Developer</span>
+            </dt>
+            <dd className="mt-1.5 pl-[15px] text-[14px] leading-[1.7] break-keep text-[var(--ink-body)]">
+              사이트 유지보수 및 기능 개발
+            </dd>
+          </div>
+          <div className="border-t border-[var(--line)] pt-4">
+            <dt className="flex items-center gap-2 text-[14.5px] font-black text-[var(--ink-strong)]">
+              <i aria-hidden className="h-[7px] w-[7px] flex-none rounded-full bg-miku-pink" />
+              에디터
+              <span className="text-[11px] font-black tracking-[0.08em] text-[var(--muted-strong)] uppercase">Editor</span>
+            </dt>
+            <dd className="mt-1.5 pl-[15px] text-[14px] leading-[1.7] break-keep text-[var(--ink-body)]">
+              운영 및 데이터 추가
+            </dd>
+          </div>
+        </dl>
+      </div>
       <div className="mt-[1.375rem] border-t border-[var(--line)] pt-[1.375rem]">
         <a
           href="mailto:contact@vocaloid.me"

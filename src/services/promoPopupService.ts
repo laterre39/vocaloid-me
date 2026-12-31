@@ -60,12 +60,12 @@ const getActivePromoPopupsCached = unstable_cache(
       endsAt: popup.ends_at?.toISOString() ?? null,
     })), "promo-popups");
   },
-  // v3: 빈 목록(활성 팝업 없음)도 캐시하지 않는다.
-  ["voca-promo-popups-list-v3"],
+  // v4: 기간 만료 없이 어드민 수정 시 태그 무효화로만 갱신한다.
+  // 노출 기간 판정은 클라이언트에서 하므로 캐시가 오래돼도 기간이
+  // 지난 팝업이 뜨지 않고, 시작 시각이 된 팝업도 바로 뜬다.
+  ["voca-promo-popups-list-v4"],
   {
-    // 노출 기간은 클라이언트가 판정하지만, 시간 의존 항목이라
-    // 무효화 누락 시에도 최대 5분 안에 따라잡도록 짧게 유지한다.
-    revalidate: 300,
+    revalidate: false, // DB 데이터: 기간 만료 없이 어드민 수정 시 태그 무효화로만 갱신
     tags: ["voca-promo-popups"],
   },
 );

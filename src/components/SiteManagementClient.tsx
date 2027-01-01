@@ -2,8 +2,8 @@
 
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUpDown } from "lucide-react";
-import { AdminOrderMode } from "@/components/admin/AdminOrderMode";
+import { ArrowUpDown, Save } from "lucide-react";
+import { AdminOrderList } from "@/components/admin/AdminOrderMode";
 import {
   AdminBadge,
   AdminConfirmModal,
@@ -101,7 +101,9 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [currentSite, setCurrentSite] = useState<VocaSite | null>(null);
-  const [orderMode, setOrderMode] = useState(false);
+  const [isOrderModalOpen, setIsOrderModalOpen] = useState(false);
+  const [orderDraft, setOrderDraft] = useState<number[]>([]);
+  const [confirmingOrderClose, setConfirmingOrderClose] = useState(false);
   const [orderSaving, setOrderSaving] = useState(false);
   const [orderError, setOrderError] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
@@ -283,8 +285,35 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
     }
   };
 
-  const handleSaveOrder = async (orderedIds: number[]) => {
+  const hasOrderChanges = orderDraft.some(
+    (id, index) => id !== sites[index]?.id,
+  );
+
+  const openOrderModal = () => {
+    setOrderDraft(sites.map((site) => site.id));
+    setOrderError(null);
+    setConfirmingOrderClose(false);
+    setIsOrderModalOpen(true);
+  };
+
+  const closeOrderModal = () => {
+    setConfirmingOrderClose(false);
+    setOrderError(null);
+    setIsOrderModalOpen(false);
+  };
+
+  const requestCloseOrderModal = () => {
     if (orderSaving) return;
+    if (hasOrderChanges) {
+      setConfirmingOrderClose(true);
+    } else {
+      closeOrderModal();
+    }
+  };
+
+  const handleSaveOrder = async () => {
+    if (orderSaving || !hasOrderChanges) return;
+    const orderedIds = orderDraft;
     setOrderSaving(true);
     setOrderError(null);
     try {
@@ -308,7 +337,7 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
           })
           .filter((site): site is VocaSite => site !== null),
       );
-      setOrderMode(false);
+      closeOrderModal();
       adminToast.success("사이트 순서를 저장했습니다.");
       router.refresh();
     } catch (error) {
@@ -323,28 +352,6 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
     return null;
   }
 
-  if (orderMode) {
-    return (
-      <AdminOrderMode
-        title="사이트 순서 조정"
-        description="전체 목록을 펼쳐 드래그로 순서를 바꿉니다. 전체 보기 모달에만 표시되는 항목도 포함되며, 저장하면 푸터 사이트 위젯에 바로 반영됩니다."
-        items={sites.map((site) => ({
-          id: site.id,
-          title: site.name,
-          subtitle: site.url.replace(/^https?:\/\//, ""),
-          badge: site.show ? undefined : "전체 보기만",
-        }))}
-        saving={orderSaving}
-        error={orderError}
-        onCancel={() => {
-          setOrderError(null);
-          setOrderMode(false);
-        }}
-        onSave={handleSaveOrder}
-      />
-    );
-  }
-
   return (
     <div>
       <AdminPageHead
@@ -355,8 +362,7 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
       >
         <button
           type="button"
-          data-admin-order-trigger
-          onClick={() => setOrderMode(true)}
+          onClick={openOrderModal}
           disabled={sites.length < 2}
           className="admin-btn"
         >
@@ -528,6 +534,56 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
           </div>
         </form>
       </AdminFormModal>
+
+      <AdminFormModal
+        open={isOrderModalOpen}
+        title="사이트 순서 조정"
+        description="전체 목록을 펼쳐 드래그로 순서를 바꿉니다. 전체 보기 모달에만 표시되는 항목도 포함되며, 저장하면 푸터 사이트 위젯에 바로 반영됩니다."
+        onClose={requestCloseOrderModal}
+        wide
+      >
+        <AdminOrderList
+          items={sites.map((site) => ({
+            id: site.id,
+            title: site.name,
+            subtitle: site.url.replace(/^https?:\/\//, ""),
+            badge: site.show ? undefined : "전체 보기만",
+          }))}
+          orderedIds={orderDraft}
+          onChange={setOrderDraft}
+        />
+        <AdminError error={orderError} />
+        <div className="mt-6 flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={requestCloseOrderModal}
+            disabled={orderSaving}
+            className="admin-btn"
+          >
+            취소
+          </button>
+          <button
+            type="button"
+            onClick={handleSaveOrder}
+            disabled={orderSaving || !hasOrderChanges}
+            className="admin-btn admin-btn-primary"
+          >
+            <Save className="h-4 w-4" aria-hidden />
+            {orderSaving ? "저장 중..." : "순서 저장"}
+          </button>
+        </div>
+      </AdminFormModal>
+
+      <AdminConfirmModal
+        open={confirmingOrderClose}
+        title="변경한 순서를 버리시겠습니까?"
+        description="저장하지 않은 순서 변경이 사라지고 원래 순서로 돌아갑니다."
+        confirmLabel="버리고 나가기"
+        loadingLabel="나가는 중..."
+        confirmTone="primary"
+        onCancel={() => setConfirmingOrderClose(false)}
+        onConfirm={closeOrderModal}
+      />
 
       <AdminConfirmModal
         open={deleteTarget !== null}

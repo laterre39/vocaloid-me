@@ -2,8 +2,8 @@
 
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUpDown } from "lucide-react";
-import { AdminOrderMode } from "@/components/admin/AdminOrderMode";
+import { ArrowUpDown, Save } from "lucide-react";
+import { AdminOrderList } from "@/components/admin/AdminOrderMode";
 import {
   AdminConfirmModal,
   AdminEmpty,
@@ -91,7 +91,9 @@ export default function CommunityManagementClient({
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [currentCommunity, setCurrentCommunity] = useState<VocaCommunity | null>(null);
-  const [orderMode, setOrderMode] = useState(false);
+  const [isOrderModalOpen, setIsOrderModalOpen] = useState(false);
+  const [orderDraft, setOrderDraft] = useState<number[]>([]);
+  const [confirmingOrderClose, setConfirmingOrderClose] = useState(false);
   const [orderSaving, setOrderSaving] = useState(false);
   const [orderError, setOrderError] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
@@ -238,8 +240,35 @@ export default function CommunityManagementClient({
     }
   };
 
-  const handleSaveOrder = async (orderedIds: number[]) => {
+  const hasOrderChanges = orderDraft.some(
+    (id, index) => id !== communities[index]?.id,
+  );
+
+  const openOrderModal = () => {
+    setOrderDraft(communities.map((c) => c.id));
+    setOrderError(null);
+    setConfirmingOrderClose(false);
+    setIsOrderModalOpen(true);
+  };
+
+  const closeOrderModal = () => {
+    setConfirmingOrderClose(false);
+    setOrderError(null);
+    setIsOrderModalOpen(false);
+  };
+
+  const requestCloseOrderModal = () => {
     if (orderSaving) return;
+    if (hasOrderChanges) {
+      setConfirmingOrderClose(true);
+    } else {
+      closeOrderModal();
+    }
+  };
+
+  const handleSaveOrder = async () => {
+    if (orderSaving || !hasOrderChanges) return;
+    const orderedIds = orderDraft;
     setOrderSaving(true);
     setOrderError(null);
     try {
@@ -263,7 +292,7 @@ export default function CommunityManagementClient({
           })
           .filter((c): c is VocaCommunity => c !== null),
       );
-      setOrderMode(false);
+      closeOrderModal();
       adminToast.success("커뮤니티 순서를 저장했습니다.");
       router.refresh();
     } catch (error) {
@@ -278,27 +307,6 @@ export default function CommunityManagementClient({
     return null;
   }
 
-  if (orderMode) {
-    return (
-      <AdminOrderMode
-        title="커뮤니티 순서 조정"
-        description="전체 목록을 펼쳐 드래그로 순서를 바꿉니다. 처음 6개가 메인에 바로 보이고 나머지는 더보기 뒤에 표시되며, 저장하면 바로 반영됩니다."
-        items={communities.map((c) => ({
-          id: c.id,
-          title: c.name,
-          subtitle: c.description || c.url.replace(/^https?:\/\//, ""),
-        }))}
-        saving={orderSaving}
-        error={orderError}
-        onCancel={() => {
-          setOrderError(null);
-          setOrderMode(false);
-        }}
-        onSave={handleSaveOrder}
-      />
-    );
-  }
-
   return (
     <div>
       <AdminPageHead
@@ -309,8 +317,7 @@ export default function CommunityManagementClient({
       >
         <button
           type="button"
-          data-admin-order-trigger
-          onClick={() => setOrderMode(true)}
+          onClick={openOrderModal}
           disabled={communities.length < 2}
           className="admin-btn"
         >
@@ -472,6 +479,55 @@ export default function CommunityManagementClient({
           </div>
         </form>
       </AdminFormModal>
+
+      <AdminFormModal
+        open={isOrderModalOpen}
+        title="커뮤니티 순서 조정"
+        description="전체 목록을 펼쳐 드래그로 순서를 바꿉니다. 처음 6개가 메인에 바로 보이고 나머지는 더보기 뒤에 표시되며, 저장하면 바로 반영됩니다."
+        onClose={requestCloseOrderModal}
+        wide
+      >
+        <AdminOrderList
+          items={communities.map((c) => ({
+            id: c.id,
+            title: c.name,
+            subtitle: c.description || c.url.replace(/^https?:\/\//, ""),
+          }))}
+          orderedIds={orderDraft}
+          onChange={setOrderDraft}
+        />
+        <AdminError error={orderError} />
+        <div className="mt-6 flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={requestCloseOrderModal}
+            disabled={orderSaving}
+            className="admin-btn"
+          >
+            취소
+          </button>
+          <button
+            type="button"
+            onClick={handleSaveOrder}
+            disabled={orderSaving || !hasOrderChanges}
+            className="admin-btn admin-btn-primary"
+          >
+            <Save className="h-4 w-4" aria-hidden />
+            {orderSaving ? "저장 중..." : "순서 저장"}
+          </button>
+        </div>
+      </AdminFormModal>
+
+      <AdminConfirmModal
+        open={confirmingOrderClose}
+        title="변경한 순서를 버리시겠습니까?"
+        description="저장하지 않은 순서 변경이 사라지고 원래 순서로 돌아갑니다."
+        confirmLabel="버리고 나가기"
+        loadingLabel="나가는 중..."
+        confirmTone="primary"
+        onCancel={() => setConfirmingOrderClose(false)}
+        onConfirm={closeOrderModal}
+      />
 
       <AdminConfirmModal
         open={deleteTarget !== null}

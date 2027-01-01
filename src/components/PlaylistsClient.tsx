@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import PlaylistCard from '@/components/PlaylistCard';
-import FeaturedPlaylists from '@/components/FeaturedPlaylists';
 import Pagination from '@/components/Pagination';
+import { PageHeader } from '@/components/PageHeader';
 import { ListTransition } from '@/components/motion';
 import { SortToggle, parseSortParam, type ListSort } from '@/components/SortToggle';
 import { VocaPlaylist } from '@/services/playlistService';
@@ -52,7 +52,7 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
     .filter((p) => p.isSlider)
     .sort((a, b) => a.featuredOrder - b.featuredOrder || b.sortId - a.sortId)
     .slice(0, 3);
-  // 추천 플리는 위 추천 영역에서 완결되므로 아래 목록에서는 제외한다.
+  // 추천 플리는 위 추천 영역에만 표시하고 아래 목록에서는 제외한다.
   // 목록은 등록 순서 기준 정렬 (기본 최신순·오래된순 토글).
   const sortedPlaylists = playlists
     .filter((p) => !p.isSlider)
@@ -110,11 +110,11 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
     );
   };
 
-  // 메인 위젯 등에서 #playlist-{platform}-{id} 해시로 들어오면 해당 카드 페이지로 이동
+  // 메인 위젯 등에서 #playlist-{platform}-{id} 해시로 들어오면 해당 카드로 이동
   useEffect(() => {
     const hash = window.location.hash.slice(1);
     if (!hash.startsWith('playlist-')) return;
-    // 추천 플리는 목록에 없으므로 추천 카드 자체를 하이라이트한다.
+    // 추천 플리는 목록에 없으므로 추천 영역의 카드 자체를 하이라이트한다.
     if (sliderPlaylists.some((p) => `playlist-${p.platform}-${p.id}` === hash)) {
       setTargetPlaylistId(hash);
       updateParams({}, 'replace', { clearHash: true });
@@ -165,13 +165,26 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
       {/* 추천 플리 (isSlider 최대 3개) */}
       {sliderPlaylists.length > 0 && (
         <section aria-label="추천 플리">
-          <div className="relative mb-8 overflow-hidden rounded-[1.75rem] border-[1.5px] border-[var(--line)] bg-[var(--mint-band)] px-5 py-7 sm:px-8 sm:py-9">
-            <span aria-hidden className="pointer-events-none absolute -right-2 top-1/2 -translate-y-1/2 select-none text-[7rem] font-black leading-none tracking-tighter text-transparent opacity-40 [-webkit-text-stroke:1.5px_var(--color-miku-400)] sm:text-[10rem]">39</span>
-            <p className="text-[11px] font-black uppercase tracking-[0.22em] text-miku-600 dark:text-miku-400">Featured Playlists</p>
-            <h1 className="relative mt-2 text-3xl font-black tracking-tight text-[var(--ink)] sm:text-4xl">추천 플리</h1>
-            <p className="relative mt-2 max-w-xl text-sm leading-relaxed text-[var(--muted)]">큐레이터가 골라둔 플레이리스트를 대표 트랙 커버와 함께 먼저 만나보세요.</p>
+          <PageHeader
+            word="FEATURED"
+            title="추천 플리"
+            description="큐레이터가 골라둔 플레이리스트를 대표 트랙으로 먼저 만나보세요."
+            headingLevel={1}
+          />
+          {/* 추천도 아래 보카로 플리와 같은 카드 디자인으로 표시한다. */}
+          <div className="flex flex-col gap-6 sm:gap-8">
+            {sliderPlaylists.map((playlist, index) => (
+              <PlaylistCard
+                key={`${playlist.platform}-${playlist.id}`}
+                playlistId={playlist.id}
+                platform={playlist.platform}
+                playlistTitle={playlist.title}
+                description={playlist.description}
+                creator={playlist.creator}
+                index={index}
+              />
+            ))}
           </div>
-          <FeaturedPlaylists playlists={sliderPlaylists} layout="page" />
         </section>
       )}
 
@@ -181,17 +194,12 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
         aria-label="보카로 플리"
         className={`scroll-mt-24 ${sliderPlaylists.length > 0 ? 'mt-12 sm:mt-16' : ''}`}
       >
-        <div className="mb-2 flex flex-wrap items-end justify-between gap-3 border-b-[1.5px] border-[var(--ink)] pb-4">
-          <div>
-            <p className="text-[11px] font-black uppercase tracking-[0.22em] text-miku-600 dark:text-miku-400">All Playlists</p>
-            {sliderPlaylists.length > 0 ? (
-              <h2 className="mt-1 text-2xl font-black tracking-tight text-[var(--ink)] sm:text-3xl">보카로 플리</h2>
-            ) : (
-              <h1 className="mt-1 text-2xl font-black tracking-tight text-[var(--ink)] sm:text-3xl">보카로 플리</h1>
-            )}
-            <p className="mt-1 text-sm text-[var(--muted)]">추천 플리를 제외한 전체 목록입니다.</p>
-          </div>
-        </div>
+        <PageHeader
+          word="PLAYLIST"
+          title="보카로 플리"
+          description="취향 저격 보카로 플리, 지금 바로 들어보세요."
+          headingLevel={sliderPlaylists.length > 0 ? 2 : 1}
+        />
 
         {sortedPlaylists.length === 0 ? (
           <p className="rounded-2xl border-[1.5px] border-dashed border-[var(--line)] px-4 py-16 text-center text-sm text-[var(--muted)]">

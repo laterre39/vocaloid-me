@@ -174,20 +174,26 @@ export function AlbumListClient({ albums }: { albums: CuratedAlbum[] }) {
 
   return (
     <>
-          <div ref={listTopRef} className="mb-2 flex scroll-mt-24 flex-wrap items-center gap-2.5 border-t border-[var(--line)] pt-10">
+          <div ref={listTopRef} className="scroll-mt-24 border-t border-[var(--line)] pt-10">
             <h2 className="text-lg font-extrabold tracking-tight text-[var(--ink)]">
-              앨범 목록
+              <span
+                className="block text-[11px] font-black uppercase tracking-[0.18em] text-[var(--accent)]"
+                aria-hidden
+              >
+                All Albums
+              </span>
+              <span className="mt-1 block">앨범 목록</span>
             </h2>
-            <span className="inline-flex items-center rounded-full bg-[var(--mint-band)] px-2.5 py-1 text-xs font-extrabold text-[var(--accent)]">
-              총 {albums.length}장
-            </span>
-            <span className="ml-auto">
+            <div className="mt-4 mb-5 flex items-center justify-between gap-3 sm:mt-6 sm:mb-6">
+              <span className="text-sm font-bold text-[var(--muted)]">
+                총 {albums.length}장
+              </span>
               <SortToggle
                 value={sort}
                 onChange={handleSortChange}
                 ariaLabel="앨범 목록 정렬"
               />
-            </span>
+            </div>
           </div>
           <ListTransition transitionKey={`${sort}-${effectivePage}`}>
           <ul>

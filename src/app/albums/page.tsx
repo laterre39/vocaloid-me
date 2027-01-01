@@ -39,7 +39,13 @@ export default async function AlbumsPage() {
       {featured.length > 0 && (
         <section aria-label="추천 앨범" className="mb-10 sm:mb-12">
           <h2 className="text-lg font-extrabold tracking-tight text-[var(--ink)]">
-            추천 앨범
+            <span
+              className="block text-[11px] font-black uppercase tracking-[0.18em] text-[var(--accent)]"
+              aria-hidden
+            >
+              Featured
+            </span>
+            <span className="mt-1 block">추천 앨범</span>
           </h2>
           <div className="mt-4 grid gap-4 sm:mt-6 sm:gap-5 md:grid-cols-2">
             {featured[0] && (

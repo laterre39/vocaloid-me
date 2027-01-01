@@ -47,11 +47,14 @@ export default async function AlbumsPage() {
             </span>
             <span className="mt-1 block">추천 앨범</span>
           </h2>
-          <div className="mt-4 grid items-start gap-4 sm:mt-6 sm:gap-5 md:grid-cols-2">
+          {/* 폴드 펼침(~600px)·아이패드 세로(768~834px)에서도 1번 커버가
+              갑자기 줄거나 480px로 가운데 뜨지 않게, 560px부터 완만한
+              0.9:1.1 비율의 2열로 이어진다. */}
+          <div className="mt-4 grid items-start gap-4 min-[560px]:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] sm:mt-6 sm:gap-5">
             {featured[0] && (
               <a
                 href={`#${featured[0].anchorId}`}
-                className="group mx-auto block w-full max-w-[480px] md:max-w-none"
+                className="group mx-auto block w-full max-w-[480px] min-[560px]:max-w-none"
               >
                 {featured[0].coverUrl ? (
                   <Image
@@ -67,7 +70,7 @@ export default async function AlbumsPage() {
                     ♪
                   </div>
                 )}
-                <span className="mt-3 line-clamp-2 block text-lg leading-snug font-extrabold tracking-tight break-keep text-[var(--ink)] sm:mt-3.5 sm:truncate sm:text-xl">
+                <span className="mt-3 line-clamp-2 block text-lg leading-snug font-extrabold tracking-tight break-keep text-[var(--ink)] sm:mt-3.5 sm:text-xl lg:truncate">
                   {featured[0].name}
                 </span>
                 <span className="mt-1 block truncate text-sm text-[var(--muted)]">
@@ -81,7 +84,7 @@ export default async function AlbumsPage() {
                 )}
               </a>
             )}
-            <ul className="mx-auto grid w-full max-w-[480px] content-start grid-cols-2 gap-3.5 sm:gap-5 md:max-w-none">
+            <ul className="mx-auto grid w-full max-w-[480px] content-start grid-cols-2 gap-3.5 min-[560px]:max-w-none sm:gap-5">
               {featured.slice(1).map((album) => (
                 <li key={album.id}>
                   <a href={`#${album.anchorId}`} className="group block">
@@ -99,7 +102,7 @@ export default async function AlbumsPage() {
                         ♪
                       </div>
                     )}
-                    <span className="mt-2 line-clamp-2 block text-[13px] leading-snug font-extrabold tracking-tight break-keep text-[var(--ink)] sm:mt-2.5 sm:truncate sm:text-sm">
+                    <span className="mt-2 line-clamp-2 block text-[13px] leading-snug font-extrabold tracking-tight break-keep text-[var(--ink)] sm:mt-2.5 sm:text-sm lg:truncate">
                       {album.name}
                     </span>
                     <span className="mt-0.5 block truncate text-[13px] text-[var(--muted)]">

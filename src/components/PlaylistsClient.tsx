@@ -216,11 +216,11 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
         description="사이트 공식 플리와 유저 추천 플리를 나눠서, 유튜브 플레이리스트로 바로 들어보세요."
       />
 
-      {/* 모바일은 전체 너비 세그먼트, PC는 내용 너비만큼의 알약형 탭 */}
+      {/* 모바일은 전체 너비 세그먼트, PC는 텍스트 탭에 민트 밑줄 */}
       <div
         role="tablist"
         aria-label="플레이리스트 구분"
-        className="mb-10 grid grid-cols-2 gap-1 rounded-full border-[1.5px] border-[var(--line)] bg-[var(--panel-soft)] p-1 sm:mb-12 sm:inline-grid sm:w-auto"
+        className="mb-10 grid grid-cols-2 gap-1 rounded-full border-[1.5px] border-[var(--line)] bg-[var(--panel-soft)] p-1 sm:mb-12 sm:flex sm:w-auto sm:gap-8 sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0"
       >
         {(
           [
@@ -236,10 +236,10 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
               role="tab"
               aria-selected={selected}
               onClick={() => handleTabChange(option.value)}
-              className={`min-h-11 rounded-full px-3 text-sm font-extrabold transition-colors sm:min-h-12 sm:px-7 sm:text-base ${
+              className={`min-h-11 rounded-full px-3 text-sm font-extrabold transition-colors sm:min-h-0 sm:rounded-none sm:border-b-[3px] sm:px-1 sm:pb-2.5 sm:pt-1 sm:text-lg ${
                 selected
-                  ? 'bg-[var(--ink)] text-[var(--bg)]'
-                  : 'text-[var(--muted)] hover:text-[var(--ink)]'
+                  ? 'bg-[var(--ink)] text-[var(--bg)] sm:border-[var(--accent)] sm:bg-transparent sm:text-[var(--ink)]'
+                  : 'text-[var(--muted)] hover:text-[var(--ink)] sm:border-transparent'
               }`}
             >
               {option.label}

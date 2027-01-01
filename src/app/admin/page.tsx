@@ -309,7 +309,7 @@ export default async function AdminDashboard() {
       unit: "개",
       description:
         playlistSliderCount !== null
-          ? `추천 지정 ${playlistSliderCount}개 (YouTube 순서순 앞 3개 표시)`
+          ? `추천 지정 ${playlistSliderCount}개 (공식·비공식 구분별 최대 3개)`
           : "조회 실패",
     },
     {

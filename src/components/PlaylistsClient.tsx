@@ -23,6 +23,12 @@ const HIGHLIGHT_CLASSES = [
   'dark:ring-offset-neutral-900',
 ];
 
+type PlaylistTab = 'official' | 'unofficial';
+
+function parseTabParam(value: string | null): PlaylistTab {
+  return value === 'unofficial' ? 'unofficial' : 'official';
+}
+
 interface PlaylistsClientProps {
   playlists: VocaPlaylist[];
 }
@@ -41,20 +47,29 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
   const [sort, setSort] = useState<ListSort>(() =>
     parseSortParam(initialParams.get('sort')),
   );
+  const [tab, setTab] = useState<PlaylistTab>(() =>
+    parseTabParam(initialParams.get('tab')),
+  );
   useUrlChangeEffect(onUrlChange, (params) => {
     setCurrentPage(parsePageParam(params.get('page')));
     setSort(parseSortParam(params.get('sort')));
+    setTab(parseTabParam(params.get('tab')));
   });
   const [targetPlaylistId, setTargetPlaylistId] = useState<string | null>(null);
   const highlightTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const sliderPlaylists = playlists
+  const officialCount = playlists.filter((p) => p.isOfficial).length;
+  const unofficialCount = playlists.length - officialCount;
+  const tabPlaylists = playlists.filter((p) =>
+    tab === 'official' ? p.isOfficial : !p.isOfficial,
+  );
+  const sliderPlaylists = tabPlaylists
     .filter((p) => p.isSlider)
     .sort((a, b) => a.featuredOrder - b.featuredOrder || b.sortId - a.sortId)
     .slice(0, 3);
   // 추천 플리는 위 추천 영역에만 표시하고 아래 목록에서는 제외한다.
   // 목록은 등록 순서 기준 정렬 (기본 최신순·오래된순 토글).
-  const sortedPlaylists = playlists
+  const sortedPlaylists = tabPlaylists
     .filter((p) => !p.isSlider)
     .sort((a, b) => (sort === 'new' ? b.sortId - a.sortId : a.sortId - b.sortId));
 
@@ -110,26 +125,61 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
     );
   };
 
+  const handleTabChange = (nextTab: PlaylistTab) => {
+    if (nextTab === tab) return;
+    setTab(nextTab);
+    setCurrentPage(1);
+    updateParams(
+      { tab: nextTab === 'unofficial' ? 'unofficial' : null, page: null },
+      'push',
+      { clearHash: true },
+    );
+  };
+
   // 메인 위젯 등에서 #playlist-{platform}-{id} 해시로 들어오면 해당 카드로 이동
   useEffect(() => {
     const hash = window.location.hash.slice(1);
     if (!hash.startsWith('playlist-')) return;
+    const target = playlists.find(
+      (p) => `playlist-${p.platform}-${p.id}` === hash,
+    );
+    if (!target) return;
+    const targetTab: PlaylistTab = target.isOfficial
+      ? 'official'
+      : 'unofficial';
+    setTab(targetTab);
     // 추천 플리는 목록에 없으므로 추천 영역의 카드 자체를 하이라이트한다.
-    if (sliderPlaylists.some((p) => `playlist-${p.platform}-${p.id}` === hash)) {
+    if (target.isSlider) {
+      setCurrentPage(1);
       setTargetPlaylistId(hash);
-      updateParams({}, 'replace', { clearHash: true });
+      updateParams(
+        {
+          tab: targetTab === 'unofficial' ? 'unofficial' : null,
+          page: null,
+        },
+        'replace',
+        { clearHash: true },
+      );
       return;
     }
-    const index = sortedPlaylists.findIndex(
+    const targetList = playlists
+      .filter((p) => p.isOfficial === target.isOfficial && !p.isSlider)
+      .sort((a, b) =>
+        sort === 'new' ? b.sortId - a.sortId : a.sortId - b.sortId,
+      );
+    const index = targetList.findIndex(
       (p) => `playlist-${p.platform}-${p.id}` === hash,
     );
     if (index === -1) return;
     const targetPage = Math.floor(index / ITEMS_PER_PAGE) + 1;
     setCurrentPage(targetPage);
     setTargetPlaylistId(hash);
-    // 해시를 소비하고 ?page=를 점프한 페이지로 맞춰 새로고침해도 유지되게 한다.
+    // 해시를 소비하고 탭·?page=를 맞춰 새로고침해도 유지되게 한다.
     updateParams(
-      { page: targetPage <= 1 ? null : String(targetPage) },
+      {
+        tab: targetTab === 'unofficial' ? 'unofficial' : null,
+        page: targetPage <= 1 ? null : String(targetPage),
+      },
       'replace',
       { clearHash: true },
     );
@@ -165,10 +215,48 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
       <PageHeader
         word="PLAYLIST"
         title="보컬로이드 플리"
-        description="큐레이터가 고른 추천 플리부터 취향 저격 보카로 플리까지, 유튜브 플레이리스트로 바로 들어보세요."
+        description="사이트 공식 플리와 유저들이 추천한 비공식 플리를 나눠서, 유튜브 플레이리스트로 바로 들어보세요."
       />
 
-      {/* 추천 플리 (isSlider 최대 3개) */}
+      <div
+        role="tablist"
+        aria-label="플레이리스트 구분"
+        className="mb-10 grid grid-cols-2 gap-1 rounded-full border-[1.5px] border-[var(--line)] bg-[var(--panel-soft)] p-1 sm:mb-12"
+      >
+        {(
+          [
+            { value: 'official', label: '공식 플리', count: officialCount },
+            {
+              value: 'unofficial',
+              label: '비공식 플리',
+              count: unofficialCount,
+            },
+          ] as const
+        ).map((option) => {
+          const selected = tab === option.value;
+          return (
+            <button
+              key={option.value}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              onClick={() => handleTabChange(option.value)}
+              className={`min-h-11 rounded-full px-3 text-sm font-extrabold transition-colors sm:text-base ${
+                selected
+                  ? 'bg-[var(--ink)] text-[var(--bg)]'
+                  : 'text-[var(--muted)] hover:text-[var(--ink)]'
+              }`}
+            >
+              {option.label}
+              <span className="ml-1.5 text-xs font-bold opacity-70">
+                {option.count}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* 추천 플리 (공식·비공식 각각 isSlider 최대 3개) */}
       {sliderPlaylists.length > 0 && (
         <section aria-label="추천 플리">
           <h2 className="text-lg font-extrabold tracking-tight text-[var(--ink)]">
@@ -215,8 +303,8 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
 
         {sortedPlaylists.length === 0 ? (
           <p className="mt-4 rounded-2xl border-[1.5px] border-dashed border-[var(--line)] px-4 py-16 text-center text-sm text-[var(--muted)] sm:mt-6">
-            {playlists.length === 0
-              ? '표시할 플레이리스트가 없습니다.'
+            {tabPlaylists.length === 0
+              ? `${tab === 'official' ? '공식' : '비공식'} 플레이리스트가 없습니다.`
               : '추천 플리 외에 표시할 플레이리스트가 없습니다.'}
           </p>
         ) : (
@@ -232,7 +320,7 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
               />
             </div>
             <ListTransition
-              transitionKey={`${sort}-${effectivePage}`}
+              transitionKey={`${tab}-${sort}-${effectivePage}`}
               className="flex flex-col gap-6 sm:gap-8"
             >
               {paginatedPlaylists.map((playlist, index) => (

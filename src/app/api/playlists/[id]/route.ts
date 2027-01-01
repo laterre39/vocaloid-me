@@ -13,6 +13,7 @@ import {
 import { requirePermission } from "@/lib/adminAuth";
 import { softDeleteResources } from "@/lib/softDelete";
 import { changedFieldsDetail, recordAudit } from "@/lib/auditLog";
+import { isMissingColumnError } from "@/lib/prismaError";
 
 // 플레이리스트 수정
 export async function PATCH(
@@ -31,13 +32,14 @@ export async function PATCH(
       return NextResponse.json({ message: "잘못된 항목입니다." }, { status: 400 });
     }
     const body = await request.json();
-    const { playlistId, platform, name, description, creator, isSlider } = body;
+    const { playlistId, platform, name, description, creator, isSlider, isOfficial } = body;
 
     if (
       (name !== undefined && !isRequiredBoundedString(name, TEXT_LIMITS.name)) ||
       !isOptionalBoundedString(description, TEXT_LIMITS.description) ||
       !isOptionalBoundedString(creator, TEXT_LIMITS.creator) ||
       (isSlider !== undefined && typeof isSlider !== "boolean") ||
+      (isOfficial !== undefined && typeof isOfficial !== "boolean") ||
       (playlistId !== undefined &&
         (typeof playlistId !== "string" ||
           playlistId.length > TEXT_LIMITS.url))
@@ -70,24 +72,78 @@ export async function PATCH(
       normalizedId = parsed;
     }
 
-    const beforePlaylist = await prisma.vocaPlaylist.findUnique({ where: { id: playlistDbId } });
-    const updatedPlaylist = await prisma.vocaPlaylist.update({
-      where: { id: playlistDbId },
-      data: {
-        playlist_id: normalizedId,
-        platform,
-        name,
-        description,
-        creator,
-        is_slider: isSlider,
-      },
-    });
+    let beforePlaylist;
+    try {
+      beforePlaylist = await prisma.vocaPlaylist.findUnique({
+        where: { id: playlistDbId },
+      });
+    } catch (error) {
+      if (!isMissingColumnError(error)) throw error;
+      const legacy = await prisma.vocaPlaylist.findUnique({
+        where: { id: playlistDbId },
+        select: {
+          id: true,
+          playlist_id: true,
+          platform: true,
+          name: true,
+          description: true,
+          creator: true,
+          is_slider: true,
+          order: true,
+        },
+      });
+      beforePlaylist = legacy ? { ...legacy, is_official: true } : null;
+    }
+    const updateData = {
+      playlist_id: normalizedId,
+      platform,
+      name,
+      description,
+      creator,
+      is_slider: isSlider,
+      is_official: isOfficial,
+    };
+    let updatedPlaylist;
+    try {
+      updatedPlaylist = await prisma.vocaPlaylist.update({
+        where: { id: playlistDbId },
+        data: updateData,
+      });
+    } catch (error) {
+      if (!isMissingColumnError(error)) throw error;
+      if (isOfficial === false) {
+        return NextResponse.json(
+          {
+            message:
+              "공식·비공식 구분 컬럼이 없습니다. DB 마이그레이션 SQL을 먼저 실행해 주세요.",
+          },
+          { status: 400 },
+        );
+      }
+      const legacyData = { ...updateData };
+      delete (legacyData as Partial<typeof updateData>).is_official;
+      const legacy = await prisma.vocaPlaylist.update({
+        where: { id: playlistDbId },
+        data: legacyData,
+        select: {
+          id: true,
+          playlist_id: true,
+          platform: true,
+          name: true,
+          description: true,
+          creator: true,
+          is_slider: true,
+          order: true,
+        },
+      });
+      updatedPlaylist = { ...legacy, is_official: true };
+    }
 
     revalidateTag("voca-playlists");
     revalidateTag("playlist-tracks");
     revalidatePath("/playlists");
 
-    await recordAudit(session.user, "update", "playlists", updatedPlaylist.id, updatedPlaylist.name, changedFieldsDetail(beforePlaylist, updatedPlaylist, { playlist_id: "플레이리스트 ID", platform: "플랫폼", name: "이름", description: "설명", creator: "큐레이터", is_slider: { label: "슬라이더 노출", toggle: true } }));
+    await recordAudit(session.user, "update", "playlists", updatedPlaylist.id, updatedPlaylist.name, changedFieldsDetail(beforePlaylist, updatedPlaylist, { playlist_id: "플레이리스트 ID", platform: "플랫폼", name: "이름", description: "설명", creator: "큐레이터", is_slider: { label: "슬라이더 노출", toggle: true }, is_official: { label: "공식 여부", toggle: true } }));
     return NextResponse.json(updatedPlaylist);
   } catch (error) {
     console.error("Error updating playlist:", error);

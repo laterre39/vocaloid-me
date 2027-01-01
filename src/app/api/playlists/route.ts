@@ -14,6 +14,7 @@ import {
 import { requirePermission } from "@/lib/adminAuth";
 import { softDeleteResources } from "@/lib/softDelete";
 import { recordAudit } from "@/lib/auditLog";
+import { isMissingColumnError } from "@/lib/prismaError";
 
 // 목록 조회
 export async function GET() {
@@ -23,9 +24,31 @@ export async function GET() {
   }
 
   try {
-    const playlists = await prisma.vocaPlaylist.findMany({
-      orderBy: { id: 'desc' },
-    });
+    let playlists;
+    try {
+      playlists = await prisma.vocaPlaylist.findMany({
+        orderBy: { id: 'desc' },
+      });
+    } catch (error) {
+      if (!isMissingColumnError(error)) throw error;
+      const legacy = await prisma.vocaPlaylist.findMany({
+        orderBy: { id: 'desc' },
+        select: {
+          id: true,
+          playlist_id: true,
+          platform: true,
+          name: true,
+          description: true,
+          creator: true,
+          is_slider: true,
+          order: true,
+        },
+      });
+      playlists = legacy.map((playlist) => ({
+        ...playlist,
+        is_official: true,
+      }));
+    }
     return NextResponse.json(playlists);
   } catch (error) {
     console.error("Error fetching playlists:", error);
@@ -42,7 +65,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const body = await request.json();
-    const { playlistId, platform, name, description, creator, isSlider } = body;
+    const { playlistId, platform, name, description, creator, isSlider, isOfficial } = body;
 
     if (!playlistId || !platform || !name) {
       return NextResponse.json({ message: "필수 항목을 입력해 주세요." }, { status: 400 });
@@ -52,7 +75,8 @@ export async function POST(request: NextRequest) {
       !isRequiredBoundedString(name, TEXT_LIMITS.name) ||
       !isOptionalBoundedString(description, TEXT_LIMITS.description) ||
       !isOptionalBoundedString(creator, TEXT_LIMITS.creator) ||
-      (isSlider !== undefined && typeof isSlider !== "boolean")
+      (isSlider !== undefined && typeof isSlider !== "boolean") ||
+      (isOfficial !== undefined && typeof isOfficial !== "boolean")
     ) {
       return NextResponse.json({ message: "입력값이 올바르지 않습니다." }, { status: 400 });
     }
@@ -72,17 +96,47 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ message: "올바른 유튜브 플레이리스트 ID나 링크를 입력해 주세요." }, { status: 400 });
     }
 
-    const newPlaylist = await prisma.vocaPlaylist.create({
-      data: {
-        playlist_id: normalizedId,
-        platform,
-        name,
-        description,
-        creator,
-        is_slider: isSlider || false,
-        order: nextOrder,
-      },
-    });
+    const createData = {
+      playlist_id: normalizedId,
+      platform,
+      name,
+      description,
+      creator,
+      is_slider: isSlider || false,
+      is_official: isOfficial ?? true,
+      order: nextOrder,
+    };
+    let newPlaylist;
+    try {
+      newPlaylist = await prisma.vocaPlaylist.create({ data: createData });
+    } catch (error) {
+      if (!isMissingColumnError(error)) throw error;
+      if (createData.is_official === false) {
+        return NextResponse.json(
+          {
+            message:
+              "공식·비공식 구분 컬럼이 없습니다. DB 마이그레이션 SQL을 먼저 실행해 주세요.",
+          },
+          { status: 400 },
+        );
+      }
+      const legacyData = { ...createData };
+      delete (legacyData as Partial<typeof createData>).is_official;
+      const legacy = await prisma.vocaPlaylist.create({
+        data: legacyData,
+        select: {
+          id: true,
+          playlist_id: true,
+          platform: true,
+          name: true,
+          description: true,
+          creator: true,
+          is_slider: true,
+          order: true,
+        },
+      });
+      newPlaylist = { ...legacy, is_official: true };
+    }
 
     revalidateTag("voca-playlists");
     revalidateTag("playlist-tracks");
@@ -148,6 +202,7 @@ export async function PATCH(request: NextRequest) {
           prisma.vocaPlaylist.update({
             where: { id: item.id },
             data: { order: item.order },
+            select: { id: true },
           }),
         ),
       ),

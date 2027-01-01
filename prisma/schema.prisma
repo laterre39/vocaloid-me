@@ -87,6 +87,7 @@ model VocaPlaylist {
   description String? // 설명
   creator     String? // 제작자
   is_slider   Boolean @default(false) // 슬라이더 표시 여부
+  is_official Boolean @default(true) // 공식 플레이리스트 여부 (false면 유저 추천 비공식)
   order       Int     @default(0) // 표시 순서 (낮을수록 먼저 표시)
   deleted_at DateTime? // 소프트 삭제 시각 (null이면 활성)
 

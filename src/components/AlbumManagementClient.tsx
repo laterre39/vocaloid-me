@@ -9,8 +9,8 @@ import {
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUpDown, ChevronDown, ChevronUp, Plus, Search, Trash2 } from "lucide-react";
-import { AdminOrderMode } from "@/components/admin/AdminOrderMode";
+import { ArrowUpDown, ChevronDown, ChevronUp, Plus, Save, Search, Trash2 } from "lucide-react";
+import { AdminOrderList } from "@/components/admin/AdminOrderMode";
 import {
   AdminBadge,
   AdminConfirmModal,
@@ -294,7 +294,9 @@ export default function AlbumManagementClient({
   } | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [orderMode, setOrderMode] = useState(false);
+  const [isOrderModalOpen, setIsOrderModalOpen] = useState(false);
+  const [orderDraft, setOrderDraft] = useState<number[]>([]);
+  const [confirmingOrderClose, setConfirmingOrderClose] = useState(false);
   const [orderSaving, setOrderSaving] = useState(false);
   const [orderError, setOrderError] = useState<string | null>(null);
 
@@ -817,8 +819,35 @@ export default function AlbumManagementClient({
     featuredAlbums.map((album, index) => [album.id, index + 1]),
   );
 
-  const handleSaveOrder = async (orderedIds: number[]) => {
+  const hasOrderChanges = orderDraft.some(
+    (id, index) => id !== featuredAlbums[index]?.id,
+  );
+
+  const openOrderModal = () => {
+    setOrderDraft(featuredAlbums.map((album) => album.id));
+    setOrderError(null);
+    setConfirmingOrderClose(false);
+    setIsOrderModalOpen(true);
+  };
+
+  const closeOrderModal = () => {
+    setConfirmingOrderClose(false);
+    setOrderError(null);
+    setIsOrderModalOpen(false);
+  };
+
+  const requestCloseOrderModal = () => {
     if (orderSaving) return;
+    if (hasOrderChanges) {
+      setConfirmingOrderClose(true);
+    } else {
+      closeOrderModal();
+    }
+  };
+
+  const handleSaveOrder = async () => {
+    if (orderSaving || !hasOrderChanges) return;
+    const orderedIds = orderDraft;
     setOrderSaving(true);
     setOrderError(null);
     try {
@@ -843,7 +872,7 @@ export default function AlbumManagementClient({
             : album,
         ),
       );
-      setOrderMode(false);
+      closeOrderModal();
       adminToast.success("추천 앨범 순서를 저장했습니다.");
       router.refresh();
     } catch {
@@ -852,32 +881,6 @@ export default function AlbumManagementClient({
       setOrderSaving(false);
     }
   };
-
-  if (orderMode) {
-    return (
-      <AdminOrderMode
-        title="추천 앨범 순서 조정"
-        description="추천 노출 앨범만 드래그로 순서를 바꿉니다. 메인 앞 4장과 앨범 페이지 쇼케이스 앞 5장의 순서가 됩니다. 전체 앨범 목록은 최신순·오래된순으로 표시됩니다."
-        items={featuredAlbums.map((album) => ({
-          id: album.id,
-          title: albumLabel(album),
-          subtitle:
-          album.artistString ||
-          album.artist ||
-          (album.vocadb_id != null ? `#${album.vocadb_id}` : "직접 등록"),
-          badge: "추천",
-          thumbnailUrl: album.coverUrl,
-        }))}
-        saving={orderSaving}
-        error={orderError}
-        onCancel={() => {
-          setOrderError(null);
-          setOrderMode(false);
-        }}
-        onSave={handleSaveOrder}
-      />
-    );
-  }
 
   return (
     <div>
@@ -889,8 +892,7 @@ export default function AlbumManagementClient({
       >
         <button
           type="button"
-          data-admin-order-trigger
-          onClick={() => setOrderMode(true)}
+          onClick={openOrderModal}
           disabled={featuredAlbums.length < 2}
           className="admin-btn"
         >
@@ -1111,6 +1113,60 @@ export default function AlbumManagementClient({
         page={list.page}
         totalPages={list.totalPages}
         onPageChange={list.setPage}
+      />
+
+      <AdminFormModal
+        open={isOrderModalOpen}
+        title="추천 앨범 순서 조정"
+        description="추천 노출 앨범만 드래그로 순서를 바꿉니다. 메인 앞 4장과 앨범 페이지 쇼케이스 앞 5장의 순서가 됩니다. 전체 앨범 목록은 최신순·오래된순으로 표시됩니다."
+        onClose={requestCloseOrderModal}
+        wide
+      >
+        <AdminOrderList
+          items={featuredAlbums.map((album) => ({
+            id: album.id,
+            title: albumLabel(album),
+            subtitle:
+              album.artistString ||
+              album.artist ||
+              (album.vocadb_id != null ? `#${album.vocadb_id}` : "직접 등록"),
+            badge: "추천 노출",
+            thumbnailUrl: album.coverUrl,
+          }))}
+          orderedIds={orderDraft}
+          onChange={setOrderDraft}
+        />
+        <AdminError error={orderError} />
+        <div className="mt-6 flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={requestCloseOrderModal}
+            disabled={orderSaving}
+            className="admin-btn"
+          >
+            취소
+          </button>
+          <button
+            type="button"
+            onClick={handleSaveOrder}
+            disabled={orderSaving || !hasOrderChanges}
+            className="admin-btn admin-btn-primary"
+          >
+            <Save className="h-4 w-4" aria-hidden />
+            {orderSaving ? "저장 중..." : "순서 저장"}
+          </button>
+        </div>
+      </AdminFormModal>
+
+      <AdminConfirmModal
+        open={confirmingOrderClose}
+        title="변경한 순서를 버리시겠습니까?"
+        description="저장하지 않은 순서 변경이 사라지고 원래 순서로 돌아갑니다."
+        confirmLabel="버리고 나가기"
+        loadingLabel="나가는 중..."
+        confirmTone="primary"
+        onCancel={() => setConfirmingOrderClose(false)}
+        onConfirm={closeOrderModal}
       />
 
       <AdminFormModal

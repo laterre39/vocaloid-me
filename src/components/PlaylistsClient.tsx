@@ -321,11 +321,15 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
         </ListTransition>
       )}
 
-      {/* 전체 플레이리스트: 섹션 간격 모바일 3rem / 데스크톱 4rem */}
+      {/* 전체 플레이리스트: 앨범 페이지처럼 추천 섹션과 구분선으로 나눈다. */}
       <section
         id="bocalo-ply-section"
         aria-label="플리 목록"
-        className={`scroll-mt-24 ${sliderPlaylists.length > 0 ? 'mt-12 sm:mt-16' : ''}`}
+        className={`scroll-mt-24 ${
+          sliderPlaylists.length > 0
+            ? 'mt-10 border-t border-[var(--line)] pt-10 sm:mt-12'
+            : ''
+        }`}
       >
         <h2 className="text-lg font-extrabold tracking-tight text-[var(--ink)]">
           <span

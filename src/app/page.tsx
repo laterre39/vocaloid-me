@@ -69,8 +69,9 @@ export default async function Home() {
     .filter((album) => album.isFeatured)
     .sort((a, b) => a.order - b.order || b.id - a.id)
     .slice(0, 4);
-  // 추천 플레이리스트: 플레이리스트 페이지 추천 플리와 같은 기준
-  // (isSlider 최대 3개, 추천 순서순). 전체 목록 정렬과는 별개다.
+  // 추천 플레이리스트: 공식·비공식 추천 순서를 따로 관리하되,
+  // order 구간(공식 0번대·비공식 100번대) 덕분에 메인은 공식 추천이
+  // 먼저 표시되고 부족하면 비공식 추천으로 채워진다. 최대 3개.
   const featuredPlaylists = playlists
     .filter((p) => p.isSlider)
     .sort((a, b) => a.featuredOrder - b.featuredOrder || b.sortId - a.sortId)

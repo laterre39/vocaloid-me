@@ -94,7 +94,16 @@ export async function PATCH(
       });
       beforePlaylist = legacy ? { ...legacy, is_official: true } : null;
     }
-    const updateData = {
+    const updateData: {
+      playlist_id: string;
+      platform: string;
+      name: string;
+      description?: string | null;
+      creator?: string | null;
+      is_slider?: boolean;
+      is_official?: boolean;
+      order?: number;
+    } = {
       playlist_id: normalizedId,
       platform,
       name,
@@ -103,6 +112,38 @@ export async function PATCH(
       is_slider: isSlider,
       is_official: isOfficial,
     };
+    // 추천을 새로 켜거나 추천 상태에서 구분을 바꾸면, 새 구분 추천
+    // 순서의 맨 뒤로 붙인다. 공식 0번대·비공식 100번대 구간을 쓴다.
+    if (beforePlaylist) {
+      const nextIsSlider = isSlider ?? beforePlaylist.is_slider;
+      const nextIsOfficial = isOfficial ?? beforePlaylist.is_official;
+      if (
+        nextIsSlider &&
+        (!beforePlaylist.is_slider ||
+          beforePlaylist.is_official !== nextIsOfficial)
+      ) {
+        try {
+          const count = await prisma.vocaPlaylist.count({
+            where: {
+              is_slider: true,
+              is_official: nextIsOfficial,
+              id: { not: playlistDbId },
+            },
+          });
+          updateData.order = (nextIsOfficial ? 0 : 100) + count;
+        } catch (error) {
+          if (!isMissingColumnError(error)) throw error;
+          if (nextIsOfficial) {
+            updateData.order = await prisma.vocaPlaylist.count({
+              where: { is_slider: true, id: { not: playlistDbId } },
+            });
+          } else {
+            // 컬럼이 없으면 아래 수정 단계에서 SQL 실행 안내를 반환한다.
+            updateData.order = 100;
+          }
+        }
+      }
+    }
     let updatedPlaylist;
     try {
       updatedPlaylist = await prisma.vocaPlaylist.update({

@@ -6,7 +6,12 @@ import PlaylistCard from '@/components/PlaylistCard';
 import Pagination from '@/components/Pagination';
 import { PageHeader } from '@/components/PageHeader';
 import { EASE_OUT, ListTransition } from '@/components/motion';
-import { SortToggle, parseSortParam, type ListSort } from '@/components/SortToggle';
+import {
+  ListCountBadge,
+  SortToggle,
+  parseSortParam,
+  type ListSort,
+} from '@/components/SortToggle';
 import { VocaPlaylist } from '@/services/playlistService';
 import {
   parsePageParam,
@@ -352,9 +357,7 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
         ) : (
           <>
             <div className="mt-4 mb-5 flex items-center justify-between gap-3 sm:mt-6 sm:mb-6">
-              <span className="text-sm font-bold text-[var(--muted)]">
-                총 {sortedPlaylists.length}개
-              </span>
+              <ListCountBadge count={sortedPlaylists.length} unit="개" />
               <SortToggle
                 value={sort}
                 onChange={handleSortChange}

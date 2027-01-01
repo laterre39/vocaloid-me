@@ -5,7 +5,12 @@ import Image from 'next/image';
 import Pagination from '@/components/Pagination';
 import { AlbumLinkButtons } from '@/components/AlbumLinkButtons';
 import { ListTransition } from '@/components/motion';
-import { SortToggle, parseSortParam, type ListSort } from '@/components/SortToggle';
+import {
+  ListCountBadge,
+  SortToggle,
+  parseSortParam,
+  type ListSort,
+} from '@/components/SortToggle';
 import type { CuratedAlbum } from '@/services/albumService';
 import { formatProducerLine } from '@/lib/albumArtist';
 import {
@@ -184,9 +189,7 @@ export function AlbumListClient({ albums }: { albums: CuratedAlbum[] }) {
               <span className="mt-1 block">앨범 목록</span>
             </h2>
             <div className="mt-4 mb-5 flex items-center justify-between gap-3 sm:mt-6 sm:mb-6">
-              <span className="text-sm font-bold text-[var(--muted)]">
-                총 {albums.length}장
-              </span>
+              <ListCountBadge count={albums.length} unit="장" />
               <SortToggle
                 value={sort}
                 onChange={handleSortChange}

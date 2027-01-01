@@ -6,6 +6,25 @@ export function parseSortParam(value: string | null): ListSort {
   return value === 'old' ? 'old' : 'new';
 }
 
+/** 목록 총 개수 배지. 정렬 토글보다 낮은 위계의 중립 알약. */
+export function ListCountBadge({
+  count,
+  unit,
+}: {
+  count: number;
+  unit: string;
+}) {
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--line)] bg-[var(--panel-soft)] px-3 py-1.5 text-sm text-[var(--muted)]">
+      총
+      <strong className="font-extrabold text-[var(--ink)] tabular-nums">
+        {count}
+      </strong>
+      {unit}
+    </span>
+  );
+}
+
 /** 목록 정렬 세그먼트 토글 (최신순 기본 / 오래된순). */
 export function SortToggle({
   value,

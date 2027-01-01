@@ -179,19 +179,23 @@ export function AlbumListClient({ albums }: { albums: CuratedAlbum[] }) {
             ref={listTopRef}
             className="scroll-mt-24 border-t border-[var(--line)] pt-10"
           >
-            <h2 className="text-lg font-extrabold tracking-tight text-[var(--ink)]">
-              <span
-                className="block text-[11px] font-black uppercase tracking-[0.18em] text-[var(--accent)]"
-                aria-hidden
-              >
-                All Albums
-              </span>
-              <span className="mt-1 flex min-w-0 items-baseline gap-2">
-                <span className="shrink-0">앨범 목록</span>
-                <ListCountText count={albums.length} unit="장" />
-              </span>
-            </h2>
-            <div className="mt-3 mb-5 flex items-center justify-end sm:mt-4 sm:mb-6">
+            {/*
+              목록 툴바: 플레이리스트와 같이 제목·개수는 왼쪽,
+              정렬은 오른쪽 낮은 위계의 텍스트 토글로 둔다.
+            */}
+            <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
+              <h2 className="min-w-0 text-lg font-extrabold tracking-tight text-[var(--ink)]">
+                <span
+                  className="block text-[11px] font-black uppercase tracking-[0.18em] text-[var(--accent)]"
+                  aria-hidden
+                >
+                  All Albums
+                </span>
+                <span className="mt-1 flex min-w-0 items-baseline gap-2">
+                  <span className="shrink-0">앨범 목록</span>
+                  <ListCountText count={albums.length} unit="장" />
+                </span>
+              </h2>
               <SortToggle
                 value={sort}
                 onChange={handleSortChange}
@@ -199,7 +203,10 @@ export function AlbumListClient({ albums }: { albums: CuratedAlbum[] }) {
               />
             </div>
           </div>
-          <ListTransition transitionKey={`${sort}-${effectivePage}`}>
+          <ListTransition
+            transitionKey={`${sort}-${effectivePage}`}
+            className="mt-5 sm:mt-6"
+          >
           <ul>
           {paginatedAlbums.map((album) => (
             <li

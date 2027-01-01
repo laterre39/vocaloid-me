@@ -25,7 +25,7 @@ export function ListCountText({
   );
 }
 
-/** 목록 정렬 세그먼트 토글 (최신순 기본 / 오래된순). */
+/** 목록 정렬 텍스트 토글 (최신순 기본 / 오래된순). */
 export function SortToggle({
   value,
   onChange,
@@ -43,24 +43,28 @@ export function SortToggle({
     <div
       role="group"
       aria-label={ariaLabel}
-      className="inline-flex shrink-0 rounded-full border-[1.5px] border-[var(--line)] bg-[var(--panel-soft)] p-1"
+      className="flex shrink-0 items-center"
     >
-      {options.map((option) => {
+      {options.map((option, index) => {
         const selected = value === option.value;
         return (
-          <button
-            key={option.value}
-            type="button"
-            aria-pressed={selected}
-            onClick={() => onChange(option.value)}
-            className={`min-h-9 rounded-full px-3.5 text-[13px] font-extrabold whitespace-nowrap transition-colors sm:px-4 ${
-              selected
-                ? 'bg-[var(--ink)] text-[var(--bg)]'
-                : 'text-[var(--muted)] hover:text-[var(--ink)]'
-            }`}
-          >
-            {option.label}
-          </button>
+          <span key={option.value} className="flex items-center">
+            {index > 0 && (
+              <span aria-hidden className="mx-1 h-3 w-px bg-[var(--line)]" />
+            )}
+            <button
+              type="button"
+              aria-pressed={selected}
+              onClick={() => onChange(option.value)}
+              className={`min-h-11 rounded-md px-2 text-[13px] whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-miku-400 ${
+                selected
+                  ? 'font-extrabold text-[var(--ink)]'
+                  : 'font-semibold text-[var(--muted)] hover:text-[var(--ink)]'
+              }`}
+            >
+              {option.label}
+            </button>
+          </span>
         );
       })}
     </div>

@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { motion } from 'motion/react';
 import PlaylistCard from '@/components/PlaylistCard';
-import FeaturedPlaylists from '@/components/FeaturedPlaylists';
 import Pagination from '@/components/Pagination';
 import { PageHeader } from '@/components/PageHeader';
 import { EASE_OUT, ListTransition } from '@/components/motion';
@@ -313,9 +312,23 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
             </span>
             <span className="mt-1 block">추천 플리</span>
           </h2>
-          {/* 추천은 메인 위젯과 같은 추천 카드 그리드로 표시한다. */}
-          <div className="mt-4 sm:mt-6">
-            <FeaturedPlaylists playlists={sliderPlaylists} />
+          {/* 추천도 아래 플리 목록과 같은 카드 디자인으로 표시한다. */}
+          <div className="mt-4 flex flex-col gap-6 sm:mt-6 sm:gap-8">
+            {sliderPlaylists.map((playlist, index) => (
+              <CardEntrance
+                key={`${playlist.platform}-${playlist.id}`}
+                order={index}
+              >
+                <PlaylistCard
+                  playlistId={playlist.id}
+                  platform={playlist.platform}
+                  playlistTitle={playlist.title}
+                  description={playlist.description}
+                  creator={playlist.creator}
+                  index={index}
+                />
+              </CardEntrance>
+            ))}
           </div>
         </section>
         </ListTransition>

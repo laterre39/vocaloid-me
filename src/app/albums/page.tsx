@@ -49,10 +49,7 @@ export default async function AlbumsPage() {
           </h2>
           <div className="mt-4 grid gap-4 sm:mt-6 sm:gap-5 md:grid-cols-2">
             {featured[0] && (
-              <a
-                href={`#${featured[0].anchorId}`}
-                className="group relative block overflow-hidden rounded-2xl ring-[1.5px] ring-black/10 dark:ring-white/10"
-              >
+              <a href={`#${featured[0].anchorId}`} className="group block">
                 {featured[0].coverUrl ? (
                   <Image
                     unoptimized
@@ -60,28 +57,25 @@ export default async function AlbumsPage() {
                     alt={`${featured[0].name} 커버`}
                     width={720}
                     height={720}
-                    className="aspect-[4/3] w-full object-cover transition-transform duration-300 group-hover:scale-[1.03] md:aspect-auto md:h-full md:min-h-[22rem]"
+                    className="aspect-square w-full rounded-2xl object-cover ring-[1.5px] ring-black/10 transition-transform duration-200 group-hover:-translate-y-1 dark:ring-white/10"
                   />
                 ) : (
-                  <div aria-hidden className="flex aspect-[4/3] w-full items-center justify-center bg-[var(--mint-band)] text-5xl font-black text-[var(--accent)]">
+                  <div aria-hidden className="flex aspect-square w-full items-center justify-center rounded-2xl bg-[var(--mint-band)] text-5xl font-black text-[var(--accent)]">
                     ♪
                   </div>
                 )}
-                <span aria-hidden className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-black/75 via-black/35 to-transparent" />
-                <span className="absolute inset-x-0 bottom-0 p-4 text-white sm:p-6">
-                  <span className="line-clamp-2 text-lg leading-snug font-extrabold tracking-tight break-keep sm:truncate sm:text-xl">
-                    {featured[0].name}
-                  </span>
-                  <span className="mt-1 block truncate text-sm text-white/85">
-                    {featured[0].artistString}
-                    {featured[0].releaseYear ? ` · ${featured[0].releaseYear}` : ''}
-                  </span>
-                  {featured[0].comment && (
-                    <span className="mt-1.5 line-clamp-2 block text-[13px] leading-relaxed break-keep text-white/90 sm:mt-2 sm:text-sm">
-                      {featured[0].comment}
-                    </span>
-                  )}
+                <span className="mt-3 line-clamp-2 block text-lg leading-snug font-extrabold tracking-tight break-keep text-[var(--ink)] sm:mt-3.5 sm:truncate sm:text-xl">
+                  {featured[0].name}
                 </span>
+                <span className="mt-1 block truncate text-sm text-[var(--muted)]">
+                  {featured[0].artistString}
+                  {featured[0].releaseYear ? ` · ${featured[0].releaseYear}` : ''}
+                </span>
+                {featured[0].comment && (
+                  <span className="mt-1.5 line-clamp-2 block text-[13px] leading-relaxed break-keep text-[var(--muted)] sm:mt-2 sm:text-sm">
+                    {featured[0].comment}
+                  </span>
+                )}
               </a>
             )}
             <ul className="grid grid-cols-2 gap-3.5 sm:gap-5">

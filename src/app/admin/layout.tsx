@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -12,6 +13,43 @@ import {
   hasPermission,
   type AdminPermission,
 } from "@/lib/permissions";
+import {
+  OG_IMAGE,
+  SITE_DESCRIPTION,
+  SITE_TITLE_NAME,
+  SITE_URL,
+} from "@/lib/seo";
+
+/**
+ * 어드민 공통 메타데이터.
+ * 브라우저 탭 제목은 각 페이지가 정하고 루트 템플릿(| VOCALOID.ME)이 붙는다.
+ * OG·Twitter는 루트 설정을 상속해 이미 동작했지만, 관리 화면 링크를 공유해도
+ * 관리 화면명 대신 사이트 기본 카드가 나가도록 여기서 명시한다.
+ * 검색 색인은 robots.txt의 /admin 차단에 더해 메타로도 막는다.
+ */
+export const metadata: Metadata = {
+  robots: {
+    index: false,
+    follow: false,
+    googleBot: { index: false, follow: false },
+  },
+  openGraph: {
+    type: "website",
+    locale: "ko_KR",
+    url: SITE_URL,
+    title: SITE_TITLE_NAME,
+    description: SITE_DESCRIPTION,
+    siteName: SITE_TITLE_NAME,
+    images: [OG_IMAGE],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: SITE_TITLE_NAME,
+    description: SITE_DESCRIPTION,
+    images: [OG_IMAGE.url],
+    creator: "@39AREA",
+  },
+};
 
 /** 관리 화면 세그먼트 → 필요한 권한. 대시보드(/admin)는 권한 1개 이상이면 된다. */
 const ROUTE_PERMISSIONS: Record<string, AdminPermission> = {

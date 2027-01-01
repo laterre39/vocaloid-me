@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getCachedSession } from "@/lib/session";
 import prisma from "@/lib/prisma";
@@ -5,6 +6,10 @@ import PlaylistManagementClient from "@/components/PlaylistManagementClient";
 import AccessDenied from "@/components/AccessDenied";
 import { hasPermission } from "@/lib/permissions";
 import { isMissingColumnError } from "@/lib/prismaError";
+
+export const metadata: Metadata = {
+  title: "플레이리스트 관리",
+};
 
 export default async function PlaylistManagementPage() {
   const session = await getCachedSession();

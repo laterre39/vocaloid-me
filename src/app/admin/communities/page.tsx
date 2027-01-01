@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getCachedSession } from "@/lib/session";
 import prisma from "@/lib/prisma";
@@ -9,6 +10,10 @@ import {
   sortCommunities,
   withLegacyFeatured,
 } from "@/lib/communityOrder";
+
+export const metadata: Metadata = {
+  title: "커뮤니티 관리",
+};
 
 export default async function CommunityManagementPage() {
   const session = await getCachedSession();

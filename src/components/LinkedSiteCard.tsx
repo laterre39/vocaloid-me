@@ -42,7 +42,9 @@ export const LinkedSiteCard = ({ site, className = '' }: {
       <span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[var(--mint-chip)] text-[var(--accent)]">
         <Icon size={15} />
       </span>
-      <span className="min-w-0 flex-1 text-[13px] font-bold leading-snug text-[var(--ink-strong)] [overflow-wrap:anywhere]">{site.name}</span>
+      {/* 한글은 음절 단위로 끊기지 않게 띄어쓰기에서만 줄바꿈하고(위키→위/키 방지),
+          공백 없는 긴 영문 단어만 넘칠 때 끊는다 */}
+      <span className="min-w-0 flex-1 break-keep text-[13px] font-bold leading-snug text-[var(--ink-strong)] [overflow-wrap:break-word]">{site.name}</span>
       <ArrowUpRight aria-hidden className="h-3.5 w-3.5 shrink-0 text-neutral-400 transition-all group-hover:-translate-y-px group-hover:translate-x-px group-hover:text-[var(--accent)] dark:text-neutral-500" />
     </a>
   );

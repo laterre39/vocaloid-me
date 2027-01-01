@@ -277,7 +277,7 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
                   aria-hidden
                   layoutId="playlist-tab-indicator"
                   transition={{ duration: 0.28, ease: EASE_OUT }}
-                  className="absolute inset-0 rounded-full bg-[var(--ink)] sm:inset-x-1 sm:top-auto sm:bottom-0 sm:h-[3px] sm:bg-[var(--accent)]"
+                  className="absolute inset-0 rounded-full bg-[var(--ink)] sm:inset-x-1 sm:top-auto sm:bottom-0 sm:h-[3px] sm:bg-miku-400"
                 />
               )}
               <span className="relative">{option.label}</span>

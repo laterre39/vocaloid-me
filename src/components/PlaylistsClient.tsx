@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { motion } from 'motion/react';
 import PlaylistCard from '@/components/PlaylistCard';
 import Pagination from '@/components/Pagination';
 import { PageHeader } from '@/components/PageHeader';
-import { ListTransition } from '@/components/motion';
+import { EASE_OUT, ListTransition } from '@/components/motion';
 import { SortToggle, parseSortParam, type ListSort } from '@/components/SortToggle';
 import { VocaPlaylist } from '@/services/playlistService';
 import {
@@ -31,6 +32,33 @@ function parseTabParam(value: string | null): PlaylistTab {
 
 interface PlaylistsClientProps {
   playlists: VocaPlaylist[];
+}
+
+/**
+ * 카드 등장 래퍼. 탭·정렬·페이지 전환으로 다시 마운트될 때
+ * 순서대로 살짝 떠오르며 나타난다. reduced-motion에서는
+ * MotionProvider 설정으로 이동 없이 페이드만 남는다.
+ */
+function CardEntrance({
+  order,
+  children,
+}: {
+  order: number;
+  children: ReactNode;
+}) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{
+        duration: 0.32,
+        ease: EASE_OUT,
+        delay: Math.min(order, 4) * 0.05,
+      }}
+    >
+      {children}
+    </motion.div>
+  );
 }
 
 function scrollBehavior(): ScrollBehavior {
@@ -236,13 +264,23 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
               role="tab"
               aria-selected={selected}
               onClick={() => handleTabChange(option.value)}
-              className={`min-h-11 rounded-full px-3 text-sm font-extrabold transition-colors sm:min-h-0 sm:rounded-none sm:border-b-[3px] sm:px-1 sm:pb-2.5 sm:pt-1 sm:text-lg ${
+              className={`relative min-h-11 rounded-full px-3 text-sm font-extrabold transition-colors sm:min-h-0 sm:rounded-none sm:px-1 sm:pb-[13px] sm:pt-1 sm:text-lg ${
                 selected
-                  ? 'bg-[var(--ink)] text-[var(--bg)] sm:border-[var(--accent)] sm:bg-transparent sm:text-[var(--ink)]'
-                  : 'text-[var(--muted)] hover:text-[var(--ink)] sm:border-transparent'
+                  ? 'text-[var(--bg)] sm:text-[var(--ink)]'
+                  : 'text-[var(--muted)] hover:text-[var(--ink)]'
               }`}
             >
-              {option.label}
+              {/* 선택 표시는 layoutId로 탭 사이를 이동한다.
+                  모바일은 알약 배경, PC는 민트 밑줄. */}
+              {selected && (
+                <motion.span
+                  aria-hidden
+                  layoutId="playlist-tab-indicator"
+                  transition={{ duration: 0.28, ease: EASE_OUT }}
+                  className="absolute inset-0 rounded-full bg-[var(--ink)] sm:inset-x-1 sm:top-auto sm:bottom-0 sm:h-[3px] sm:bg-[var(--accent)]"
+                />
+              )}
+              <span className="relative">{option.label}</span>
             </button>
           );
         })}
@@ -250,6 +288,7 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
 
       {/* 추천 플리 (공식·비공식 각각 isSlider 최대 3개) */}
       {sliderPlaylists.length > 0 && (
+        <ListTransition transitionKey={`featured-${tab}`}>
         <section aria-label="추천 플리">
           <h2 className="text-lg font-extrabold tracking-tight text-[var(--ink)]">
             <span
@@ -263,18 +302,23 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
           {/* 추천도 아래 플리 목록과 같은 카드 디자인으로 표시한다. */}
           <div className="mt-4 flex flex-col gap-6 sm:mt-6 sm:gap-8">
             {sliderPlaylists.map((playlist, index) => (
-              <PlaylistCard
+              <CardEntrance
                 key={`${playlist.platform}-${playlist.id}`}
-                playlistId={playlist.id}
-                platform={playlist.platform}
-                playlistTitle={playlist.title}
-                description={playlist.description}
-                creator={playlist.creator}
-                index={index}
-              />
+                order={index}
+              >
+                <PlaylistCard
+                  playlistId={playlist.id}
+                  platform={playlist.platform}
+                  playlistTitle={playlist.title}
+                  description={playlist.description}
+                  creator={playlist.creator}
+                  index={index}
+                />
+              </CardEntrance>
             ))}
           </div>
         </section>
+        </ListTransition>
       )}
 
       {/* 전체 플레이리스트: 섹션 간격 모바일 3rem / 데스크톱 4rem */}
@@ -294,11 +338,13 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
         </h2>
 
         {sortedPlaylists.length === 0 ? (
-          <p className="mt-4 rounded-2xl border-[1.5px] border-dashed border-[var(--line)] px-4 py-16 text-center text-sm text-[var(--muted)] sm:mt-6">
-            {tabPlaylists.length === 0
-              ? `${tab === 'official' ? '공식' : '유저 추천'} 플레이리스트가 없습니다.`
-              : '추천 플리 외에 표시할 플레이리스트가 없습니다.'}
-          </p>
+          <ListTransition transitionKey={`empty-${tab}`}>
+            <p className="mt-4 rounded-2xl border-[1.5px] border-dashed border-[var(--line)] px-4 py-16 text-center text-sm text-[var(--muted)] sm:mt-6">
+              {tabPlaylists.length === 0
+                ? `${tab === 'official' ? '공식' : '유저 추천'} 플레이리스트가 없습니다.`
+                : '추천 플리 외에 표시할 플레이리스트가 없습니다.'}
+            </p>
+          </ListTransition>
         ) : (
           <>
             <div className="mt-4 mb-5 flex items-center justify-between gap-3 sm:mt-6 sm:mb-6">
@@ -316,15 +362,19 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
               className="flex flex-col gap-6 sm:gap-8"
             >
               {paginatedPlaylists.map((playlist, index) => (
-                <PlaylistCard
+                <CardEntrance
                   key={`${playlist.platform}-${playlist.id}`}
-                  playlistId={playlist.id}
-                  platform={playlist.platform}
-                  playlistTitle={playlist.title}
-                  description={playlist.description}
-                  creator={playlist.creator}
-                  index={(effectivePage - 1) * ITEMS_PER_PAGE + index}
-                />
+                  order={index}
+                >
+                  <PlaylistCard
+                    playlistId={playlist.id}
+                    platform={playlist.platform}
+                    playlistTitle={playlist.title}
+                    description={playlist.description}
+                    creator={playlist.creator}
+                    index={(effectivePage - 1) * ITEMS_PER_PAGE + index}
+                  />
+                </CardEntrance>
               ))}
             </ListTransition>
             <Pagination

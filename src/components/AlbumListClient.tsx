@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
-import { ExternalLink } from 'lucide-react';
 import Pagination from '@/components/Pagination';
+import { AlbumLinkButtons } from '@/components/AlbumLinkButtons';
 import { ListTransition } from '@/components/motion';
 import { SortToggle, parseSortParam, type ListSort } from '@/components/SortToggle';
 import type { CuratedAlbum } from '@/services/albumService';
@@ -16,7 +16,6 @@ import {
 
 
 const ITEMS_PER_PAGE = 10;
-const VISIBLE_LINK_COUNT = 4;
 
 /** 발매일 '2009-10-11' → '2009. 10. 11.', 없으면 연도만. */
 function releaseLabel(album: CuratedAlbum): string {
@@ -47,9 +46,6 @@ export function AlbumListClient({ albums }: { albums: CuratedAlbum[] }) {
     setCurrentPage(parsePageParam(params.get('page')));
     setSort(parseSortParam(params.get('sort')));
   });
-  const [expandedLinkIds, setExpandedLinkIds] = useState<Set<number>>(
-    () => new Set(),
-  );
   const listTopRef = useRef<HTMLDivElement>(null);
   const pendingScrollIdRef = useRef<string | null>(null);
 
@@ -275,56 +271,10 @@ export function AlbumListClient({ albums }: { albums: CuratedAlbum[] }) {
                     ))}
                   </div>
                 )}
-                {album.purchaseLinks.length > 0 &&
-                  (() => {
-                    const expanded = expandedLinkIds.has(album.id);
-                    const visibleLinks = expanded
-                      ? album.purchaseLinks
-                      : album.purchaseLinks.slice(0, VISIBLE_LINK_COUNT);
-                    const hiddenCount =
-                      album.purchaseLinks.length - VISIBLE_LINK_COUNT;
-                    return (
-                      <div className="mt-3.5 flex flex-wrap gap-1.5 sm:mt-4 sm:gap-2">
-                        {visibleLinks.map((link, index) => (
-                          <a
-                            key={`${link.description}-${index}`}
-                            href={link.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            aria-label={`${album.name} ${link.description} (새 창)`}
-                            className="inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full border-[1.5px] border-[var(--line)] px-2.5 text-[13px] font-bold text-[var(--ink)] transition-colors hover:border-miku-400 hover:text-[var(--accent)] sm:px-3"
-                          >
-                            <span className="truncate">{link.description}</span>
-                            <ExternalLink
-                              size={13}
-                              aria-hidden
-                              className="shrink-0"
-                            />
-                          </a>
-                        ))}
-                        {hiddenCount > 0 && (
-                          <button
-                            type="button"
-                            aria-expanded={expanded}
-                            onClick={() =>
-                              setExpandedLinkIds((prev) => {
-                                const next = new Set(prev);
-                                if (next.has(album.id)) {
-                                  next.delete(album.id);
-                                } else {
-                                  next.add(album.id);
-                                }
-                                return next;
-                              })
-                            }
-                            className="inline-flex min-h-11 items-center rounded-full border-[1.5px] border-dashed border-[var(--line)] px-2.5 text-[13px] font-bold text-[var(--muted)] transition-colors hover:border-miku-400 hover:text-[var(--accent)] sm:px-3"
-                          >
-                            {expanded ? '접기' : `+${hiddenCount}개 더 보기`}
-                          </button>
-                        )}
-                      </div>
-                    );
-                  })()}
+                <AlbumLinkButtons
+                  albumName={album.name}
+                  links={album.purchaseLinks}
+                />
               </div>
             </li>
           ))}

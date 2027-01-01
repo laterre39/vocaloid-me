@@ -333,6 +333,8 @@ describe('resolveAlbumArtist', () => {
 import {
   albumLinkCategoryLabel,
   selectAlbumLinkCandidates,
+  sortAlbumLinks,
+  visibleAlbumLinkCount,
 } from '../src/lib/albumLinks.ts';
 
 describe('selectAlbumLinkCandidates', () => {
@@ -360,6 +362,56 @@ describe('selectAlbumLinkCandidates', () => {
       { category: 'Commercial', description: 'Amazon US', url: 'https://amazon.com/a' },
     ]);
     assert.equal(candidates.length, 2);
+  });
+
+  it('유명 스트리밍부터 구매처 순으로 정렬한다', () => {
+    const links = sortAlbumLinks([
+      { description: 'BOOTH', url: 'https://booth.pm/a' },
+      { description: 'YouTube Music', url: 'https://music.youtube.com/a' },
+      { description: 'Amazon', url: 'https://amazon.co.jp/a' },
+      { description: 'Apple Music (JP)', url: 'https://music.apple.com/a' },
+      { description: 'Spotify', url: 'https://open.spotify.com/a' },
+      { description: 'Bandcamp', url: 'https://example.bandcamp.com/a' },
+      { description: 'KARENT', url: 'https://karent.jp/a' },
+      { description: 'Amazon Music', url: 'https://music.amazon.co.jp/a' },
+    ]);
+    assert.deepEqual(
+      links.map((link) => link.description),
+      [
+        'Spotify',
+        'Apple Music (JP)',
+        'YouTube Music',
+        'Amazon Music',
+        'KARENT',
+        'Bandcamp',
+        'BOOTH',
+        'Amazon',
+      ],
+    );
+  });
+
+  it('너비에 맞춰 더보기까지 2줄 안에 들어가는 개수만 남긴다', () => {
+    // 100px 버튼 6개, 컨테이너 320px, 간격 8px이면 한 줄에 3개씩 2줄에 전부 들어간다.
+    assert.equal(
+      visibleAlbumLinkCount([100, 100, 100, 100, 100, 100], 320, 8, 2, () => 90),
+      6,
+    );
+    // 7개면 더보기(90px)까지 포함해 5개만 보여야 2줄을 넘지 않는다.
+    assert.equal(
+      visibleAlbumLinkCount(
+        [100, 100, 100, 100, 100, 100, 100],
+        320,
+        8,
+        2,
+        () => 90,
+      ),
+      5,
+    );
+    // 좁은 너비에서는 긴 버튼 1개와 더보기만 남긴다.
+    assert.equal(
+      visibleAlbumLinkCount([180, 180, 180], 200, 8, 2, () => 90),
+      1,
+    );
   });
 
   it('분류 라벨을 한국어로 바꾼다', () => {

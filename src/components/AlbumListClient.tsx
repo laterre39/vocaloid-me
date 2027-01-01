@@ -170,7 +170,10 @@ export function AlbumListClient({ albums }: { albums: CuratedAlbum[] }) {
 
   return (
     <>
-          <div ref={listTopRef} className="scroll-mt-24 pt-14 sm:pt-16">
+          <div
+            ref={listTopRef}
+            className="scroll-mt-24 border-t border-[var(--line)] pt-10"
+          >
             <h2 className="text-lg font-extrabold tracking-tight text-[var(--ink)]">
               <span
                 className="block text-[11px] font-black uppercase tracking-[0.18em] text-[var(--accent)]"

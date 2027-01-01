@@ -1,8 +1,8 @@
 'use client';
 
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ExternalLink } from 'lucide-react';
-import { visibleAlbumLinkCount } from '@/lib/albumLinks';
+import { isFamousAlbumLink, visibleAlbumLinkCount } from '@/lib/albumLinks';
 import type { AlbumLink } from '@/services/albumService';
 
 const MAX_COLLAPSED_ROWS = 2;
@@ -19,9 +19,11 @@ function measureTextWidth(
 /**
  * 앨범 플랫폼 버튼.
  *
- * 접힌 상태에서는 기기 너비와 버튼 이름 길이를 재서 최대 2줄까지만
- * 보여주고, 나머지는 더보기 버튼 뒤로 넘긴다. 더보기 버튼 자체도
- * 2줄 안에 들어가는 개수만 남긴다.
+ * 접힌 상태에서는 유튜브·스포티파이·아이튠즈 같은 유명 플랫폼만
+ * 보여주고, 나머지는 너비가 남아도 더보기 버튼 뒤로 숨긴다. 유명
+ * 플랫폼만으로 2줄을 넘으면 초과분도 더보기 뒤로 넘어가며, 더보기
+ * 버튼 자체도 2줄 안에 들어가는 개수만 남긴다.
+ * 유명 플랫폼이 하나도 없으면 더보기만 남지 않게 전체를 후보로 둔다.
  */
 export function AlbumLinkButtons({
   albumName,
@@ -30,10 +32,14 @@ export function AlbumLinkButtons({
   albumName: string;
   links: AlbumLink[];
 }) {
+  const candidateLinks = useMemo(() => {
+    const famousLinks = links.filter(isFamousAlbumLink);
+    return famousLinks.length > 0 ? famousLinks : links;
+  }, [links]);
   const containerRef = useRef<HTMLDivElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [visibleCount, setVisibleCount] = useState(() =>
-    Math.min(INITIAL_VISIBLE_COUNT, links.length),
+    Math.min(INITIAL_VISIBLE_COUNT, candidateLinks.length),
   );
 
   useLayoutEffect(() => {
@@ -58,7 +64,7 @@ export function AlbumLinkButtons({
       const horizontalPadding = isWide ? 24 : 20;
       // 테두리 1.5px 양쪽 + 측정 오차 여유 2px.
       const chrome = horizontalPadding + 3 + 2;
-      const linkWidths = links.map(
+      const linkWidths = candidateLinks.map(
         (link) =>
           Math.ceil(measureTextWidth(context, link.description)) +
           chrome +
@@ -73,6 +79,7 @@ export function AlbumLinkButtons({
       setVisibleCount(
         visibleAlbumLinkCount(
           linkWidths,
+          links.length,
           containerWidth,
           gap,
           MAX_COLLAPSED_ROWS,
@@ -90,12 +97,15 @@ export function AlbumLinkButtons({
       cancelled = true;
       observer.disconnect();
     };
-  }, [links]);
+  }, [candidateLinks, links.length]);
 
   if (links.length === 0) return null;
 
-  const hiddenCount = links.length - visibleCount;
-  const visibleLinks = expanded ? links : links.slice(0, visibleCount);
+  const effectiveVisibleCount = Math.min(visibleCount, candidateLinks.length);
+  const hiddenCount = links.length - effectiveVisibleCount;
+  const visibleLinks = expanded
+    ? links
+    : candidateLinks.slice(0, effectiveVisibleCount);
 
   return (
     <div

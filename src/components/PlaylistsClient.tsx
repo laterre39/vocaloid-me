@@ -172,8 +172,13 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
       {sliderPlaylists.length > 0 && (
         <section aria-label="추천 플리">
           <h2 className="text-lg font-extrabold tracking-tight text-[var(--ink)]">
-            <span className="mr-2 inline-block h-2.5 w-2.5 rounded-full bg-miku-400 align-baseline" aria-hidden />
-            추천 플리
+            <span
+              className="block text-[11px] font-black uppercase tracking-[0.18em] text-[var(--accent)]"
+              aria-hidden
+            >
+              Featured
+            </span>
+            <span className="mt-1 block">추천 플리</span>
           </h2>
           {/* 추천도 아래 플리 목록과 같은 카드 디자인으로 표시한다. */}
           <div className="mt-4 flex flex-col gap-6 sm:mt-6 sm:gap-8">
@@ -199,8 +204,13 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
         className={`scroll-mt-24 ${sliderPlaylists.length > 0 ? 'mt-12 sm:mt-16' : ''}`}
       >
         <h2 className="text-lg font-extrabold tracking-tight text-[var(--ink)]">
-          <span className="mr-2 inline-block h-2.5 w-2.5 rounded-full bg-miku-400 align-baseline" aria-hidden />
-          플리 목록
+          <span
+            className="block text-[11px] font-black uppercase tracking-[0.18em] text-[var(--accent)]"
+            aria-hidden
+          >
+            All Playlists
+          </span>
+          <span className="mt-1 block">플리 목록</span>
         </h2>
 
         {sortedPlaylists.length === 0 ? (

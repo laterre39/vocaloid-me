@@ -31,11 +31,11 @@ interface PlaylistCardFeaturedProps {
 function FeaturedSkeleton() {
   return (
     <div
-      className={`${PLAYLIST_CARD_SHELL} mx-auto flex h-full w-full max-w-[28rem] flex-col gap-4 p-4 sm:max-w-none sm:flex-row sm:p-5 lg:flex-col`}
+      className={`${PLAYLIST_CARD_SHELL} mx-auto flex h-full w-full max-w-[28rem] flex-col gap-4 p-4 min-[560px]:max-w-none min-[560px]:flex-row min-[560px]:gap-5 min-[560px]:p-5 lg:flex-col lg:gap-4`}
       role="status"
       aria-label="추천 플레이리스트를 불러오는 중"
     >
-      <div className="aspect-video w-full shrink-0 animate-pulse rounded-2xl bg-neutral-200 dark:bg-neutral-800 sm:w-[min(44%,19.5rem)] sm:self-center lg:w-full lg:self-auto" aria-hidden />
+      <div className="aspect-video w-full shrink-0 animate-pulse rounded-2xl bg-neutral-200 dark:bg-neutral-800 min-[560px]:w-[40%] min-[560px]:max-w-[19rem] min-[560px]:self-start lg:w-full lg:max-w-none" aria-hidden />
       <div className="flex min-w-0 flex-1 flex-col" aria-hidden>
         <div className={`${PLAYLIST_SKELETON_BLOCK} h-6 w-3/4`} />
         <div className={`${PLAYLIST_SKELETON_BLOCK} mt-3 h-4 w-1/3`} />
@@ -130,7 +130,7 @@ export default function PlaylistCardFeatured({
   if (error || !data) {
     return (
       <div
-        className={`${PLAYLIST_CARD_SHELL} mx-auto flex h-full w-full max-w-[28rem] flex-col items-center justify-center px-5 py-10 text-center sm:max-w-none`}
+        className={`${PLAYLIST_CARD_SHELL} mx-auto flex h-full w-full max-w-[28rem] flex-col items-center justify-center px-5 py-10 text-center min-[560px]:max-w-none`}
       >
         <TriangleAlert className="mb-2 h-7 w-7 text-miku-pink" aria-hidden />
         <p className="font-bold text-[var(--ink)]">{playlistTitle}</p>
@@ -155,7 +155,7 @@ export default function PlaylistCardFeatured({
   return (
     <article
       id={`playlist-${platform}-${playlistId}`}
-      className={`${PLAYLIST_CARD_SHELL} mx-auto flex h-full scroll-mt-24 transition-shadow duration-300 w-full max-w-[28rem] flex-col gap-4 p-4 sm:max-w-none sm:flex-row sm:p-5 lg:flex-col`}
+      className={`${PLAYLIST_CARD_SHELL} mx-auto flex h-full w-full max-w-[28rem] scroll-mt-24 flex-col gap-4 p-4 transition-shadow duration-300 min-[560px]:max-w-none min-[560px]:flex-row min-[560px]:gap-5 min-[560px]:p-5 lg:flex-col lg:gap-4`}
       // mouseenter로 켜면 스크롤·팝업 닫힘으로 카드가 커서 아래 드러날 때와
       // 터치 탭의 합성 마우스 이벤트까지 호버로 잡혀, mouseleave가 오지
       // 않으면 자동 전환이 영원히 멈춘다. 실제 포인터 이동으로만 켠다.
@@ -177,7 +177,7 @@ export default function PlaylistCardFeatured({
     >
       {/* 대표 트랙 페이드 슬라이더 (16:9, 태블릿 가로 카드에서 폭 상한) */}
       <div
-        className="relative aspect-video w-full shrink-0 overflow-hidden rounded-2xl bg-neutral-200 dark:bg-neutral-800 sm:w-[min(44%,19.5rem)] sm:self-center lg:w-full lg:self-auto"
+        className="relative aspect-video w-full shrink-0 overflow-hidden rounded-2xl bg-neutral-200 dark:bg-neutral-800 min-[560px]:w-[40%] min-[560px]:max-w-[19rem] min-[560px]:self-start lg:w-full lg:max-w-none"
         role="group"
         aria-roledescription="carousel"
         aria-label={`${playlistTitle} 대표 트랙`}
@@ -208,7 +208,7 @@ export default function PlaylistCardFeatured({
                     src={item.thumbnail}
                     alt=""
                     fill
-                    sizes="(max-width: 639px) 100vw, (max-width: 1023px) 19.5rem, 33vw"
+                    sizes="(max-width: 559px) 100vw, (max-width: 1023px) 40vw, 33vw"
                     className="object-cover"
                   />
                 ) : (
@@ -293,18 +293,18 @@ export default function PlaylistCardFeatured({
               <MessageSquareQuote className="h-4 w-4" aria-hidden />
               Curator&#39;s Note
             </p>
-            <p className="mt-2 line-clamp-3 break-words text-sm leading-relaxed text-[var(--ink)]">
+            <p className="mt-2 line-clamp-3 break-words text-sm leading-relaxed text-[var(--ink)] min-[560px]:line-clamp-2 lg:line-clamp-3">
               {description}
             </p>
           </div>
         )}
 
-        <div className="mt-auto flex flex-col gap-3 pt-5">
+        <div className="mt-auto flex flex-col gap-3 pt-5 min-[560px]:flex-row lg:flex-col">
           <a
             href={`https://www.youtube.com/playlist?list=${playlistId}`}
             target="_blank"
             rel="noopener noreferrer"
-            className={`${PLAYLIST_PILL_PRIMARY} w-full`}
+            className={`${PLAYLIST_PILL_PRIMARY} w-full min-[560px]:flex-1 lg:flex-none`}
           >
             <FaYoutube className="h-5 w-5 text-brand-youtube" aria-hidden />
             YouTube에서 보기
@@ -315,7 +315,7 @@ export default function PlaylistCardFeatured({
             onClick={() => setIsExpanded((value) => !value)}
             aria-expanded={isExpanded}
             aria-controls={`playlist-tracks-${platform}-${playlistId}`}
-            className={`${PLAYLIST_PILL_OUTLINE} w-full`}
+            className={`${PLAYLIST_PILL_OUTLINE} w-full min-[560px]:flex-1 lg:flex-none`}
           >
             <ListMusic className="h-5 w-5 text-miku-600 dark:text-miku-400" aria-hidden />
             {isExpanded ? '트랙 리스트 숨기기' : '모든 트랙 보기'}

@@ -72,7 +72,7 @@ export default async function AlbumsPage() {
                   {featured[0].releaseYear ? ` · ${featured[0].releaseYear}` : ''}
                 </span>
                 {featured[0].comment && (
-                  <span className="mt-1.5 line-clamp-2 block text-[13px] leading-relaxed break-keep text-[var(--muted)] sm:mt-2 sm:text-sm">
+                  <span className="mt-1.5 line-clamp-3 block text-[13px] leading-relaxed break-keep text-[var(--muted)] sm:mt-2 sm:text-sm">
                     {featured[0].comment}
                   </span>
                 )}

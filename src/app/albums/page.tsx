@@ -32,7 +32,7 @@ export default async function AlbumsPage() {
     <div>
       <PageHeader
         word="ALBUMS"
-        title="앨범 소개"
+        title="보컬로이드 앨범"
         description="추천 앨범부터 명반까지, 보컬로이드 앨범을 만나보세요."
       />
 
@@ -48,13 +48,15 @@ export default async function AlbumsPage() {
             <span className="mt-1 block">추천 앨범</span>
           </h2>
           {/* 폴드 펼침(~600px)·아이패드 세로(768~834px)에서도 1번 커버가
-              갑자기 줄거나 480px로 가운데 뜨지 않게, 560px부터 완만한
-              0.9:1.1 비율의 2열로 이어진다. */}
-          <div className="mt-4 grid items-start gap-4 min-[560px]:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] sm:mt-6 sm:gap-5">
+              갑자기 줄거나 480px로 가운데 뜨지 않게 560px부터 2열로 이어진다.
+              왼쪽 열을 오른쪽보다 살짝 넓게 잡아야 큰 커버+설명 높이와
+              작은 커버 2행 높이가 맞는다. 고정 비율이 아니라 50% 기준
+              오프셋이라 너비가 바뀌어도 텍스트 높이만큼의 차이가 유지된다. */}
+          <div className="mt-4 grid gap-4 min-[560px]:grid-cols-[minmax(0,calc(50%-2rem))_minmax(0,calc(50%+1rem))] sm:mt-6 sm:gap-5 sm:grid-cols-[minmax(0,calc(50%-2rem))_minmax(0,calc(50%+0.75rem))]">
             {featured[0] && (
               <a
                 href={`#${featured[0].anchorId}`}
-                className="group mx-auto block w-full max-w-[480px] min-[560px]:max-w-none"
+                className="group mx-auto flex w-full max-w-[480px] flex-col min-[560px]:max-w-none"
               >
                 {featured[0].coverUrl ? (
                   <Image
@@ -73,21 +75,36 @@ export default async function AlbumsPage() {
                 <span className="mt-3 line-clamp-2 block text-lg leading-snug font-extrabold tracking-tight break-keep text-[var(--ink)] sm:mt-3.5 sm:text-xl lg:truncate">
                   {featured[0].name}
                 </span>
-                <span className="mt-1 block truncate text-sm text-[var(--muted)]">
+                <span className="mt-1 block truncate text-sm leading-5 text-[var(--muted)]">
                   {featured[0].artistString}
                   {featured[0].releaseYear ? ` · ${featured[0].releaseYear}` : ''}
                 </span>
-                {featured[0].comment && (
-                  <span className="mt-1.5 line-clamp-3 block text-[13px] leading-relaxed break-keep text-[var(--muted)] sm:mt-2 sm:text-sm">
-                    {featured[0].comment}
-                  </span>
-                )}
+                {/* 설명이 짧거나 없어도 왼쪽 블록 높이가 흔들리지 않게
+                    2열 배치에서만 3줄 높이를 확보한다. 남는 몇 px 차이는
+                    mt-auto가 설명 위 여백으로 흡수해 하단을 맞춘다. */}
+                <span
+                  aria-hidden={!featured[0].comment}
+                  className={`mt-auto line-clamp-3 pt-1.5 text-[13px] leading-relaxed break-keep text-[var(--muted)] min-[560px]:min-h-[4.5rem] sm:pt-2 sm:text-sm sm:min-h-[4.75rem] ${
+                    featured[0].comment ? 'block' : 'hidden min-[560px]:block'
+                  }`}
+                >
+                  {featured[0].comment ?? ''}
+                </span>
               </a>
             )}
-            <ul className="mx-auto grid w-full max-w-[480px] content-start grid-cols-2 gap-3.5 min-[560px]:max-w-none sm:gap-5">
+            <ul
+              className={`mx-auto grid w-full max-w-[480px] grid-cols-2 gap-3.5 min-[560px]:max-w-none sm:gap-5 ${
+                featured.length >= 5 ? 'min-[560px]:grid-rows-2' : 'content-start'
+              }`}
+            >
               {featured.slice(1).map((album) => (
-                <li key={album.id}>
-                  <a href={`#${album.anchorId}`} className="group block">
+                <li key={album.id} className="min-h-0">
+                  <a
+                    href={`#${album.anchorId}`}
+                    className={`group flex flex-col ${
+                      featured.length >= 5 ? 'h-full' : 'h-full min-[560px]:h-auto'
+                    }`}
+                  >
                     {album.coverUrl ? (
                       <Image
                         unoptimized
@@ -102,10 +119,12 @@ export default async function AlbumsPage() {
                         ♪
                       </div>
                     )}
-                    <span className="mt-2 line-clamp-2 block text-[13px] leading-snug font-extrabold tracking-tight break-keep text-[var(--ink)] sm:mt-2.5 sm:text-sm lg:truncate">
+                    <span className="mt-2 line-clamp-2 block text-[13px] leading-[1.125rem] font-extrabold tracking-tight break-keep text-[var(--ink)] sm:mt-2.5 sm:text-sm sm:leading-5 lg:truncate">
                       {album.name}
                     </span>
-                    <span className="mt-0.5 block truncate text-[13px] text-[var(--muted)]">
+                    {/* 제목 줄 수가 달라도 같은 행 카드 하단이 맞도록
+                        아티스트 줄을 카드 아래에 붙인다. */}
+                    <span className="mt-auto block truncate pt-0.5 text-[13px] leading-[1.125rem] text-[var(--muted)]">
                       {album.artistString}
                       {album.releaseYear ? ` · ${album.releaseYear}` : ''}
                     </span>

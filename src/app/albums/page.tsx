@@ -33,7 +33,7 @@ export default async function AlbumsPage() {
       <PageHeader
         word="ALBUMS"
         title="앨범 소개"
-        description="엄선한 보컬로이드 앨범을 소개합니다"
+        description="추천 앨범부터 명반까지, 보컬로이드 앨범을 만나보세요."
       />
 
       {featured.length > 0 && (

@@ -244,11 +244,11 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
         description="에디터가 고른 플리부터 리스너가 추천한 플리까지, 취향에 맞는 보카로 플리를 들어보세요."
       />
 
-      {/* 모바일은 전체 너비 세그먼트, PC는 텍스트 탭에 민트 밑줄 */}
+      {/* 모바일은 전체 너비, PC는 왼쪽 정렬 컴팩트 알약 세그먼트 */}
       <div
         role="tablist"
         aria-label="플레이리스트 구분"
-        className="mb-10 grid grid-cols-2 gap-1 rounded-full border-[1.5px] border-[var(--line)] bg-[var(--panel-soft)] p-1 sm:mb-12 sm:flex sm:w-auto sm:gap-8 sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0"
+        className="mb-10 grid w-full grid-cols-2 gap-1 rounded-full border border-[var(--line)] bg-[var(--panel-soft)] p-1 sm:mb-12 sm:inline-flex sm:w-auto"
       >
         {(
           [
@@ -264,20 +264,19 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
               role="tab"
               aria-selected={selected}
               onClick={() => handleTabChange(option.value)}
-              className={`relative min-h-11 rounded-full px-3 text-sm font-extrabold transition-colors sm:min-h-0 sm:rounded-none sm:px-0 sm:pb-[13px] sm:pt-1 sm:text-lg ${
+              className={`relative min-h-11 rounded-full px-[18px] py-2 text-[15px] font-extrabold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-miku-400 sm:min-h-0 sm:text-base ${
                 selected
-                  ? 'text-[var(--bg)] sm:text-[var(--ink)]'
+                  ? 'text-[var(--bg)]'
                   : 'text-[var(--muted)] hover:text-[var(--ink)]'
               }`}
             >
-              {/* 선택 표시는 layoutId로 탭 사이를 이동한다.
-                  모바일은 알약 배경, PC는 민트 밑줄. */}
+              {/* 선택 알약은 layoutId로 탭 사이를 부드럽게 이동한다. */}
               {selected && (
                 <motion.span
                   aria-hidden
                   layoutId="playlist-tab-indicator"
                   transition={{ duration: 0.28, ease: EASE_OUT }}
-                  className="absolute inset-0 rounded-full bg-[var(--ink)] sm:inset-x-0 sm:top-auto sm:bottom-0 sm:h-[3px] sm:bg-miku-400"
+                  className="absolute inset-0 rounded-full bg-[var(--ink)]"
                 />
               )}
               <span className="relative">{option.label}</span>

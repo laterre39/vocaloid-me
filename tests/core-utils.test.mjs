@@ -31,6 +31,7 @@ import {
   withLegacyFeatured,
 } from '../src/lib/communityOrder.ts';
 import { sortSites } from '../src/lib/siteOrder.ts';
+import { paginationItems } from '../src/lib/pagination.ts';
 import {
   isMissingColumnError,
   isMissingTableError,
@@ -659,5 +660,19 @@ describe('siteOrder', () => {
       { id: 4, order: 2, show: false },
     ]);
     assert.deepEqual(sorted.map((site) => site.id), [2, 1, 4, 3]);
+  });
+});
+
+
+describe('paginationItems', () => {
+  it('7페이지 이하는 전부 표시한다', () => {
+    assert.deepEqual(paginationItems(3, 7), [1, 2, 3, 4, 5, 6, 7]);
+    assert.deepEqual(paginationItems(1, 1), []);
+  });
+
+  it('많으면 말줄임으로 최대 7칸만 표시한다', () => {
+    assert.deepEqual(paginationItems(1, 20), [1, 2, 3, 4, 5, 'ellipsis', 20]);
+    assert.deepEqual(paginationItems(10, 20), [1, 'ellipsis', 9, 10, 11, 'ellipsis', 20]);
+    assert.deepEqual(paginationItems(20, 20), [1, 'ellipsis', 16, 17, 18, 19, 20]);
   });
 });

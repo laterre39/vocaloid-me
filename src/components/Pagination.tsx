@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { paginationItems } from '@/lib/pagination';
 
 interface PaginationProps {
   currentPage: number;
@@ -9,6 +10,9 @@ interface PaginationProps {
   /** 콜백 방식 (클라이언트 컴포넌트) */
   onPageChange?: (page: number) => void;
   ariaLabel?: string;
+  /** compact: 대시보드용 작은 버튼·간격 */
+  variant?: 'default' | 'compact';
+  className?: string;
 }
 
 /**
@@ -22,6 +26,8 @@ export default function Pagination({
   basePath,
   onPageChange,
   ariaLabel = '페이지 이동',
+  variant = 'default',
+  className,
 }: Readonly<PaginationProps>) {
   if (totalPages <= 1) return null;
   if (!basePath && !onPageChange) return null;
@@ -30,21 +36,8 @@ export default function Pagination({
   const hasPrev = page > 1;
   const hasNext = page < totalPages;
 
-  const pageNumbers: (number | 'ellipsis')[] = [];
-  if (totalPages <= 7) {
-    for (let i = 1; i <= totalPages; i += 1) pageNumbers.push(i);
-  } else {
-    const windowPages = [page - 1, page, page + 1].filter(
-      (n) => n > 1 && n < totalPages,
-    );
-    pageNumbers.push(1);
-    if (windowPages[0] > 2) pageNumbers.push('ellipsis');
-    pageNumbers.push(...windowPages);
-    if (windowPages[windowPages.length - 1] < totalPages - 1) {
-      pageNumbers.push('ellipsis');
-    }
-    pageNumbers.push(totalPages);
-  }
+  const pageNumbers = paginationItems(page, totalPages);
+  const compact = variant === 'compact';
 
   const createPageUrl = (n: number) => {
     if (!basePath) return '#';
@@ -53,10 +46,12 @@ export default function Pagination({
   };
 
   const buttonBase =
-    'flex h-11 min-w-11 items-center justify-center rounded-full px-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-miku-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg)]';
-  const inactiveClass = `${buttonBase} border-[1.5px] border-[var(--line)] bg-transparent text-[var(--ink)] hover:border-miku-400 hover:bg-[var(--mint-band)]`;
-  const activeClass = `${buttonBase} border-[1.5px] border-miku-400 bg-miku-400 font-bold text-neutral-900`;
-  const arrowClass = `${inactiveClass} disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-[var(--line)] disabled:hover:bg-transparent`;
+    `flex ${compact ? 'h-10 min-w-10' : 'h-11 min-w-11'} items-center justify-center rounded-full px-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-miku-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg)]`;
+  const inactiveClass = compact
+    ? `${buttonBase} border-[1.5px] border-[var(--line)] bg-[var(--card)] text-[var(--muted)] hover:border-miku-400 hover:text-[var(--accent)]`
+    : `${buttonBase} border-[1.5px] border-[var(--line)] bg-transparent text-[var(--ink)] hover:border-miku-400 hover:bg-[var(--mint-band)]`;
+  const activeClass = `${buttonBase} border-[1.5px] border-miku-400 bg-miku-400 font-bold ${compact ? 'text-miku-ink' : 'text-neutral-900'}`;
+  const arrowClass = `${inactiveClass} disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-[var(--line)] disabled:hover:bg-transparent disabled:hover:text-[var(--muted)]`;
 
   const renderArrow = (direction: 'prev' | 'next') => {
     const target = direction === 'prev' ? page - 1 : page + 1;
@@ -64,9 +59,9 @@ export default function Pagination({
     const label = direction === 'prev' ? '이전 페이지' : '다음 페이지';
     const icon =
       direction === 'prev' ? (
-        <ChevronLeft className="h-5 w-5" aria-hidden />
+        <ChevronLeft className={compact ? "h-4 w-4" : "h-5 w-5"} aria-hidden />
       ) : (
-        <ChevronRight className="h-5 w-5" aria-hidden />
+        <ChevronRight className={compact ? "h-4 w-4" : "h-5 w-5"} aria-hidden />
       );
 
     if (basePath) {
@@ -101,7 +96,7 @@ export default function Pagination({
         <span
           key={`ellipsis-${index}`}
           aria-hidden
-          className="flex h-11 w-6 items-center justify-center text-[var(--muted)]"
+          className={`flex ${compact ? "h-10 w-5" : "h-11 w-6"} items-center justify-center text-[var(--muted)]`}
         >
           …
         </span>
@@ -139,7 +134,7 @@ export default function Pagination({
   return (
     <nav
       aria-label={ariaLabel}
-      className="mt-12 flex flex-wrap items-center justify-center gap-2"
+      className={`${className ?? "mt-12"} flex flex-wrap items-center justify-center ${compact ? "gap-1.5" : "gap-2"}`}
     >
       {renderArrow('prev')}
       {pageNumbers.map(renderPageNumber)}

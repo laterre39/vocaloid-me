@@ -21,18 +21,15 @@ export const BirthdayListItem = ({
   <li
     className={`grid grid-cols-[3.25rem_minmax(0,1fr)_auto] items-center gap-2.5 text-sm ${
       vocaloid.isHighlight
-        ? '-mx-2.5 my-1 rounded-xl border bg-miku-pink-frost px-2.5 py-2 dark:bg-miku-pink/10'
+        ? '-mx-2.5 my-1 rounded-xl border border-miku-400 px-2.5 py-2'
         : 'border-b border-[var(--line)] py-2 last:border-b-0'
     }`}
-    style={
-      vocaloid.isHighlight ? { borderColor: vocaloid.color } : undefined
-    }
   >
     <>
       <span
         className={`text-[13px] tabular-nums ${
           vocaloid.isHighlight
-            ? 'font-bold text-miku-pink-deep dark:text-miku-pink'
+            ? 'font-bold text-miku-deep dark:text-miku-400'
             : 'text-neutral-500 dark:text-neutral-400'
         }`}
       >
@@ -45,7 +42,7 @@ export const BirthdayListItem = ({
       </span>
     </>
     {vocaloid.isHighlight ? (
-      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/70 px-2.5 py-1 text-xs font-extrabold tabular-nums text-miku-pink-deep ring-1 ring-inset ring-miku-pink/50 dark:bg-miku-pink/15 dark:text-miku-pink">
+      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--mint-chip)] px-2.5 py-1 text-xs font-extrabold tabular-nums text-miku-deep ring-1 ring-inset ring-miku-400/60 dark:text-miku-400">
         <Cake className="h-3.5 w-3.5" aria-hidden />
         {vocaloid.anniversary}주년
       </span>

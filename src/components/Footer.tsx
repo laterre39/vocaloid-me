@@ -234,7 +234,7 @@ export function Footer({ birthdays, sites }: FooterProps) {
                   </span>
                   <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-extrabold tabular-nums ${
                     vocaloid.isHighlight
-                      ? 'bg-miku-pink-frost text-miku-pink-deep ring-1 ring-inset ring-miku-pink/50 dark:bg-miku-pink/15 dark:text-miku-pink'
+                      ? 'bg-[var(--mint-chip)] text-miku-deep ring-1 ring-inset ring-miku-400/60 dark:text-miku-400'
                       : vocaloid.sortKey <= 7
                         ? 'bg-miku-400 text-miku-ink'
                         : 'bg-[var(--chip-bg)] text-[var(--muted-strong)]'

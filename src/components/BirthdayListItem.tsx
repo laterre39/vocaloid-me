@@ -1,4 +1,5 @@
 import React from 'react';
+import { Cake } from 'lucide-react';
 
 export interface VocaloidBirthday {
   name: string;
@@ -18,12 +19,20 @@ export const BirthdayListItem = ({
   vocaloid: VocaloidBirthday;
 }) => (
   <li
-    className={`grid grid-cols-[3.25rem_minmax(0,1fr)_auto] items-center gap-2.5 border-b border-[var(--line)] py-2 text-sm last:border-b-0 ${
-      vocaloid.isHighlight ? 'bg-miku-pink/10' : ''
+    className={`grid grid-cols-[3.25rem_minmax(0,1fr)_auto] items-center gap-2.5 text-sm ${
+      vocaloid.isHighlight
+        ? '-mx-2.5 my-1 rounded-xl border border-miku-400 px-2.5 py-2'
+        : 'border-b border-[var(--line)] py-2 last:border-b-0'
     }`}
   >
     <>
-      <span className="text-[13px] tabular-nums text-neutral-500 dark:text-neutral-400">
+      <span
+        className={`text-[13px] tabular-nums ${
+          vocaloid.isHighlight
+            ? 'font-bold text-miku-deep dark:text-miku-400'
+            : 'text-neutral-500 dark:text-neutral-400'
+        }`}
+      >
         {String(vocaloid.month).padStart(2, '0')}.
         {String(vocaloid.day).padStart(2, '0')}
       </span>
@@ -32,16 +41,21 @@ export const BirthdayListItem = ({
         <span className="min-w-0 [overflow-wrap:anywhere]">{vocaloid.name}</span>
       </span>
     </>
-    <span
-      className={`shrink-0 text-xs font-bold tabular-nums ${
-        vocaloid.isHighlight
-          ? 'text-miku-pink'
-          : vocaloid.sortKey <= 7
+    {vocaloid.isHighlight ? (
+      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--mint-chip)] px-2.5 py-1 text-xs font-extrabold tabular-nums text-miku-deep ring-1 ring-inset ring-miku-400/60 dark:text-miku-400">
+        <Cake className="h-3.5 w-3.5" aria-hidden />
+        {vocaloid.anniversary}주년
+      </span>
+    ) : (
+      <span
+        className={`shrink-0 text-xs font-bold tabular-nums ${
+          vocaloid.sortKey <= 7
             ? 'text-miku-600 dark:text-miku-400'
             : 'text-[var(--muted-strong)]'
-      }`}
-    >
-      {vocaloid.isHighlight ? `${vocaloid.anniversary}주년` : vocaloid.dDayText}
-    </span>
+        }`}
+      >
+        {vocaloid.dDayText}
+      </span>
+    )}
   </li>
 );

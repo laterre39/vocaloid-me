@@ -879,7 +879,7 @@ export default function PlaylistManagementClient({
 
           <AdminField
             label="구분"
-            hint="공식은 사이트에서 만든 플리, 비공식은 유저 추천 플리"
+            hint="공식은 에디터 픽, 비공식은 리스너 추천 탭에 표시됩니다"
           >
             <div className="grid grid-cols-2 gap-2">
               {[

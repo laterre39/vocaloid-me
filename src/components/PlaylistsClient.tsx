@@ -241,7 +241,7 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
       <PageHeader
         word="PLAYLIST"
         title="보컬로이드 플리"
-        description="사이트 공식 플리와 유저 추천 플리를 나눠서, 유튜브 플레이리스트로 바로 들어보세요."
+        description="에디터 픽과 리스너 추천 플리를 나눠서, 유튜브 플레이리스트로 바로 들어보세요."
       />
 
       {/* 모바일은 전체 너비 세그먼트, PC는 텍스트 탭에 민트 밑줄 */}
@@ -252,8 +252,8 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
       >
         {(
           [
-            { value: 'official', label: '공식 플리' },
-            { value: 'unofficial', label: '유저 추천 플리' },
+            { value: 'official', label: '에디터 픽' },
+            { value: 'unofficial', label: '리스너 추천' },
           ] as const
         ).map((option) => {
           const selected = tab === option.value;
@@ -341,7 +341,7 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
           <ListTransition transitionKey={`empty-${tab}`}>
             <p className="mt-4 rounded-2xl border-[1.5px] border-dashed border-[var(--line)] px-4 py-16 text-center text-sm text-[var(--muted)] sm:mt-6">
               {tabPlaylists.length === 0
-                ? `${tab === 'official' ? '공식' : '유저 추천'} 플레이리스트가 없습니다.`
+                ? `${tab === 'official' ? '에디터 픽' : '리스너 추천'} 플레이리스트가 없습니다.`
                 : '추천 플리 외에 표시할 플레이리스트가 없습니다.'}
             </p>
           </ListTransition>

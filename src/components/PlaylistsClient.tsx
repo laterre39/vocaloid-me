@@ -242,13 +242,14 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
         word="PLAYLIST"
         title="보컬로이드 플리"
         description="에디터가 고른 플리부터 리스너가 추천한 플리까지, 취향에 맞는 보카로 플리를 들어보세요."
+        className="mb-7"
       />
 
       {/* 모바일은 전체 너비, PC는 왼쪽 정렬 컴팩트 알약 세그먼트 */}
       <div
         role="tablist"
         aria-label="플레이리스트 구분"
-        className="mb-10 grid w-full grid-cols-2 gap-1 rounded-full border border-[var(--line)] bg-[var(--panel-soft)] p-1 sm:mb-12 sm:inline-flex sm:w-auto"
+        className="mb-8 grid w-full grid-cols-2 gap-1 rounded-full border border-[var(--line)] bg-[var(--panel-soft)] p-1 sm:mb-7 sm:inline-flex sm:w-auto"
       >
         {(
           [
@@ -264,7 +265,7 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
               role="tab"
               aria-selected={selected}
               onClick={() => handleTabChange(option.value)}
-              className={`relative min-h-11 rounded-full px-[18px] py-2 text-[15px] font-extrabold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-miku-400 sm:min-h-0 sm:text-base ${
+              className={`relative min-h-11 rounded-full px-[18px] py-2 text-[15px] font-extrabold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-miku-400 sm:min-h-0 sm:min-w-28 sm:text-base ${
                 selected
                   ? 'text-[var(--bg)]'
                   : 'text-[var(--muted)] hover:text-[var(--ink)]'

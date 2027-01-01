@@ -162,17 +162,20 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
 
   return (
     <>
+      <PageHeader
+        word="PLAYLIST"
+        title="보컬로이드 플리"
+        description="큐레이터가 고른 추천 플리부터 취향 저격 보카로 플리까지, 유튜브 플레이리스트로 바로 들어보세요."
+      />
+
       {/* 추천 플리 (isSlider 최대 3개) */}
       {sliderPlaylists.length > 0 && (
         <section aria-label="추천 플리">
-          <PageHeader
-            word="FEATURED"
-            title="추천 플리"
-            description="큐레이터가 골라둔 플레이리스트를 대표 트랙으로 먼저 만나보세요."
-            headingLevel={1}
-          />
-          {/* 추천도 아래 보카로 플리와 같은 카드 디자인으로 표시한다. */}
-          <div className="flex flex-col gap-6 sm:gap-8">
+          <h2 className="text-lg font-extrabold tracking-tight text-[var(--ink)]">
+            추천 플리
+          </h2>
+          {/* 추천도 아래 플리 목록과 같은 카드 디자인으로 표시한다. */}
+          <div className="mt-4 flex flex-col gap-6 sm:mt-6 sm:gap-8">
             {sliderPlaylists.map((playlist, index) => (
               <PlaylistCard
                 key={`${playlist.platform}-${playlist.id}`}
@@ -191,32 +194,29 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
       {/* 전체 플레이리스트: 섹션 간격 모바일 3rem / 데스크톱 4rem */}
       <section
         id="bocalo-ply-section"
-        aria-label="보카로 플리"
+        aria-label="플리 목록"
         className={`scroll-mt-24 ${sliderPlaylists.length > 0 ? 'mt-12 sm:mt-16' : ''}`}
       >
-        <PageHeader
-          word="PLAYLIST"
-          title="보카로 플리"
-          description="취향 저격 보카로 플리, 지금 바로 들어보세요."
-          headingLevel={sliderPlaylists.length > 0 ? 2 : 1}
-        />
+        <h2 className="text-lg font-extrabold tracking-tight text-[var(--ink)]">
+          플리 목록
+        </h2>
 
         {sortedPlaylists.length === 0 ? (
-          <p className="rounded-2xl border-[1.5px] border-dashed border-[var(--line)] px-4 py-16 text-center text-sm text-[var(--muted)]">
+          <p className="mt-4 rounded-2xl border-[1.5px] border-dashed border-[var(--line)] px-4 py-16 text-center text-sm text-[var(--muted)] sm:mt-6">
             {playlists.length === 0
               ? '표시할 플레이리스트가 없습니다.'
               : '추천 플리 외에 표시할 플레이리스트가 없습니다.'}
           </p>
         ) : (
           <>
-            <div className="mb-5 flex items-center justify-between gap-3 sm:mb-6">
+            <div className="mt-4 mb-5 flex items-center justify-between gap-3 sm:mt-6 sm:mb-6">
               <span className="text-sm font-bold text-[var(--muted)]">
                 총 {sortedPlaylists.length}개
               </span>
               <SortToggle
                 value={sort}
                 onChange={handleSortChange}
-                ariaLabel="보카로 플리 정렬"
+                ariaLabel="플리 목록 정렬"
               />
             </div>
             <ListTransition
@@ -239,7 +239,7 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
               currentPage={effectivePage}
               totalPages={totalPages}
               onPageChange={handlePageChange}
-              ariaLabel="보카로 플리 페이지 이동"
+              ariaLabel="플리 목록 페이지 이동"
             />
           </>
         )}

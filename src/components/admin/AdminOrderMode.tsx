@@ -130,6 +130,75 @@ function OrderRow({
   );
 }
 
+export function AdminOrderList({
+  items,
+  orderedIds,
+  onChange,
+}: {
+  items: AdminOrderItem[];
+  orderedIds: number[];
+  onChange: (orderedIds: number[]) => void;
+}) {
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+  const itemById = useMemo(
+    () => new Map(items.map((item) => [item.id, item])),
+    [items],
+  );
+  const orderedItems = orderedIds
+    .map((id) => itemById.get(id))
+    .filter((item): item is AdminOrderItem => item !== undefined);
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    const oldIndex = orderedIds.findIndex((id) => id === active.id);
+    const newIndex = orderedIds.findIndex((id) => id === over.id);
+    if (oldIndex < 0 || newIndex < 0) return;
+    onChange(arrayMove(orderedIds, oldIndex, newIndex));
+  };
+
+  const handleMove = (id: number, direction: -1 | 1) => {
+    const index = orderedIds.findIndex((itemId) => itemId === id);
+    const target = index + direction;
+    if (index < 0 || target < 0 || target >= orderedIds.length) return;
+    onChange(arrayMove(orderedIds, index, target));
+  };
+
+  if (orderedItems.length === 0) {
+    return (
+      <div className="rounded-[14px] border-[1.5px] border-[var(--line)] bg-[var(--card)] px-5 py-[52px] text-center text-[14.5px] text-[var(--muted)]">
+        순서를 조정할 항목이 없습니다.
+      </div>
+    );
+  }
+
+  return (
+    <DndContext
+      sensors={sensors}
+      collisionDetection={closestCenter}
+      onDragEnd={handleDragEnd}
+    >
+      <SortableContext items={orderedIds} strategy={verticalListSortingStrategy}>
+        <ol className="flex flex-col gap-2">
+          {orderedItems.map((item, index) => (
+            <OrderRow
+              key={item.id}
+              item={item}
+              position={index + 1}
+              isFirst={index === 0}
+              isLast={index === orderedItems.length - 1}
+              onMove={handleMove}
+            />
+          ))}
+        </ol>
+      </SortableContext>
+    </DndContext>
+  );
+}
+
 export function AdminOrderMode({
   title,
   description,
@@ -156,11 +225,6 @@ export function AdminOrderMode({
   // (사이드바로 다른 화면으로 이동한 경우까지 버튼으로 끌어오지 않게)
   const exitIntentRef = useRef(false);
 
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
-  );
-
   // 진입 시 제목으로 포커스를 옮기고, 나갈 때(취소·저장) 목록 화면의
   // 순서 조정 버튼으로 되돌린다. 버튼은 모드 전환으로 다시 마운트되므로
   // data 속성으로 찾아 다음 프레임에 포커스한다.
@@ -176,13 +240,6 @@ export function AdminOrderMode({
     };
   }, []);
 
-  const itemById = useMemo(
-    () => new Map(items.map((item) => [item.id, item])),
-    [items],
-  );
-  const orderedItems = orderedIds
-    .map((id) => itemById.get(id))
-    .filter((item): item is AdminOrderItem => item !== undefined);
   const isChanged = orderedIds.some((id, index) => id !== items[index]?.id);
 
   // 변경이 있으면 취소(버튼·ESC) 전에 확인을 거친다.
@@ -215,26 +272,6 @@ export function AdminOrderMode({
     // requestCancel은 isChanged·saving·onCancel에만 의존한다
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isChanged, saving, confirmingCancel, onCancel]);
-
-  const handleDragEnd = (event: DragEndEvent) => {
-    const { active, over } = event;
-    if (!over || active.id === over.id) return;
-    setOrderedIds((ids) => {
-      const oldIndex = ids.findIndex((id) => id === active.id);
-      const newIndex = ids.findIndex((id) => id === over.id);
-      if (oldIndex < 0 || newIndex < 0) return ids;
-      return arrayMove(ids, oldIndex, newIndex);
-    });
-  };
-
-  const handleMove = (id: number, direction: -1 | 1) => {
-    setOrderedIds((ids) => {
-      const index = ids.findIndex((itemId) => itemId === id);
-      const target = index + direction;
-      if (index < 0 || target < 0 || target >= ids.length) return ids;
-      return arrayMove(ids, index, target);
-    });
-  };
 
   const actions = (
     <>
@@ -285,38 +322,10 @@ export function AdminOrderMode({
 
       <AdminError error={error} />
       <div className={error ? "mt-3.5" : undefined}>
-        {orderedItems.length === 0 ? (
-          <div className="rounded-[14px] border-[1.5px] border-[var(--line)] bg-[var(--card)] px-5 py-[52px] text-center text-[14.5px] text-[var(--muted)]">
-            순서를 조정할 항목이 없습니다.
-          </div>
-        ) : (
-          <DndContext
-            sensors={sensors}
-            collisionDetection={closestCenter}
-            onDragEnd={handleDragEnd}
-          >
-            <SortableContext
-              items={orderedIds}
-              strategy={verticalListSortingStrategy}
-            >
-              <ol className="flex flex-col gap-2">
-                {orderedItems.map((item, index) => (
-                  <OrderRow
-                    key={item.id}
-                    item={item}
-                    position={index + 1}
-                    isFirst={index === 0}
-                    isLast={index === orderedItems.length - 1}
-                    onMove={handleMove}
-                  />
-                ))}
-              </ol>
-            </SortableContext>
-          </DndContext>
-        )}
+        <AdminOrderList items={items} orderedIds={orderedIds} onChange={setOrderedIds} />
       </div>
 
-      {orderedItems.length > 8 && (
+      {orderedIds.length > 8 && (
         <div className="mt-4 flex justify-end gap-2">{actions}</div>
       )}
 

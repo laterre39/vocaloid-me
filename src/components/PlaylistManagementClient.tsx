@@ -2,8 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUpDown } from "lucide-react";
-import { AdminOrderMode } from "@/components/admin/AdminOrderMode";
+import { ArrowUpDown, Save } from "lucide-react";
+import { AdminOrderList } from "@/components/admin/AdminOrderMode";
 import { normalizeYouTubePlaylistId } from "@/lib/validation";
 import { FaSpotify, FaYoutube } from "react-icons/fa";
 import {
@@ -135,8 +135,13 @@ export default function PlaylistManagementClient({
   const [currentPlaylist, setCurrentPlaylist] = useState<VocaPlaylist | null>(
     null,
   );
-  const [orderCategory, setOrderCategory] = useState<boolean | null>(null);
-  const [lastOrderCategory, setLastOrderCategory] = useState(true);
+  const [isOrderModalOpen, setIsOrderModalOpen] = useState(false);
+  const [orderTab, setOrderTab] = useState(true);
+  const [orderDrafts, setOrderDrafts] = useState<{
+    official: number[];
+    unofficial: number[];
+  }>({ official: [], unofficial: [] });
+  const [confirmingOrderClose, setConfirmingOrderClose] = useState(false);
   const [orderSaving, setOrderSaving] = useState(false);
   const [orderError, setOrderError] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
@@ -204,6 +209,16 @@ export default function PlaylistManagementClient({
     }),
     [featuredPlaylists],
   );
+  const orderChanged = {
+    official: orderDrafts.official.some(
+      (id, index) => id !== featuredByOfficial.official[index]?.id,
+    ),
+    unofficial: orderDrafts.unofficial.some(
+      (id, index) => id !== featuredByOfficial.unofficial[index]?.id,
+    ),
+  };
+  const hasOrderChanges = orderChanged.official || orderChanged.unofficial;
+
   const featuredPositionById = useMemo(() => {
     const positions = new Map<number, number>();
     for (const isOfficial of [true, false]) {
@@ -459,48 +474,92 @@ export default function PlaylistManagementClient({
     }
   };
 
-  const handleSaveOrder = async (orderedIds: number[]) => {
-    if (orderSaving || orderCategory === null) return;
-    const isOfficial = orderCategory;
+  const openOrderModal = () => {
+    setOrderDrafts({
+      official: featuredByOfficial.official.map((playlist) => playlist.id),
+      unofficial: featuredByOfficial.unofficial.map((playlist) => playlist.id),
+    });
+    setOrderTab(
+      featuredByOfficial.official.length === 0 &&
+        featuredByOfficial.unofficial.length > 0
+        ? false
+        : true,
+    );
+    setOrderError(null);
+    setConfirmingOrderClose(false);
+    setIsOrderModalOpen(true);
+  };
+
+  const closeOrderModal = () => {
+    setConfirmingOrderClose(false);
+    setOrderError(null);
+    setIsOrderModalOpen(false);
+  };
+
+  const requestCloseOrderModal = () => {
+    if (orderSaving) return;
+    if (hasOrderChanges) {
+      setConfirmingOrderClose(true);
+    } else {
+      closeOrderModal();
+    }
+  };
+
+  const handleSaveOrder = async () => {
+    if (orderSaving || !hasOrderChanges) return;
+    const categories = [
+      { isOfficial: true, label: "공식", changed: orderChanged.official, orderedIds: orderDrafts.official },
+      { isOfficial: false, label: "비공식", changed: orderChanged.unofficial, orderedIds: orderDrafts.unofficial },
+    ].filter((category) => category.changed);
     setOrderSaving(true);
     setOrderError(null);
     try {
-      const response = await fetch("/api/playlists", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          isOfficial,
-          items: orderedIds.map((id, index) => ({ id, order: index })),
-        }),
-      });
-      if (!response.ok) {
-        setOrderError(
-          await adminErrorMessage(response, "순서 저장에 실패했습니다."),
-        );
-        return;
+      for (const category of categories) {
+        const response = await fetch("/api/playlists", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            isOfficial: category.isOfficial,
+            items: category.orderedIds.map((id, index) => ({ id, order: index })),
+          }),
+        });
+        if (!response.ok) {
+          setOrderError(
+            await adminErrorMessage(response, "순서 저장에 실패했습니다."),
+          );
+          return;
+        }
+        // 서버와 같은 규칙으로 로컬 순서도 맞춘다.
+        // 공식 추천은 0번대, 비공식 추천은 100번대를 써서 구분별 순서를
+        // 따로 유지하면서 메인에서는 공식 추천이 먼저 표시된다.
+        setPlaylists((prev) => {
+          const otherIds = prev
+            .filter(
+              (playlist) =>
+                playlist.is_slider &&
+                playlist.is_official !== category.isOfficial,
+            )
+            .sort((a, b) => a.order - b.order || b.id - a.id)
+            .map((playlist) => playlist.id);
+          const orderById = new Map<number, number>();
+          category.orderedIds.forEach((id, index) =>
+            orderById.set(id, (category.isOfficial ? 0 : 100) + index),
+          );
+          otherIds.forEach((id, index) =>
+            orderById.set(id, (category.isOfficial ? 100 : 0) + index),
+          );
+          return prev.map((playlist) =>
+            orderById.has(playlist.id)
+              ? { ...playlist, order: orderById.get(playlist.id) as number }
+              : playlist,
+          );
+        });
       }
-      // 서버와 같은 규칙으로 로컬 순서도 맞춘다.
-      // 공식 추천은 0번대, 비공식 추천은 100번대를 써서 구분별 순서를
-      // 따로 유지하면서 메인에서는 공식 추천이 먼저 표시된다.
-      const orderById = new Map<number, number>();
-      orderedIds.forEach((id, index) =>
-        orderById.set(id, (isOfficial ? 0 : 100) + index),
-      );
-      featuredPlaylists
-        .filter((playlist) => playlist.is_official !== isOfficial)
-        .forEach((playlist, index) =>
-          orderById.set(playlist.id, (isOfficial ? 100 : 0) + index),
-        );
-      setPlaylists((prev) =>
-        prev.map((playlist) =>
-          orderById.has(playlist.id)
-            ? { ...playlist, order: orderById.get(playlist.id) as number }
-            : playlist,
-        ),
-      );
-      setOrderCategory(null);
+      closeOrderModal();
       adminToast.success(
-        `${isOfficial ? "공식" : "비공식"} 추천 플레이리스트 순서를 저장했습니다.`,
+        categories.length === 2
+          ? "공식·비공식 추천 플레이리스트 순서를 저장했습니다."
+          : `${categories[0].label} 추천 플레이리스트 순서를 저장했습니다.`,
       );
       router.refresh();
     } catch {
@@ -512,34 +571,6 @@ export default function PlaylistManagementClient({
 
   if (!mounted) return null;
 
-  if (orderCategory !== null) {
-    const categoryLabel = orderCategory ? "공식" : "비공식";
-    const categoryFeatured = orderCategory
-      ? featuredByOfficial.official
-      : featuredByOfficial.unofficial;
-    return (
-      <AdminOrderMode
-        title={`${categoryLabel} 추천 플레이리스트 순서 조정`}
-        description={`${categoryLabel} 추천 노출 플레이리스트만 드래그로 순서를 바꿉니다. ${orderCategory ? "비공식" : "공식"} 추천 순서에는 영향을 주지 않으며, 메인 추천 플레이리스트는 공식 추천을 먼저 표시하고 부족하면 비공식 추천으로 채웁니다.`}
-        items={categoryFeatured.map((p) => ({
-          id: p.id,
-          title: p.name,
-          subtitle: [p.creator, p.platform === "youtube" ? "YouTube" : "Spotify"]
-            .filter(Boolean)
-            .join(" · "),
-          badge: `${categoryLabel} · 추천 노출`,
-        }))}
-        saving={orderSaving}
-        error={orderError}
-        onCancel={() => {
-          setOrderError(null);
-          setOrderCategory(null);
-        }}
-        onSave={handleSaveOrder}
-      />
-    );
-  }
-
   return (
     <div>
       <AdminPageHead
@@ -548,35 +579,18 @@ export default function PlaylistManagementClient({
         addLabel="플레이리스트 등록"
         onAdd={() => openModal()}
       >
-        {[
-          {
-            isOfficial: true,
-            label: "공식 추천 순서",
-            count: featuredByOfficial.official.length,
-          },
-          {
-            isOfficial: false,
-            label: "비공식 추천 순서",
-            count: featuredByOfficial.unofficial.length,
-          },
-        ].map((option) => (
-          <button
-            key={option.label}
-            type="button"
-            data-admin-order-trigger={
-              lastOrderCategory === option.isOfficial || undefined
-            }
-            onClick={() => {
-              setLastOrderCategory(option.isOfficial);
-              setOrderCategory(option.isOfficial);
-            }}
-            disabled={option.count < 2}
-            className="admin-btn"
-          >
-            <ArrowUpDown className="h-4 w-4" aria-hidden />
-            {option.label}
-          </button>
-        ))}
+        <button
+          type="button"
+          onClick={openOrderModal}
+          disabled={
+            featuredByOfficial.official.length < 2 &&
+            featuredByOfficial.unofficial.length < 2
+          }
+          className="admin-btn"
+        >
+          <ArrowUpDown className="h-4 w-4" aria-hidden />
+          추천 순서 조정
+        </button>
       </AdminPageHead>
       <AdminToolbar
         query={list.query}
@@ -733,6 +747,98 @@ export default function PlaylistManagementClient({
         page={list.page}
         totalPages={list.totalPages}
         onPageChange={list.setPage}
+      />
+
+      <AdminFormModal
+        open={isOrderModalOpen}
+        title="추천 플레이리스트 순서 조정"
+        description="공식·비공식 추천 노출 플레이리스트를 탭별로 드래그해 순서를 바꿉니다. 메인은 공식 추천을 먼저 표시하고 부족하면 비공식 추천으로 채웁니다."
+        onClose={requestCloseOrderModal}
+        wide
+      >
+        <div
+          role="tablist"
+          aria-label="추천 플레이리스트 구분"
+          className="mb-4 grid grid-cols-2 gap-1 rounded-full border-[1.5px] border-[var(--line)] bg-[var(--panel-soft)] p-1"
+        >
+          {[
+            { isOfficial: true, label: "공식" },
+            { isOfficial: false, label: "비공식" },
+          ].map((tab) => (
+            <button
+              key={tab.label}
+              type="button"
+              role="tab"
+              aria-selected={orderTab === tab.isOfficial}
+              onClick={() => setOrderTab(tab.isOfficial)}
+              className={`rounded-full px-4 py-2.5 text-sm font-bold transition-colors ${
+                orderTab === tab.isOfficial
+                  ? "bg-miku-400 text-white"
+                  : "text-[var(--muted)] hover:text-[var(--ink)]"
+              }`}
+            >
+              {tab.label}
+              {(tab.isOfficial ? orderChanged.official : orderChanged.unofficial) && (
+                <span className="ml-1.5 text-xs font-semibold">· 변경됨</span>
+              )}
+            </button>
+          ))}
+        </div>
+        <AdminOrderList
+          items={(orderTab
+            ? featuredByOfficial.official
+            : featuredByOfficial.unofficial
+          ).map((playlist) => ({
+            id: playlist.id,
+            title: playlist.name,
+            subtitle: [
+              playlist.creator,
+              playlist.platform === "youtube" ? "YouTube" : "Spotify",
+            ]
+              .filter(Boolean)
+              .join(" · "),
+            badge: `${orderTab ? "공식" : "비공식"} · 추천 노출`,
+          }))}
+          orderedIds={orderTab ? orderDrafts.official : orderDrafts.unofficial}
+          onChange={(orderedIds) =>
+            setOrderDrafts((prev) =>
+              orderTab
+                ? { ...prev, official: orderedIds }
+                : { ...prev, unofficial: orderedIds },
+            )
+          }
+        />
+        <AdminError error={orderError} />
+        <div className="mt-6 flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={requestCloseOrderModal}
+            disabled={orderSaving}
+            className="admin-btn"
+          >
+            취소
+          </button>
+          <button
+            type="button"
+            onClick={handleSaveOrder}
+            disabled={orderSaving || !hasOrderChanges}
+            className="admin-btn admin-btn-primary"
+          >
+            <Save className="h-4 w-4" aria-hidden />
+            {orderSaving ? "저장 중..." : "순서 저장"}
+          </button>
+        </div>
+      </AdminFormModal>
+
+      <AdminConfirmModal
+        open={confirmingOrderClose}
+        title="변경한 순서를 버리시겠습니까?"
+        description="저장하지 않은 순서 변경이 사라지고 원래 순서로 돌아갑니다."
+        confirmLabel="버리고 나가기"
+        loadingLabel="나가는 중..."
+        confirmTone="primary"
+        onCancel={() => setConfirmingOrderClose(false)}
+        onConfirm={closeOrderModal}
       />
 
       <AdminFormModal

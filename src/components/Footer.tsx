@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { ArrowRight, Coffee, Send, X } from 'lucide-react';
+import { ArrowRight, Cake, Coffee, Send, X } from 'lucide-react';
 import { LinkedSiteCard } from './LinkedSiteCard';
 import { LogoMark } from './LogoMark';
 import { BirthdayListItem, type VocaloidBirthday } from './BirthdayListItem';
@@ -213,7 +213,16 @@ export function Footer({ birthdays, sites }: FooterProps) {
               {sortedBirthdays.slice(0, 4).map((vocaloid) => (
                 <li
                   key={vocaloid.name}
-                  className="flex items-center gap-2.5 rounded-xl border-[1.5px] border-[var(--line)] px-3 py-2.5"
+                  className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 ${
+                    vocaloid.isHighlight
+                      ? 'border'
+                      : 'border-[1.5px] border-[var(--line)]'
+                  }`}
+                  style={
+                    vocaloid.isHighlight
+                      ? { borderColor: vocaloid.color }
+                      : undefined
+                  }
                 >
                   <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full ring-[1.5px] ring-black/15 dark:ring-white/50" style={{ backgroundColor: vocaloid.color }} />
                   <span className="min-w-0 flex-1">
@@ -223,13 +232,16 @@ export function Footer({ birthdays, sites }: FooterProps) {
                       {vocaloid.isHighlight ? ` · ${vocaloid.anniversary}주년` : ''}
                     </span>
                   </span>
-                  <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-extrabold tabular-nums ${
+                  <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-extrabold tabular-nums ${
                     vocaloid.isHighlight
-                      ? 'bg-miku-pink text-miku-pink-ink'
+                      ? 'bg-miku-pink-frost text-miku-pink-deep ring-1 ring-inset ring-miku-pink/50 dark:bg-miku-pink/15 dark:text-miku-pink'
                       : vocaloid.sortKey <= 7
                         ? 'bg-miku-400 text-miku-ink'
                         : 'bg-[var(--chip-bg)] text-[var(--muted-strong)]'
                   }`}>
+                    {vocaloid.isHighlight && (
+                      <Cake className="h-3.5 w-3.5" aria-hidden />
+                    )}
                     {vocaloid.isHighlight ? '오늘' : vocaloid.dDayText}
                   </span>
                 </li>

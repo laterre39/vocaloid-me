@@ -52,7 +52,7 @@ function PlaylistCardSkeleton({ id }: { id: string }) {
         {Array.from({ length: 5 }).map((_, i) => (
           <div
             key={i}
-            className={`aspect-video w-full animate-pulse rounded-xl bg-neutral-200 dark:bg-neutral-800 ${i === 4 ? 'hidden md:block' : ''}`}
+            className={`aspect-video w-full animate-pulse rounded-xl bg-neutral-200 dark:bg-neutral-800 ${i === 0 ? 'col-span-2 md:col-span-1' : ''}`}
           />
         ))}
       </div>
@@ -156,7 +156,7 @@ export default function PlaylistCard({
               href={item.url}
               target="_blank"
               rel="noopener noreferrer"
-              className={`group/item relative block aspect-video overflow-hidden rounded-xl bg-neutral-200 dark:bg-neutral-800 ${trackIndex === 4 ? 'hidden md:block' : ''}`}
+              className={`group/item relative block aspect-video overflow-hidden rounded-xl bg-neutral-200 dark:bg-neutral-800 ${trackIndex === 0 ? 'col-span-2 md:col-span-1' : ''}`}
               aria-label={`${item.title} - ${item.artist} (새 창)`}
             >
               {item.thumbnail ? (
@@ -165,7 +165,7 @@ export default function PlaylistCard({
                   src={item.thumbnail}
                   alt=""
                   fill
-                  sizes="(max-width: 767px) 50vw, 20vw"
+                  sizes={trackIndex === 0 ? '(max-width: 767px) 100vw, 20vw' : '(max-width: 767px) 50vw, 20vw'}
                   className="object-cover transition-transform duration-300 group-hover/item:scale-105"
                 />
               ) : (
@@ -173,8 +173,8 @@ export default function PlaylistCard({
                   <ImageOff className="h-8 w-8 text-neutral-400" aria-hidden />
                 </span>
               )}
-              <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent px-2.5 pb-2 pt-8 text-white">
-                <span className="line-clamp-2 break-words text-[13px] font-semibold leading-tight" title={item.title}>
+              <span className={`absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent px-2.5 pb-2 pt-8 text-white ${trackIndex === 0 ? 'px-3.5 pb-3 pt-10 md:px-2.5 md:pb-2 md:pt-8' : ''}`}>
+                <span className={`line-clamp-2 break-words text-[13px] font-semibold leading-tight ${trackIndex === 0 ? 'text-base md:text-[13px]' : ''}`} title={item.title}>
                   {item.title}
                 </span>
                 <span className="block truncate text-[11px] text-white/80" title={item.artist}>

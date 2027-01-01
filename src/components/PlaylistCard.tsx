@@ -44,15 +44,18 @@ function PlaylistCardSkeleton({ id }: { id: string }) {
       aria-label="플레이리스트를 불러오는 중"
     >
       <div className="flex items-start justify-between gap-4" aria-hidden>
-        <div className={`${PLAYLIST_SKELETON_BLOCK} h-7 w-3/5`} />
+        <div className={`${PLAYLIST_SKELETON_BLOCK} h-7 min-w-0 flex-1`} />
         <div className={`${PLAYLIST_SKELETON_BLOCK} h-8 w-24 shrink-0 rounded-full`} />
       </div>
       <div className={`${PLAYLIST_SKELETON_BLOCK} mt-3 h-4 w-1/4`} aria-hidden />
-      <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-5" aria-hidden>
+      {/* 썸네일 개수: 모바일 1개, 폴드 펼침 너비(560px~) 2개, md 이상 5개 */}
+      <div className="mt-6 grid grid-cols-1 gap-3 min-[560px]:grid-cols-2 md:grid-cols-5" aria-hidden>
         {Array.from({ length: 5 }).map((_, i) => (
           <div
             key={i}
-            className={`aspect-video w-full animate-pulse rounded-xl bg-neutral-200 dark:bg-neutral-800 ${i === 0 ? 'col-span-2 md:col-span-1' : ''}`}
+            className={`aspect-video w-full animate-pulse rounded-xl bg-neutral-200 dark:bg-neutral-800 ${
+              i === 1 ? 'hidden min-[560px]:block' : i > 1 ? 'hidden md:block' : ''
+            }`}
           />
         ))}
       </div>
@@ -79,7 +82,9 @@ export default function PlaylistCard({
   const [isExpanded, setIsExpanded] = useState(false);
 
   if (loading) {
-    return <PlaylistCardSkeleton id={`playlist-${platform}-${playlistId}`} />;
+    return (
+      <PlaylistCardSkeleton id={`playlist-${platform}-${playlistId}`} />
+    );
   }
 
   if (error || !data) {
@@ -89,7 +94,7 @@ export default function PlaylistCard({
         className={`${PLAYLIST_CARD_SHELL} scroll-mt-24 px-5 py-10 text-center`}
       >
         <TriangleAlert className="mx-auto mb-2 h-7 w-7 text-miku-pink" aria-hidden />
-        <p className="font-bold text-[var(--ink)]">{playlistTitle}</p>
+        <p className="break-words font-bold text-[var(--ink)]">{playlistTitle}</p>
         <p className="mt-1 text-sm text-[var(--muted)]">
           플레이리스트를 불러오지 못했습니다.
         </p>
@@ -113,17 +118,17 @@ export default function PlaylistCard({
   return (
     <article
       id={`playlist-${platform}-${playlistId}`}
-      className={`${PLAYLIST_CARD_SHELL} scroll-mt-24 p-4 transition-shadow duration-300 sm:p-6`}
+      className={`${PLAYLIST_CARD_SHELL} scroll-mt-24 p-4 sm:p-6`}
     >
       {/* 제목 · Tracks 배지 */}
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+      <div className="flex items-start justify-between gap-x-4">
         <h3
           className="min-w-0 flex-1 break-words text-xl font-bold leading-snug text-[var(--ink)]"
           title={playlistTitle}
         >
           {playlistTitle}
         </h3>
-        <span className={PLAYLIST_BADGE}>
+        <span className={`${PLAYLIST_BADGE} shrink-0`}>
           <Music className="h-3.5 w-3.5" aria-hidden />
           {totalResults} Tracks
         </span>
@@ -148,15 +153,23 @@ export default function PlaylistCard({
       </div>
       <p className="ml-7 mt-0.5 text-sm text-[var(--muted)]">큐레이터가 엄선한 트랙</p>
 
+      {/* 썸네일 개수: 모바일 1개, 폴드 펼침 너비(560px~) 2개, md 이상 5개.
+          숨긴 썸네일 링크는 display:none이라 포커스·스크린리더에도 노출되지 않는다. */}
       {featuredTracks.length > 0 ? (
-        <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-5">
+        <div className="mt-4 grid grid-cols-1 gap-3 min-[560px]:grid-cols-2 md:grid-cols-5">
           {featuredTracks.map((item, trackIndex) => (
             <a
               key={`${item.id}-${trackIndex}`}
               href={item.url}
               target="_blank"
               rel="noopener noreferrer"
-              className={`group/item relative block aspect-video overflow-hidden rounded-xl bg-neutral-200 dark:bg-neutral-800 ${trackIndex === 0 ? 'col-span-2 md:col-span-1' : ''}`}
+              className={`group/item relative aspect-video overflow-hidden rounded-xl bg-neutral-200 dark:bg-neutral-800 ${
+                trackIndex === 0
+                  ? 'block'
+                  : trackIndex === 1
+                    ? 'hidden min-[560px]:block'
+                    : 'hidden md:block'
+              }`}
               aria-label={`${item.title} - ${item.artist} (새 창)`}
             >
               {item.thumbnail ? (
@@ -165,7 +178,11 @@ export default function PlaylistCard({
                   src={item.thumbnail}
                   alt=""
                   fill
-                  sizes={trackIndex === 0 ? '(max-width: 767px) 100vw, 20vw' : '(max-width: 767px) 50vw, 20vw'}
+                  sizes={
+                    trackIndex === 0
+                      ? '(max-width: 559px) 100vw, (max-width: 767px) 50vw, 20vw'
+                      : '(max-width: 767px) 50vw, 20vw'
+                  }
                   className="object-cover transition-transform duration-300 group-hover/item:scale-105"
                 />
               ) : (

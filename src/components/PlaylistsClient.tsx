@@ -264,7 +264,7 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
               role="tab"
               aria-selected={selected}
               onClick={() => handleTabChange(option.value)}
-              className={`relative min-h-11 rounded-full px-3 text-sm font-extrabold transition-colors sm:min-h-0 sm:rounded-none sm:px-1 sm:pb-[13px] sm:pt-1 sm:text-lg ${
+              className={`relative min-h-11 rounded-full px-3 text-sm font-extrabold transition-colors sm:min-h-0 sm:rounded-none sm:px-0 sm:pb-[13px] sm:pt-1 sm:text-lg ${
                 selected
                   ? 'text-[var(--bg)] sm:text-[var(--ink)]'
                   : 'text-[var(--muted)] hover:text-[var(--ink)]'
@@ -277,7 +277,7 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
                   aria-hidden
                   layoutId="playlist-tab-indicator"
                   transition={{ duration: 0.28, ease: EASE_OUT }}
-                  className="absolute inset-0 rounded-full bg-[var(--ink)] sm:inset-x-1 sm:top-auto sm:bottom-0 sm:h-[3px] sm:bg-miku-400"
+                  className="absolute inset-0 rounded-full bg-[var(--ink)] sm:inset-x-0 sm:top-auto sm:bottom-0 sm:h-[3px] sm:bg-miku-400"
                 />
               )}
               <span className="relative">{option.label}</span>
@@ -289,7 +289,10 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
       {/* 추천 플리 (공식·비공식 각각 isSlider 최대 3개) */}
       {sliderPlaylists.length > 0 && (
         <ListTransition transitionKey={`featured-${tab}`}>
-        <section aria-label="추천 플리">
+        <section
+          aria-label="추천 플리"
+          className="rounded-[20px] bg-[var(--mint-band)] px-4 py-6 sm:px-6 sm:py-8"
+        >
           <h2 className="text-lg font-extrabold tracking-tight text-[var(--ink)]">
             <span
               className="block text-[11px] font-black uppercase tracking-[0.18em] text-[var(--accent)]"
@@ -321,14 +324,11 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
         </ListTransition>
       )}
 
-      {/* 전체 플레이리스트: 앨범 페이지처럼 추천 섹션과 구분선으로 나눈다. */}
       <section
         id="bocalo-ply-section"
         aria-label="플리 목록"
         className={`scroll-mt-24 ${
-          sliderPlaylists.length > 0
-            ? 'mt-10 border-t border-[var(--line)] pt-10 sm:mt-12'
-            : ''
+          sliderPlaylists.length > 0 ? 'mt-14 sm:mt-16' : ''
         }`}
       >
         <h2 className="text-lg font-extrabold tracking-tight text-[var(--ink)]">

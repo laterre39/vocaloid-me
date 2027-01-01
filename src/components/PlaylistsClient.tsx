@@ -8,7 +8,6 @@ import { PageHeader } from '@/components/PageHeader';
 import { EASE_OUT, ListTransition } from '@/components/motion';
 import {
   ListCountText,
-  SortToggle,
   parseSortParam,
   type ListSort,
 } from '@/components/SortToggle';
@@ -243,52 +242,58 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
 
   return (
     <>
-      <PageHeader
-        word="PLAYLIST"
-        title="보컬로이드 플리"
-        description="에디터가 고른 플리부터 리스너가 추천한 플리까지, 취향에 맞는 보카로 플리를 들어보세요."
-        className="mb-7"
-      />
+      {/*
+        음악 서비스의 카테고리 페이지처럼 제목·설명과 구분 전환을 한 헤더 행으로 묶는다.
+        태블릿 이상에서는 세그먼트를 오른쪽에 두고, 모바일에서는 설명 아래 전체 너비로 둔다.
+      */}
+      <div className="mb-8 grid items-end gap-6 sm:mb-10 md:grid-cols-[minmax(0,1fr)_auto] md:gap-8">
+        <PageHeader
+          word="PLAYLIST"
+          title="보컬로이드 플리"
+          description="에디터가 고른 플리부터 리스너가 추천한 플리까지, 취향에 맞는 보카로 플리를 들어보세요."
+          className="mb-0 min-w-0"
+          descriptionClassName="mt-2 max-w-xl text-sm leading-relaxed text-[var(--muted)]"
+        />
 
-      {/* 모바일은 전체 너비, PC는 왼쪽 정렬 컴팩트 알약 세그먼트 */}
-      <div
-        role="tablist"
-        aria-label="플레이리스트 구분"
-        className="mb-8 grid w-full grid-cols-2 gap-1 rounded-full border border-[var(--line)] bg-[var(--panel-soft)] p-1 sm:mb-7 sm:inline-flex sm:w-auto"
-      >
-        {(
-          [
-            { value: 'official', label: '에디터 픽' },
-            { value: 'unofficial', label: '리스너 추천' },
-          ] as const
-        ).map((option) => {
-          const selected = tab === option.value;
-          return (
-            <button
-              key={option.value}
-              type="button"
-              role="tab"
-              aria-selected={selected}
-              onClick={() => handleTabChange(option.value)}
-              className={`relative min-h-11 rounded-full px-[18px] py-2 text-[15px] font-extrabold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-miku-400 sm:min-h-0 sm:min-w-28 sm:text-base ${
-                selected
-                  ? 'text-[var(--bg)]'
-                  : 'text-[var(--muted)] hover:text-[var(--ink)]'
-              }`}
-            >
-              {/* 선택 알약은 layoutId로 탭 사이를 부드럽게 이동한다. */}
-              {selected && (
-                <motion.span
-                  aria-hidden
-                  layoutId="playlist-tab-indicator"
-                  transition={{ duration: 0.28, ease: EASE_OUT }}
-                  className="absolute inset-0 rounded-full bg-[var(--ink)]"
-                />
-              )}
-              <span className="relative">{option.label}</span>
-            </button>
-          );
-        })}
+        <div
+          role="tablist"
+          aria-label="플레이리스트 구분"
+          className="grid w-full grid-cols-2 gap-1 rounded-full border border-[var(--line)] bg-[var(--panel-soft)] p-1 md:w-auto"
+        >
+          {(
+            [
+              { value: 'official', label: '에디터 픽' },
+              { value: 'unofficial', label: '리스너 추천' },
+            ] as const
+          ).map((option) => {
+            const selected = tab === option.value;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                onClick={() => handleTabChange(option.value)}
+                className={`relative min-h-11 rounded-full px-[18px] py-2 text-[15px] font-extrabold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-miku-400 md:min-w-28 md:text-base ${
+                  selected
+                    ? 'text-[var(--bg)]'
+                    : 'text-[var(--muted)] hover:text-[var(--ink)]'
+                }`}
+              >
+                {/* 선택 알약은 layoutId로 탭 사이를 부드럽게 이동한다. */}
+                {selected && (
+                  <motion.span
+                    aria-hidden
+                    layoutId="playlist-tab-indicator"
+                    transition={{ duration: 0.28, ease: EASE_OUT }}
+                    className="absolute inset-0 rounded-full bg-[var(--ink)]"
+                  />
+                )}
+                <span className="relative">{option.label}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* 추천 플리 (공식·비공식 각각 isSlider 최대 3개) */}
@@ -333,21 +338,66 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
         id="bocalo-ply-section"
         aria-label="플리 목록"
         className={`scroll-mt-24 ${
-          sliderPlaylists.length > 0 ? 'mt-14 sm:mt-16' : ''
+          sliderPlaylists.length > 0 ? 'mt-12 sm:mt-14' : ''
         }`}
       >
-        <h2 className="text-lg font-extrabold tracking-tight text-[var(--ink)]">
-          <span
-            className="block text-[11px] font-black uppercase tracking-[0.18em] text-[var(--accent)]"
-            aria-hidden
-          >
-            All Playlists
-          </span>
-          <span className="mt-1 flex min-w-0 items-baseline gap-2">
-            <span className="shrink-0">플리 목록</span>
-            <ListCountText count={sortedPlaylists.length} unit="개" />
-          </span>
-        </h2>
+        {/*
+          목록 툴바: 제목·개수는 왼쪽, 정렬은 오른쪽에 둔다.
+          정렬은 카테고리 세그먼트보다 낮은 위계의 텍스트 토글로 표현한다.
+        */}
+        <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
+          <h2 className="min-w-0 text-lg font-extrabold tracking-tight text-[var(--ink)]">
+            <span
+              className="block text-[11px] font-black uppercase tracking-[0.18em] text-[var(--accent)]"
+              aria-hidden
+            >
+              All Playlists
+            </span>
+            <span className="mt-1 flex min-w-0 items-baseline gap-2">
+              <span className="shrink-0">플리 목록</span>
+              <ListCountText count={sortedPlaylists.length} unit="개" />
+            </span>
+          </h2>
+
+          {sortedPlaylists.length > 0 && (
+            <div
+              role="group"
+              aria-label="플리 목록 정렬"
+              className="flex shrink-0 items-center"
+            >
+              {(
+                [
+                  { value: 'new', label: '최신순' },
+                  { value: 'old', label: '오래된순' },
+                ] as const
+              ).map((option, index) => {
+                const selected = sort === option.value;
+                return (
+                  <span key={option.value} className="flex items-center">
+                    {index > 0 && (
+                      <span
+                        aria-hidden
+                        className="mx-1 h-3 w-px bg-[var(--line)]"
+                      />
+                    )}
+                    <button
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => handleSortChange(option.value)}
+                      className={`min-h-11 rounded-md px-2 text-[13px] whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-miku-400 ${
+                        selected
+                          ? 'font-extrabold text-[var(--ink)]'
+                          : 'font-semibold text-[var(--muted)] hover:text-[var(--ink)]'
+                      }`}
+                    >
+                      {option.label}
+                    </button>
+                  </span>
+                );
+              })}
+            </div>
+          )}
+        </div>
 
         {sortedPlaylists.length === 0 ? (
           <ListTransition transitionKey={`empty-${tab}`}>
@@ -359,16 +409,9 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
           </ListTransition>
         ) : (
           <>
-            <div className="mt-3 mb-5 flex items-center justify-end sm:mt-4 sm:mb-6">
-              <SortToggle
-                value={sort}
-                onChange={handleSortChange}
-                ariaLabel="플리 목록 정렬"
-              />
-            </div>
             <ListTransition
               transitionKey={`${tab}-${sort}-${effectivePage}`}
-              className="flex flex-col gap-6 sm:gap-8"
+              className="mt-5 flex flex-col gap-6 sm:mt-6 sm:gap-8"
             >
               {paginatedPlaylists.map((playlist, index) => (
                 <CardEntrance

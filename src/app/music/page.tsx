@@ -299,7 +299,7 @@ function MusicContent() {
 
             <PageHeader
                 word="MUSIC"
-                title="보컬로이드 음악 랭킹"
+                title="음악"
                 description="최근 3개월 신곡 랭킹과 연도·상하반기별 시즌 랭킹을 확인하세요."
             />
 

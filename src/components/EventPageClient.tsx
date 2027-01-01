@@ -250,7 +250,7 @@ export function EventPageClient({ initialEvents }: EventPageClientProps) {
     <div ref={mainRef} className="scroll-mt-20">
       <PageHeader
         word="EVENT"
-        title="보컬로이드 이벤트"
+        title="이벤트"
         description="보컬로이드 관련 전체 이벤트 목록입니다. 예정된 이벤트부터 순서대로 안내합니다."
       />
 

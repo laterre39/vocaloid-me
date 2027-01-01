@@ -249,7 +249,7 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
       <div className="mb-8 grid items-end gap-6 sm:mb-10 md:grid-cols-[minmax(0,1fr)_auto] md:gap-8">
         <PageHeader
           word="PLAYLIST"
-          title="보컬로이드 플리"
+          title="플레이리스트"
           description="에디터가 고른 플리부터 리스너가 추천한 플리까지, 취향에 맞는 보카로 플리를 들어보세요."
           className="mb-0 min-w-0"
           descriptionClassName="mt-2 max-w-xl text-sm leading-relaxed text-[var(--muted)]"

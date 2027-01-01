@@ -222,7 +222,7 @@ function GalleryContent() {
     <div className="w-full">
       <PageHeader
         word="Gallery"
-        title="보컬로이드 갤러리"
+        title="갤러리"
         description="보컬로이드 팬 아트를 감상하고, 멋진 아티스트들을 만나보세요."
         className="mb-10"
         titleClassName="text-neutral-900 dark:text-neutral-50"

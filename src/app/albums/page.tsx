@@ -32,7 +32,7 @@ export default async function AlbumsPage() {
     <div>
       <PageHeader
         word="ALBUMS"
-        title="보컬로이드 앨범"
+        title="앨범"
         description="추천 앨범부터 명반까지, 보컬로이드 앨범을 만나보세요."
       />
 

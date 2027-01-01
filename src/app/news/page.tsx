@@ -23,7 +23,7 @@ export default function NewsPage() {
     <div>
       <PageHeader
         word="NEWS"
-        title="보컬로이드 뉴스"
+        title="뉴스"
         description="하츠네 미쿠와 보컬로이드 소식을 전합니다. 현재는 서비스 점검 중입니다."
       />
 

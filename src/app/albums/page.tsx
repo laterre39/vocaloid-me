@@ -47,9 +47,12 @@ export default async function AlbumsPage() {
             </span>
             <span className="mt-1 block">추천 앨범</span>
           </h2>
-          <div className="mt-4 grid gap-4 sm:mt-6 sm:gap-5 md:grid-cols-2">
+          <div className="mt-4 grid items-start gap-4 sm:mt-6 sm:gap-5 md:grid-cols-[0.95fr_1.05fr] lg:grid-cols-[5fr_6fr]">
             {featured[0] && (
-              <a href={`#${featured[0].anchorId}`} className="group block">
+              <a
+                href={`#${featured[0].anchorId}`}
+                className="group mx-auto block w-full max-w-[480px] md:max-w-none"
+              >
                 {featured[0].coverUrl ? (
                   <Image
                     unoptimized
@@ -78,7 +81,7 @@ export default async function AlbumsPage() {
                 )}
               </a>
             )}
-            <ul className="grid grid-cols-2 gap-3.5 sm:gap-5">
+            <ul className="grid content-start grid-cols-2 gap-3.5 sm:gap-5">
               {featured.slice(1).map((album) => (
                 <li key={album.id}>
                   <a href={`#${album.anchorId}`} className="group block">

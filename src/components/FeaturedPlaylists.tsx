@@ -6,10 +6,10 @@ interface FeaturedPlaylistsProps {
 }
 
 /**
- * 메인 추천 플레이리스트 위젯 전용 그리드.
+ * 메인 추천 플레이리스트 위젯 전용 커버 카드 그리드.
  * 플레이리스트 페이지는 기존 목록 카드(PlaylistCard)를 그대로 사용한다.
- * - 모바일: 세로 카드 1열
- * - 폴드·태블릿(560~1023px): 가로 카드 1열로 쌓아 3열로 우그러뜨리지 않는다
+ * - 모바일: 다음 카드가 살짝 보이는 가로 스크롤 스냅
+ * - 폴드·태블릿: 카드 최소 너비를 확보한 가로 스크롤 스냅
  * - PC(lg 이상): 추천 개수만큼 열을 나눠 빈 공간 없이 균형 있게 배치
  */
 export default function FeaturedPlaylists({ playlists }: FeaturedPlaylistsProps) {
@@ -20,17 +20,23 @@ export default function FeaturedPlaylists({ playlists }: FeaturedPlaylistsProps)
         ? "lg:mx-auto lg:max-w-4xl lg:grid-cols-2"
         : "lg:mx-auto lg:max-w-md lg:grid-cols-1";
   return (
-    <div className={`grid grid-cols-1 gap-5 sm:gap-6 ${desktopColumns}`}>
+    <div
+      className={`-mx-1 flex snap-x snap-mandatory gap-4 overflow-x-auto px-1 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden min-[560px]:gap-5 lg:mx-0 lg:grid lg:overflow-visible lg:px-0 lg:pb-0 ${desktopColumns}`}
+    >
       {playlists.map((playlist, index) => (
-        <PlaylistCardFeatured
+        <div
           key={`${playlist.platform}-${playlist.id}`}
-          playlistId={playlist.id}
-          platform={playlist.platform}
-          playlistTitle={playlist.title}
-          description={playlist.description}
-          creator={playlist.creator}
-          index={index}
-        />
+          className="w-[84%] shrink-0 snap-start min-[560px]:w-[46%] lg:w-auto"
+        >
+          <PlaylistCardFeatured
+            playlistId={playlist.id}
+            platform={playlist.platform}
+            playlistTitle={playlist.title}
+            description={playlist.description}
+            creator={playlist.creator}
+            index={index}
+          />
+        </div>
       ))}
     </div>
   );

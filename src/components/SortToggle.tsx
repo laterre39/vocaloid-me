@@ -15,9 +15,9 @@ export function ListCountBadge({
   unit: string;
 }) {
   return (
-    <span className="inline-flex shrink-0 items-center rounded-full border border-[var(--line)] bg-[var(--panel-soft)] px-3 py-2 text-sm leading-none font-semibold whitespace-nowrap text-[var(--muted)]">
+    <span className="inline-flex shrink-0 items-center rounded-full border border-[var(--line)] bg-[var(--panel-soft)] px-2.5 py-1 text-xs leading-none font-medium whitespace-nowrap text-[var(--muted)]">
       {'총 '}
-      <span className="text-[var(--ink)] tabular-nums">
+      <span className="font-semibold text-[var(--ink)] tabular-nums">
         {count}
         {unit}
       </span>

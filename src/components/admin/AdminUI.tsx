@@ -18,7 +18,8 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import { ChevronDown, Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import Pagination from "@/components/Pagination";
 import { useModalFocusTrap } from "@/hooks/useModalFocusTrap";
 import {
   parsePageParam,
@@ -184,7 +185,6 @@ export function AdminPager({
   totalPages: number;
   onPageChange: (page: number) => void;
 }) {
-  if (totalPages <= 1) return null;
   // 페이지 전환 후 목록 상단으로 스크롤한다. 새 목록이 렌더된 뒤에
   // 스크롤해야 높이 변화로 취소되지 않는다.
   const goToPage = (nextPage: number) => {
@@ -202,45 +202,15 @@ export function AdminPager({
       });
     });
   };
-  const pages = Array.from({ length: totalPages }, (_, i) => i + 1);
-  const btn =
-    "grid h-10 w-10 place-items-center rounded-full border-[1.5px] border-[var(--line)] bg-[var(--card)] text-sm font-semibold text-[var(--muted)] transition-colors hover:border-miku-400 hover:text-[var(--accent)] disabled:opacity-35 disabled:hover:border-[var(--line)] disabled:hover:text-[var(--muted)]";
   return (
-    <nav className="flex items-center justify-center gap-1.5 pb-0.5 pt-4" aria-label="페이지">
-      <button
-        type="button"
-        className={btn}
-        disabled={page === 1}
-        onClick={() => goToPage(page - 1)}
-        aria-label="이전 페이지"
-      >
-        <ChevronLeft className="h-4 w-4" aria-hidden />
-      </button>
-      {pages.map((p) => (
-        <button
-          key={p}
-          type="button"
-          onClick={() => goToPage(p)}
-          aria-current={p === page ? "page" : undefined}
-          className={
-            p === page
-              ? "grid h-10 w-10 place-items-center rounded-full border-[1.5px] border-miku-400 bg-miku-400 text-sm font-bold text-miku-ink"
-              : btn
-          }
-        >
-          {p}
-        </button>
-      ))}
-      <button
-        type="button"
-        className={btn}
-        disabled={page === totalPages}
-        onClick={() => goToPage(page + 1)}
-        aria-label="다음 페이지"
-      >
-        <ChevronRight className="h-4 w-4" aria-hidden />
-      </button>
-    </nav>
+    <Pagination
+      currentPage={page}
+      totalPages={totalPages}
+      onPageChange={goToPage}
+      ariaLabel="페이지"
+      variant="compact"
+      className="pb-0.5 pt-4"
+    />
   );
 }
 

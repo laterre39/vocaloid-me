@@ -1,11 +1,11 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { motion } from 'motion/react';
 import PlaylistCard from '@/components/PlaylistCard';
-import FeaturedPlaylists from '@/components/FeaturedPlaylists';
 import Pagination from '@/components/Pagination';
 import { PageHeader } from '@/components/PageHeader';
-import { ListTransition } from '@/components/motion';
+import { EASE_OUT, ListTransition } from '@/components/motion';
 import { SortToggle, parseSortParam, type ListSort } from '@/components/SortToggle';
 import { VocaPlaylist } from '@/services/playlistService';
 import {
@@ -24,8 +24,41 @@ const HIGHLIGHT_CLASSES = [
   'dark:ring-offset-neutral-900',
 ];
 
+type PlaylistTab = 'official' | 'unofficial';
+
+function parseTabParam(value: string | null): PlaylistTab {
+  return value === 'unofficial' ? 'unofficial' : 'official';
+}
+
 interface PlaylistsClientProps {
   playlists: VocaPlaylist[];
+}
+
+/**
+ * 카드 등장 래퍼. 탭·정렬·페이지 전환으로 다시 마운트될 때
+ * 순서대로 살짝 떠오르며 나타난다. reduced-motion에서는
+ * MotionProvider 설정으로 이동 없이 페이드만 남는다.
+ */
+function CardEntrance({
+  order,
+  children,
+}: {
+  order: number;
+  children: ReactNode;
+}) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{
+        duration: 0.32,
+        ease: EASE_OUT,
+        delay: Math.min(order, 4) * 0.05,
+      }}
+    >
+      {children}
+    </motion.div>
+  );
 }
 
 function scrollBehavior(): ScrollBehavior {
@@ -42,21 +75,29 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
   const [sort, setSort] = useState<ListSort>(() =>
     parseSortParam(initialParams.get('sort')),
   );
+  const [tab, setTab] = useState<PlaylistTab>(() =>
+    parseTabParam(initialParams.get('tab')),
+  );
   useUrlChangeEffect(onUrlChange, (params) => {
     setCurrentPage(parsePageParam(params.get('page')));
     setSort(parseSortParam(params.get('sort')));
+    setTab(parseTabParam(params.get('tab')));
   });
   const [targetPlaylistId, setTargetPlaylistId] = useState<string | null>(null);
   const highlightTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const sliderPlaylists = playlists
+  const tabPlaylists = playlists.filter((p) =>
+    tab === 'official' ? p.isOfficial : !p.isOfficial,
+  );
+  const sliderPlaylists = tabPlaylists
     .filter((p) => p.isSlider)
     .sort((a, b) => a.featuredOrder - b.featuredOrder || b.sortId - a.sortId)
     .slice(0, 3);
-  // 전체 목록은 등록 순서 기준 정렬 (기본 최신순). 추천 플리는 기존 순서 유지.
-  const sortedPlaylists = [...playlists].sort((a, b) =>
-    sort === 'new' ? b.sortId - a.sortId : a.sortId - b.sortId,
-  );
+  // 추천 플리는 위 추천 영역에만 표시하고 아래 목록에서는 제외한다.
+  // 목록은 등록 순서 기준 정렬 (기본 최신순·오래된순 토글).
+  const sortedPlaylists = tabPlaylists
+    .filter((p) => !p.isSlider)
+    .sort((a, b) => (sort === 'new' ? b.sortId - a.sortId : a.sortId - b.sortId));
 
   const totalPages = Math.max(1, Math.ceil(sortedPlaylists.length / ITEMS_PER_PAGE));
   // 범위 밖 ?page=로 들어와도 빈 목록이 되지 않게 표시 페이지를 클램프하고,
@@ -110,36 +151,61 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
     );
   };
 
-  // 추천 카드의 '플레이리스트 보기' → 전체 목록의 해당 카드로 이동
-  const handleMoveToPlaylist = (playlistId: string, platform: string) => {
-    const index = sortedPlaylists.findIndex(
-      (p) => p.id === playlistId && p.platform === platform,
-    );
-    if (index === -1) return;
-    const targetPage = Math.floor(index / ITEMS_PER_PAGE) + 1;
-    setCurrentPage(targetPage);
-    setTargetPlaylistId(`playlist-${platform}-${playlistId}`);
+  const handleTabChange = (nextTab: PlaylistTab) => {
+    if (nextTab === tab) return;
+    setTab(nextTab);
+    setCurrentPage(1);
     updateParams(
-      { page: targetPage <= 1 ? null : String(targetPage) },
+      { tab: nextTab === 'unofficial' ? 'unofficial' : null, page: null },
       'push',
       { clearHash: true },
     );
   };
 
-  // 메인 위젯 등에서 #playlist-{platform}-{id} 해시로 들어오면 해당 카드 페이지로 이동
+  // 메인 위젯 등에서 #playlist-{platform}-{id} 해시로 들어오면 해당 카드로 이동
   useEffect(() => {
     const hash = window.location.hash.slice(1);
     if (!hash.startsWith('playlist-')) return;
-    const index = sortedPlaylists.findIndex(
+    const target = playlists.find(
+      (p) => `playlist-${p.platform}-${p.id}` === hash,
+    );
+    if (!target) return;
+    const targetTab: PlaylistTab = target.isOfficial
+      ? 'official'
+      : 'unofficial';
+    setTab(targetTab);
+    // 추천 플리는 목록에 없으므로 추천 영역의 카드 자체를 하이라이트한다.
+    if (target.isSlider) {
+      setCurrentPage(1);
+      setTargetPlaylistId(hash);
+      updateParams(
+        {
+          tab: targetTab === 'unofficial' ? 'unofficial' : null,
+          page: null,
+        },
+        'replace',
+        { clearHash: true },
+      );
+      return;
+    }
+    const targetList = playlists
+      .filter((p) => p.isOfficial === target.isOfficial && !p.isSlider)
+      .sort((a, b) =>
+        sort === 'new' ? b.sortId - a.sortId : a.sortId - b.sortId,
+      );
+    const index = targetList.findIndex(
       (p) => `playlist-${p.platform}-${p.id}` === hash,
     );
     if (index === -1) return;
     const targetPage = Math.floor(index / ITEMS_PER_PAGE) + 1;
     setCurrentPage(targetPage);
     setTargetPlaylistId(hash);
-    // 해시를 소비하고 ?page=를 점프한 페이지로 맞춰 새로고침해도 유지되게 한다.
+    // 해시를 소비하고 탭·?page=를 맞춰 새로고침해도 유지되게 한다.
     updateParams(
-      { page: targetPage <= 1 ? null : String(targetPage) },
+      {
+        tab: targetTab === 'unofficial' ? 'unofficial' : null,
+        page: targetPage <= 1 ? null : String(targetPage),
+      },
       'replace',
       { clearHash: true },
     );
@@ -172,72 +238,154 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
 
   return (
     <>
-      {/* 추천 플리 (isSlider 최대 3개) */}
+      <PageHeader
+        word="PLAYLIST"
+        title="보컬로이드 플리"
+        description="에디터가 고른 플리부터 리스너가 추천한 플리까지, 취향에 맞는 보카로 플리를 들어보세요."
+      />
+
+      {/* 모바일은 전체 너비 세그먼트, PC는 텍스트 탭에 민트 밑줄 */}
+      <div
+        role="tablist"
+        aria-label="플레이리스트 구분"
+        className="mb-10 grid grid-cols-2 gap-1 rounded-full border-[1.5px] border-[var(--line)] bg-[var(--panel-soft)] p-1 sm:mb-12 sm:flex sm:w-auto sm:gap-8 sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0"
+      >
+        {(
+          [
+            { value: 'official', label: '에디터 픽' },
+            { value: 'unofficial', label: '리스너 추천' },
+          ] as const
+        ).map((option) => {
+          const selected = tab === option.value;
+          return (
+            <button
+              key={option.value}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              onClick={() => handleTabChange(option.value)}
+              className={`relative min-h-11 rounded-full px-3 text-sm font-extrabold transition-colors sm:min-h-0 sm:rounded-none sm:px-0 sm:pb-[13px] sm:pt-1 sm:text-lg ${
+                selected
+                  ? 'text-[var(--bg)] sm:text-[var(--ink)]'
+                  : 'text-[var(--muted)] hover:text-[var(--ink)]'
+              }`}
+            >
+              {/* 선택 표시는 layoutId로 탭 사이를 이동한다.
+                  모바일은 알약 배경, PC는 민트 밑줄. */}
+              {selected && (
+                <motion.span
+                  aria-hidden
+                  layoutId="playlist-tab-indicator"
+                  transition={{ duration: 0.28, ease: EASE_OUT }}
+                  className="absolute inset-0 rounded-full bg-[var(--ink)] sm:inset-x-0 sm:top-auto sm:bottom-0 sm:h-[3px] sm:bg-miku-400"
+                />
+              )}
+              <span className="relative">{option.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* 추천 플리 (공식·비공식 각각 isSlider 최대 3개) */}
       {sliderPlaylists.length > 0 && (
-        <section aria-label="추천 플리">
-          <PageHeader
-            word="FEATURED"
-            title="추천 플리"
-            description="큐레이터가 골라둔 플레이리스트를 대표 트랙으로 먼저 만나보세요."
-            headingLevel={1}
-          />
-          <FeaturedPlaylists
-            playlists={sliderPlaylists}
-            onMoveToPlaylist={handleMoveToPlaylist}
-          />
+        <ListTransition transitionKey={`featured-${tab}`}>
+        <section
+          aria-label="추천 플리"
+          className="rounded-[20px] bg-[var(--mint-band)] px-4 py-6 sm:px-6 sm:py-8"
+        >
+          <h2 className="text-lg font-extrabold tracking-tight text-[var(--ink)]">
+            <span
+              className="block text-[11px] font-black uppercase tracking-[0.18em] text-[var(--accent)]"
+              aria-hidden
+            >
+              Featured
+            </span>
+            <span className="mt-1 block">추천 플리</span>
+          </h2>
+          {/* 추천도 아래 플리 목록과 같은 카드 디자인으로 표시한다. */}
+          <div className="mt-4 flex flex-col gap-6 sm:mt-6 sm:gap-8">
+            {sliderPlaylists.map((playlist, index) => (
+              <CardEntrance
+                key={`${playlist.platform}-${playlist.id}`}
+                order={index}
+              >
+                <PlaylistCard
+                  playlistId={playlist.id}
+                  platform={playlist.platform}
+                  playlistTitle={playlist.title}
+                  description={playlist.description}
+                  creator={playlist.creator}
+                  index={index}
+                />
+              </CardEntrance>
+            ))}
+          </div>
         </section>
+        </ListTransition>
       )}
 
-      {/* 전체 플레이리스트: 섹션 간격 모바일 3rem / 데스크톱 4rem */}
       <section
         id="bocalo-ply-section"
-        aria-label="보카로 플리"
-        className={`scroll-mt-24 ${sliderPlaylists.length > 0 ? 'mt-12 sm:mt-16' : ''}`}
+        aria-label="플리 목록"
+        className={`scroll-mt-24 ${
+          sliderPlaylists.length > 0 ? 'mt-14 sm:mt-16' : ''
+        }`}
       >
-        <PageHeader
-          word="PLAYLIST"
-          title="보카로 플리"
-          description="취향 저격 보카로 플리, 지금 바로 들어보세요."
-          headingLevel={sliderPlaylists.length > 0 ? 2 : 1}
-        />
+        <h2 className="text-lg font-extrabold tracking-tight text-[var(--ink)]">
+          <span
+            className="block text-[11px] font-black uppercase tracking-[0.18em] text-[var(--accent)]"
+            aria-hidden
+          >
+            All Playlists
+          </span>
+          <span className="mt-1 block">플리 목록</span>
+        </h2>
 
-        {playlists.length === 0 ? (
-          <p className="rounded-2xl border-[1.5px] border-dashed border-[var(--line)] px-4 py-16 text-center text-sm text-[var(--muted)]">
-            표시할 플레이리스트가 없습니다.
-          </p>
+        {sortedPlaylists.length === 0 ? (
+          <ListTransition transitionKey={`empty-${tab}`}>
+            <p className="mt-4 rounded-2xl border-[1.5px] border-dashed border-[var(--line)] px-4 py-16 text-center text-sm text-[var(--muted)] sm:mt-6">
+              {tabPlaylists.length === 0
+                ? `${tab === 'official' ? '에디터 픽' : '리스너 추천'} 플레이리스트가 없습니다.`
+                : '추천 플리 외에 표시할 플레이리스트가 없습니다.'}
+            </p>
+          </ListTransition>
         ) : (
           <>
-            <div className="mb-5 flex items-center justify-between gap-3 sm:mb-6">
+            <div className="mt-4 mb-5 flex items-center justify-between gap-3 sm:mt-6 sm:mb-6">
               <span className="text-sm font-bold text-[var(--muted)]">
                 총 {sortedPlaylists.length}개
               </span>
               <SortToggle
                 value={sort}
                 onChange={handleSortChange}
-                ariaLabel="보카로 플리 정렬"
+                ariaLabel="플리 목록 정렬"
               />
             </div>
             <ListTransition
-              transitionKey={`${sort}-${effectivePage}`}
+              transitionKey={`${tab}-${sort}-${effectivePage}`}
               className="flex flex-col gap-6 sm:gap-8"
             >
               {paginatedPlaylists.map((playlist, index) => (
-                <PlaylistCard
+                <CardEntrance
                   key={`${playlist.platform}-${playlist.id}`}
-                  playlistId={playlist.id}
-                  platform={playlist.platform}
-                  playlistTitle={playlist.title}
-                  description={playlist.description}
-                  creator={playlist.creator}
-                  index={(effectivePage - 1) * ITEMS_PER_PAGE + index}
-                />
+                  order={index}
+                >
+                  <PlaylistCard
+                    playlistId={playlist.id}
+                    platform={playlist.platform}
+                    playlistTitle={playlist.title}
+                    description={playlist.description}
+                    creator={playlist.creator}
+                    index={(effectivePage - 1) * ITEMS_PER_PAGE + index}
+                  />
+                </CardEntrance>
               ))}
             </ListTransition>
             <Pagination
               currentPage={effectivePage}
               totalPages={totalPages}
               onPageChange={handlePageChange}
-              ariaLabel="보카로 플리 페이지 이동"
+              ariaLabel="플리 목록 페이지 이동"
             />
           </>
         )}

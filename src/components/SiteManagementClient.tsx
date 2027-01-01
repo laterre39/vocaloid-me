@@ -2,8 +2,8 @@
 
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUpDown } from "lucide-react";
-import { AdminOrderMode } from "@/components/admin/AdminOrderMode";
+import { ArrowUpDown, Save } from "lucide-react";
+import { AdminOrderList } from "@/components/admin/AdminOrderMode";
 import {
   AdminBadge,
   AdminConfirmModal,
@@ -24,6 +24,7 @@ import {
   useAdminList,
 } from "@/components/admin/AdminUI";
 import { adminToast, adminToastTarget } from "@/components/admin/AdminToast";
+import { sortSites } from "@/lib/siteOrder";
 
 interface VocaSite {
   id: number;
@@ -48,7 +49,7 @@ function SiteRow({
   onDelete,
 }: {
   site: VocaSite;
-  position: number;
+  position: number | null;
   selected: boolean;
   toggling: boolean;
   onSelect: (id: number) => void;
@@ -80,13 +81,13 @@ function SiteRow({
           {site.url.replace(/^https?:\/\//, "").replace(/\/$/, "")}
         </a>
       </td>
-      <td className="font-mono">{position}</td>
+      <td className="font-mono">{position ?? "-"}</td>
       <td>
         <AdminSwitch
           checked={site.show}
           disabled={toggling}
           onChange={(next) => onToggleShow(site, next)}
-          label={`${site.name} 푸터 표시 전환`}
+          label={`${site.name} 푸터 노출 전환`}
         />
       </td>
       <td>
@@ -97,11 +98,13 @@ function SiteRow({
 }
 
 export default function SiteManagementClient({ initialSites }: SiteManagementClientProps) {
-  const [sites, setSites] = useState(initialSites);
+  const [sites, setSites] = useState(() => sortSites(initialSites));
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [currentSite, setCurrentSite] = useState<VocaSite | null>(null);
-  const [orderMode, setOrderMode] = useState(false);
+  const [isOrderModalOpen, setIsOrderModalOpen] = useState(false);
+  const [orderDraft, setOrderDraft] = useState<number[]>([]);
+  const [confirmingOrderClose, setConfirmingOrderClose] = useState(false);
   const [orderSaving, setOrderSaving] = useState(false);
   const [orderError, setOrderError] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
@@ -121,14 +124,19 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
 
   useEffect(() => {
     if (prevInitialRef.current !== initialSites) {
-      setSites(initialSites);
+      setSites(sortSites(initialSites));
       prevInitialRef.current = initialSites;
     }
   }, [initialSites]);
 
+  const footerSites = sites.filter((s) => s.show);
+  const footerPositionById = new Map(
+    footerSites.map((site, index) => [site.id, index + 1]),
+  );
+
   const list = useAdminList(
     sites,
-    (s) => `${s.name} ${s.url}`,
+    (s) => `${s.name} ${s.url} ${s.show ? "푸터 노출" : "전체 보기만"}`,
     (s, filter) => {
       if (filter === "푸터 노출") return s.show;
       return true;
@@ -198,7 +206,9 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
       }
       const saved = (await response.json()) as VocaSite;
       setSites((prev) =>
-        currentSite ? prev.map((s) => (s.id === saved.id ? saved : s)) : [...prev, saved],
+        sortSites(
+          currentSite ? prev.map((s) => (s.id === saved.id ? saved : s)) : [...prev, saved],
+        ),
       );
       closeModal();
       adminToast.success(
@@ -217,7 +227,17 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
   const handleToggleShow = async (site: VocaSite, next: boolean) => {
     if (togglingId !== null) return;
     setTogglingId(site.id);
-    setSites((prev) => prev.map((s) => (s.id === site.id ? { ...s, show: next } : s)));
+    const restSites = sites.filter((s) => !s.show && s.id !== site.id);
+    const optimisticOrder = next
+      ? footerSites.length
+      : Math.max(-1, ...restSites.map((s) => s.order)) + 1;
+    setSites((prev) =>
+      sortSites(
+        prev.map((s) =>
+          s.id === site.id ? { ...s, show: next, order: optimisticOrder } : s,
+        ),
+      ),
+    );
     try {
       const response = await fetch(`/api/sites/${site.id}`, {
         method: "PATCH",
@@ -225,23 +245,27 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
         body: JSON.stringify({ name: site.name, url: site.url, show: next }),
       });
       if (!response.ok) {
-        setSites((prev) => prev.map((s) => (s.id === site.id ? { ...s, show: site.show } : s)));
+        setSites((prev) => sortSites(prev.map((s) => (s.id === site.id ? site : s))));
         adminToast.error(
-          `${adminToastTarget(site.name, "사이트")} 표시 방식 저장에 실패했습니다.`,
+          `${adminToastTarget(site.name, "사이트")} 푸터 노출 저장에 실패했습니다.`,
         );
         return;
       }
+      const saved = (await response.json()) as VocaSite;
+      setSites((prev) =>
+        sortSites(prev.map((s) => (s.id === saved.id ? saved : s))),
+      );
       adminToast.success(
         next
-          ? `${adminToastTarget(site.name, "사이트")}을(를) 푸터에 표시합니다.`
+          ? `${adminToastTarget(site.name, "사이트")}을(를) 푸터에 노출합니다.`
           : `${adminToastTarget(site.name, "사이트")}을(를) 전체 보기만으로 바꿨습니다.`,
       );
       router.refresh();
     } catch (error) {
       console.error(error);
-      setSites((prev) => prev.map((s) => (s.id === site.id ? { ...s, show: site.show } : s)));
+      setSites((prev) => sortSites(prev.map((s) => (s.id === site.id ? site : s))));
       adminToast.error(
-        `${adminToastTarget(site.name, "사이트")} 표시 방식 저장에 실패했습니다.`,
+        `${adminToastTarget(site.name, "사이트")} 푸터 노출 저장에 실패했습니다.`,
       );
     } finally {
       setTogglingId(null);
@@ -283,8 +307,35 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
     }
   };
 
-  const handleSaveOrder = async (orderedIds: number[]) => {
+  const hasOrderChanges = orderDraft.some(
+    (id, index) => id !== footerSites[index]?.id,
+  );
+
+  const openOrderModal = () => {
+    setOrderDraft(footerSites.map((site) => site.id));
+    setOrderError(null);
+    setConfirmingOrderClose(false);
+    setIsOrderModalOpen(true);
+  };
+
+  const closeOrderModal = () => {
+    setConfirmingOrderClose(false);
+    setOrderError(null);
+    setIsOrderModalOpen(false);
+  };
+
+  const requestCloseOrderModal = () => {
     if (orderSaving) return;
+    if (hasOrderChanges) {
+      setConfirmingOrderClose(true);
+    } else {
+      closeOrderModal();
+    }
+  };
+
+  const handleSaveOrder = async () => {
+    if (orderSaving || !hasOrderChanges) return;
+    const orderedIds = orderDraft;
     setOrderSaving(true);
     setOrderError(null);
     try {
@@ -299,17 +350,18 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
         setOrderError(await adminErrorMessage(response, "순서 저장에 실패했습니다."));
         return;
       }
-      const byId = new Map(sites.map((site) => [site.id, site]));
-      setSites(
-        orderedIds
-          .map((id, index) => {
-            const site = byId.get(id);
-            return site ? { ...site, order: index } : null;
-          })
-          .filter((site): site is VocaSite => site !== null),
+      const orderById = new Map(orderedIds.map((id, index) => [id, index]));
+      setSites((prev) =>
+        sortSites(
+          prev.map((site) =>
+            orderById.has(site.id)
+              ? { ...site, order: orderById.get(site.id) as number }
+              : site,
+          ),
+        ),
       );
-      setOrderMode(false);
-      adminToast.success("사이트 순서를 저장했습니다.");
+      closeOrderModal();
+      adminToast.success("푸터 노출 사이트 순서를 저장했습니다.");
       router.refresh();
     } catch (error) {
       console.error(error);
@@ -323,45 +375,22 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
     return null;
   }
 
-  if (orderMode) {
-    return (
-      <AdminOrderMode
-        title="사이트 순서 조정"
-        description="전체 목록을 펼쳐 드래그로 순서를 바꿉니다. 전체 보기 모달에만 표시되는 항목도 포함되며, 저장하면 푸터 사이트 위젯에 바로 반영됩니다."
-        items={sites.map((site) => ({
-          id: site.id,
-          title: site.name,
-          subtitle: site.url.replace(/^https?:\/\//, ""),
-          badge: site.show ? undefined : "전체 보기만",
-        }))}
-        saving={orderSaving}
-        error={orderError}
-        onCancel={() => {
-          setOrderError(null);
-          setOrderMode(false);
-        }}
-        onSave={handleSaveOrder}
-      />
-    );
-  }
-
   return (
     <div>
       <AdminPageHead
         title="사이트"
-        description="푸터에 바로 표시되는 링크와 전체 보기 모달에만 표시되는 링크를 관리합니다. 끄면 푸터 목록에서 빠지고 전체 보기 모달에만 표시됩니다."
+        description="푸터 노출로 지정한 링크만 푸터에 바로 표시되고 나머지는 전체 보기 모달에만 표시됩니다. 순서 조정은 푸터 노출 항목만 대상으로 합니다."
         addLabel="사이트 등록"
         onAdd={() => openModal()}
       >
         <button
           type="button"
-          data-admin-order-trigger
-          onClick={() => setOrderMode(true)}
-          disabled={sites.length < 2}
+          onClick={openOrderModal}
+          disabled={footerSites.length < 2}
           className="admin-btn"
         >
           <ArrowUpDown className="h-4 w-4" aria-hidden />
-          순서 조정
+          푸터 노출 순서 조정
         </button>
       </AdminPageHead>
       <AdminToolbar
@@ -400,8 +429,8 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
                   </th>
                   <th>이름</th>
                   <th>링크</th>
-                  <th>순서</th>
-                  <th>표시 방식</th>
+                  <th>푸터 순서</th>
+                  <th>푸터 노출</th>
                   <th className="text-right">관리</th>
                 </tr>
               </thead>
@@ -410,7 +439,7 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
                     <SiteRow
                       key={site.id}
                       site={site}
-                      position={sites.findIndex((s) => s.id === site.id) + 1}
+                      position={footerPositionById.get(site.id) ?? null}
                       selected={selectedIds.has(site.id)}
                       toggling={togglingId === site.id}
                       onSelect={handleSelectOne}
@@ -435,7 +464,7 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
               meta: (
                 <>
                   <AdminBadge tone={site.show ? "mint" : "neutral"}>
-                    {site.show ? "푸터 표시" : "전체 보기만"}
+                    {site.show ? "푸터 노출" : "전체 보기만"}
                   </AdminBadge>
                   <span className="min-w-0 truncate">
                     {site.url.replace(/^https?:\/\//, "").replace(/\/$/, "")}
@@ -443,7 +472,11 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
                 </>
               ),
               meta2: (
-                <span>순서 {sites.findIndex((s) => s.id === site.id) + 1}</span>
+                <span>
+                  {site.show
+                    ? `푸터 순서 ${footerPositionById.get(site.id)}`
+                    : "전체 보기만"}
+                </span>
               ),
               checked: selectedIds.has(site.id),
               onCheck: () => handleSelectOne(site.id),
@@ -453,7 +486,7 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
                   checked={site.show}
                   disabled={togglingId === site.id}
                   onChange={(next) => handleToggleShow(site, next)}
-                  label={`${site.name} 푸터 표시 전환`}
+                  label={`${site.name} 푸터 노출 전환`}
                 />
               ),
               onEdit: () => openModal(site),
@@ -473,10 +506,10 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
                   ),
                 },
                 {
-                  label: "순서",
-                  value: sites.findIndex((s) => s.id === site.id) + 1,
+                  label: "푸터 순서",
+                  value: footerPositionById.get(site.id) ?? "-",
                 },
-                { label: "표시 방식", value: site.show ? "푸터 표시" : "전체 보기만" },
+                { label: "푸터 노출", value: site.show ? "푸터 노출" : "전체 보기만" },
               ],
             }))}
           />
@@ -512,8 +545,8 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
             />
           </AdminField>
           <AdminToggleField
-            label="푸터에 바로 표시"
-            hint="끄면 전체 보기 모달에만 표시됩니다"
+            label="푸터 노출"
+            hint="켜면 푸터 노출 순서 맨 뒤에 붙고, 끄면 전체 보기 모달에만 표시됩니다"
             checked={formData.show}
             onChange={(next) => setFormData({ ...formData, show: next })}
           />
@@ -528,6 +561,56 @@ export default function SiteManagementClient({ initialSites }: SiteManagementCli
           </div>
         </form>
       </AdminFormModal>
+
+      <AdminFormModal
+        open={isOrderModalOpen}
+        title="푸터 노출 사이트 순서 조정"
+        description="푸터 노출로 지정한 사이트만 드래그로 순서를 바꿉니다. 전체 보기만 항목은 포함되지 않으며, 저장하면 푸터 사이트 위젯에 바로 반영됩니다."
+        onClose={requestCloseOrderModal}
+        wide
+      >
+        <AdminOrderList
+          items={footerSites.map((site) => ({
+            id: site.id,
+            title: site.name,
+            subtitle: site.url.replace(/^https?:\/\//, ""),
+            badge: "푸터 노출",
+          }))}
+          orderedIds={orderDraft}
+          onChange={setOrderDraft}
+        />
+        <AdminError error={orderError} />
+        <div className="mt-6 flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={requestCloseOrderModal}
+            disabled={orderSaving}
+            className="admin-btn"
+          >
+            취소
+          </button>
+          <button
+            type="button"
+            onClick={handleSaveOrder}
+            disabled={orderSaving || !hasOrderChanges}
+            className="admin-btn admin-btn-primary"
+          >
+            <Save className="h-4 w-4" aria-hidden />
+            {orderSaving ? "저장 중..." : "순서 저장"}
+          </button>
+        </div>
+      </AdminFormModal>
+
+      <AdminConfirmModal
+        open={confirmingOrderClose}
+        title="변경한 순서를 버리시겠습니까?"
+        description="저장하지 않은 순서 변경이 사라지고 원래 순서로 돌아갑니다."
+        confirmLabel="버리고 나가기"
+        loadingLabel="나가는 중..."
+        confirmTone="primary"
+        onCancel={() => setConfirmingOrderClose(false)}
+        onConfirm={closeOrderModal}
+      />
 
       <AdminConfirmModal
         open={deleteTarget !== null}

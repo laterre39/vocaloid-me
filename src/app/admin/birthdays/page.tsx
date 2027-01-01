@@ -1,9 +1,14 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getCachedSession } from "@/lib/session";
 import prisma from "@/lib/prisma";
 import BirthdayManagementClient from "@/components/BirthdayManagementClient";
 import AccessDenied from "@/components/AccessDenied";
 import { hasPermission } from "@/lib/permissions";
+
+export const metadata: Metadata = {
+  title: "생일 관리",
+};
 
 export default async function BirthdayManagementPage() {
   const session = await getCachedSession();

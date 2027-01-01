@@ -2,8 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUpDown } from "lucide-react";
-import { AdminOrderMode } from "@/components/admin/AdminOrderMode";
+import { ArrowUpDown, Save } from "lucide-react";
+import { AdminOrderList } from "@/components/admin/AdminOrderMode";
 import { normalizeYouTubePlaylistId } from "@/lib/validation";
 import { FaSpotify, FaYoutube } from "react-icons/fa";
 import {
@@ -36,6 +36,7 @@ interface VocaPlaylist {
   description: string | null;
   creator: string | null;
   is_slider: boolean;
+  is_official: boolean;
   order: number;
 }
 
@@ -87,6 +88,11 @@ function PlaylistRow({
         )}
       </td>
       <td>
+        <AdminBadge tone={playlist.is_official ? "mint" : "neutral"}>
+          {playlist.is_official ? "공식" : "비공식"}
+        </AdminBadge>
+      </td>
+      <td>
         <div className="flex min-w-0 flex-col gap-0.5">
           <span className="flex flex-wrap items-center gap-2">
             <span className="font-medium">{playlist.name}</span>
@@ -129,7 +135,13 @@ export default function PlaylistManagementClient({
   const [currentPlaylist, setCurrentPlaylist] = useState<VocaPlaylist | null>(
     null,
   );
-  const [orderMode, setOrderMode] = useState(false);
+  const [isOrderModalOpen, setIsOrderModalOpen] = useState(false);
+  const [orderTab, setOrderTab] = useState(true);
+  const [orderDrafts, setOrderDrafts] = useState<{
+    official: number[];
+    unofficial: number[];
+  }>({ official: [], unofficial: [] });
+  const [confirmingOrderClose, setConfirmingOrderClose] = useState(false);
   const [orderSaving, setOrderSaving] = useState(false);
   const [orderError, setOrderError] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
@@ -140,6 +152,7 @@ export default function PlaylistManagementClient({
     description: "",
     creator: "",
     isSlider: false,
+    isOfficial: true,
   });
   const [loading, setLoading] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -166,9 +179,12 @@ export default function PlaylistManagementClient({
   const list = useAdminList(
     playlists,
     (playlist) =>
-      `${playlist.name} ${playlist.playlist_id} ${playlist.creator ?? ""} ${playlist.description ?? ""}`,
+      `${playlist.name} ${playlist.playlist_id} ${playlist.creator ?? ""} ${playlist.description ?? ""} ${playlist.is_official ? "공식" : "비공식"}`,
     (playlist, filter) => {
-      if (filter === "추천 노출") return playlist.is_slider;
+      if (filter === "공식 추천") return playlist.is_slider && playlist.is_official;
+      if (filter === "비공식 추천") return playlist.is_slider && !playlist.is_official;
+      if (filter === "공식") return playlist.is_official;
+      if (filter === "비공식") return !playlist.is_official;
       return true;
     },
     () => setSelectedIds(new Set()),
@@ -186,14 +202,42 @@ export default function PlaylistManagementClient({
         .sort((a, b) => a.order - b.order || b.id - a.id),
     [playlists],
   );
-  const featuredPositionById = useMemo(
-    () => new Map(featuredPlaylists.map((p, index) => [p.id, index + 1])),
+  const featuredByOfficial = useMemo(
+    () => ({
+      official: featuredPlaylists.filter((p) => p.is_official),
+      unofficial: featuredPlaylists.filter((p) => !p.is_official),
+    }),
     [featuredPlaylists],
   );
+  const orderChanged = {
+    official: orderDrafts.official.some(
+      (id, index) => id !== featuredByOfficial.official[index]?.id,
+    ),
+    unofficial: orderDrafts.unofficial.some(
+      (id, index) => id !== featuredByOfficial.unofficial[index]?.id,
+    ),
+  };
+  const hasOrderChanges = orderChanged.official || orderChanged.unofficial;
 
-  const sliderCount = useMemo(
-    () =>
-      playlists.filter((p) => p.is_slider && p.platform === "youtube").length,
+  const featuredPositionById = useMemo(() => {
+    const positions = new Map<number, number>();
+    for (const isOfficial of [true, false]) {
+      featuredPlaylists
+        .filter((p) => p.is_official === isOfficial)
+        .forEach((p, index) => positions.set(p.id, index + 1));
+    }
+    return positions;
+  }, [featuredPlaylists]);
+
+  const sliderCountByOfficial = useMemo(
+    () => ({
+      official: playlists.filter(
+        (p) => p.is_slider && p.platform === "youtube" && p.is_official,
+      ).length,
+      unofficial: playlists.filter(
+        (p) => p.is_slider && p.platform === "youtube" && !p.is_official,
+      ).length,
+    }),
     [playlists],
   );
 
@@ -230,6 +274,7 @@ export default function PlaylistManagementClient({
             description: playlist.description ?? "",
             creator: playlist.creator ?? "",
             isSlider: playlist.is_slider,
+            isOfficial: playlist.is_official,
           }
         : {
             playlistId: "",
@@ -238,6 +283,7 @@ export default function PlaylistManagementClient({
             description: "",
             creator: "",
             isSlider: false,
+            isOfficial: true,
           },
     );
     setFormError(null);
@@ -255,6 +301,7 @@ export default function PlaylistManagementClient({
       description: "",
       creator: "",
       isSlider: false,
+      isOfficial: true,
     });
     setFormError(null);
   };
@@ -264,10 +311,16 @@ export default function PlaylistManagementClient({
     if (loading) return;
 
     if (formData.isSlider && formData.platform === "youtube") {
-      const isTurningOn = currentPlaylist ? !currentPlaylist.is_slider : true;
-      if (isTurningOn && sliderCount >= MAX_SLIDERS) {
+      const alreadyCounted =
+        currentPlaylist?.is_slider &&
+        currentPlaylist.platform === "youtube" &&
+        currentPlaylist.is_official === formData.isOfficial;
+      const categoryCount = formData.isOfficial
+        ? sliderCountByOfficial.official
+        : sliderCountByOfficial.unofficial;
+      if (!alreadyCounted && categoryCount >= MAX_SLIDERS) {
         setFormError(
-          `추천 플레이리스트는 최대 ${MAX_SLIDERS}개까지만 지정할 수 있습니다. 다른 항목의 추천 노출을 끈 후 다시 시도해 주세요.`,
+          `${formData.isOfficial ? "공식" : "비공식"} 추천 플레이리스트는 최대 ${MAX_SLIDERS}개까지만 지정할 수 있습니다. 같은 구분의 다른 항목 추천 노출을 끈 후 다시 시도해 주세요.`,
         );
         return;
       }
@@ -327,10 +380,12 @@ export default function PlaylistManagementClient({
     if (
       !playlist.is_slider &&
       playlist.platform === "youtube" &&
-      sliderCount >= MAX_SLIDERS
+      (playlist.is_official
+        ? sliderCountByOfficial.official
+        : sliderCountByOfficial.unofficial) >= MAX_SLIDERS
     ) {
       adminToast.error(
-        `추천 플레이리스트는 최대 ${MAX_SLIDERS}개까지만 지정할 수 있습니다. 다른 항목의 추천 노출을 끈 후 다시 시도해 주세요.`,
+        `${playlist.is_official ? "공식" : "비공식"} 추천 플레이리스트는 최대 ${MAX_SLIDERS}개까지만 지정할 수 있습니다. 같은 구분의 다른 항목 추천 노출을 끈 후 다시 시도해 주세요.`,
       );
       return;
     }
@@ -351,6 +406,7 @@ export default function PlaylistManagementClient({
           description: playlist.description ?? "",
           creator: playlist.creator ?? "",
           isSlider: !playlist.is_slider,
+          isOfficial: playlist.is_official,
         }),
       });
       if (!response.ok) {
@@ -418,34 +474,93 @@ export default function PlaylistManagementClient({
     }
   };
 
-  const handleSaveOrder = async (orderedIds: number[]) => {
+  const openOrderModal = () => {
+    setOrderDrafts({
+      official: featuredByOfficial.official.map((playlist) => playlist.id),
+      unofficial: featuredByOfficial.unofficial.map((playlist) => playlist.id),
+    });
+    setOrderTab(
+      featuredByOfficial.official.length === 0 &&
+        featuredByOfficial.unofficial.length > 0
+        ? false
+        : true,
+    );
+    setOrderError(null);
+    setConfirmingOrderClose(false);
+    setIsOrderModalOpen(true);
+  };
+
+  const closeOrderModal = () => {
+    setConfirmingOrderClose(false);
+    setOrderError(null);
+    setIsOrderModalOpen(false);
+  };
+
+  const requestCloseOrderModal = () => {
     if (orderSaving) return;
+    if (hasOrderChanges) {
+      setConfirmingOrderClose(true);
+    } else {
+      closeOrderModal();
+    }
+  };
+
+  const handleSaveOrder = async () => {
+    if (orderSaving || !hasOrderChanges) return;
+    const categories = [
+      { isOfficial: true, label: "공식", changed: orderChanged.official, orderedIds: orderDrafts.official },
+      { isOfficial: false, label: "비공식", changed: orderChanged.unofficial, orderedIds: orderDrafts.unofficial },
+    ].filter((category) => category.changed);
     setOrderSaving(true);
     setOrderError(null);
     try {
-      const response = await fetch("/api/playlists", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          items: orderedIds.map((id, index) => ({ id, order: index })),
-        }),
-      });
-      if (!response.ok) {
-        setOrderError(
-          await adminErrorMessage(response, "순서 저장에 실패했습니다."),
-        );
-        return;
+      for (const category of categories) {
+        const response = await fetch("/api/playlists", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            isOfficial: category.isOfficial,
+            items: category.orderedIds.map((id, index) => ({ id, order: index })),
+          }),
+        });
+        if (!response.ok) {
+          setOrderError(
+            await adminErrorMessage(response, "순서 저장에 실패했습니다."),
+          );
+          return;
+        }
+        // 서버와 같은 규칙으로 로컬 순서도 맞춘다.
+        // 공식 추천은 0번대, 비공식 추천은 100번대를 써서 구분별 순서를
+        // 따로 유지하면서 메인에서는 공식 추천이 먼저 표시된다.
+        setPlaylists((prev) => {
+          const otherIds = prev
+            .filter(
+              (playlist) =>
+                playlist.is_slider &&
+                playlist.is_official !== category.isOfficial,
+            )
+            .sort((a, b) => a.order - b.order || b.id - a.id)
+            .map((playlist) => playlist.id);
+          const orderById = new Map<number, number>();
+          category.orderedIds.forEach((id, index) =>
+            orderById.set(id, (category.isOfficial ? 0 : 100) + index),
+          );
+          otherIds.forEach((id, index) =>
+            orderById.set(id, (category.isOfficial ? 100 : 0) + index),
+          );
+          return prev.map((playlist) =>
+            orderById.has(playlist.id)
+              ? { ...playlist, order: orderById.get(playlist.id) as number }
+              : playlist,
+          );
+        });
       }
-      const orderById = new Map(orderedIds.map((id, index) => [id, index]));
-      setPlaylists((prev) =>
-        prev.map((playlist) =>
-          orderById.has(playlist.id)
-            ? { ...playlist, order: orderById.get(playlist.id) as number }
-            : playlist,
-        ),
+      closeOrderModal();
+      adminToast.success(
+        categories.length === 2
+          ? "공식·비공식 추천 플레이리스트 순서를 저장했습니다."
+          : `${categories[0].label} 추천 플레이리스트 순서를 저장했습니다.`,
       );
-      setOrderMode(false);
-      adminToast.success("추천 플레이리스트 순서를 저장했습니다.");
       router.refresh();
     } catch {
       setOrderError("순서 저장에 실패했습니다. 네트워크 상태를 확인해 주세요.");
@@ -456,43 +571,21 @@ export default function PlaylistManagementClient({
 
   if (!mounted) return null;
 
-  if (orderMode) {
-    return (
-      <AdminOrderMode
-        title="추천 플레이리스트 순서 조정"
-        description="추천 노출 플레이리스트만 드래그로 순서를 바꿉니다. 메인 추천 플레이리스트와 플레이리스트 페이지 상단 추천 플리의 순서가 됩니다. 전체 목록은 최신순·오래된순으로 표시됩니다."
-        items={featuredPlaylists.map((p) => ({
-          id: p.id,
-          title: p.name,
-          subtitle: [p.creator, p.platform === "youtube" ? "YouTube" : "Spotify"]
-            .filter(Boolean)
-            .join(" · "),
-          badge: "추천 노출",
-        }))}
-        saving={orderSaving}
-        error={orderError}
-        onCancel={() => {
-          setOrderError(null);
-          setOrderMode(false);
-        }}
-        onSave={handleSaveOrder}
-      />
-    );
-  }
-
   return (
     <div>
       <AdminPageHead
         title="플레이리스트"
-        description="유튜브 플레이리스트만 공개 표시됩니다. 전체 목록은 등록 최신순이며, 추천 노출 항목은 추천 순서순 앞 3개가 메인 추천 플레이리스트와 플레이리스트 페이지 상단에 표시됩니다."
+        description="유튜브 플레이리스트만 공개 표시됩니다. 공식·비공식 탭마다 추천 플리와 목록이 따로 표시되며, 추천 노출과 순서는 구분별로 따로 관리합니다. 추천은 구분별 최대 3개까지 지정할 수 있고, 메인은 공식 추천을 먼저 표시합니다."
         addLabel="플레이리스트 등록"
         onAdd={() => openModal()}
       >
         <button
           type="button"
-          data-admin-order-trigger
-          onClick={() => setOrderMode(true)}
-          disabled={featuredPlaylists.length < 2}
+          onClick={openOrderModal}
+          disabled={
+            featuredByOfficial.official.length < 2 &&
+            featuredByOfficial.unofficial.length < 2
+          }
           className="admin-btn"
         >
           <ArrowUpDown className="h-4 w-4" aria-hidden />
@@ -505,7 +598,10 @@ export default function PlaylistManagementClient({
         placeholder="제목·제작자·설명·플레이리스트 ID 검색"
         filters={[
           { value: "전체", label: "전체" },
-          { value: "추천 노출", label: "추천 노출" },
+          { value: "공식", label: "공식" },
+          { value: "비공식", label: "비공식" },
+          { value: "공식 추천", label: "공식 추천" },
+          { value: "비공식 추천", label: "비공식 추천" },
         ]}
         filter={list.filter}
         onFilterChange={list.setFilter}
@@ -524,7 +620,7 @@ export default function PlaylistManagementClient({
             <AdminEmpty message="등록된 플레이리스트가 없습니다" searching={list.isFiltered} />
           ) : (
             <>
-            <table className="admin-table min-w-[820px]">
+            <table className="admin-table min-w-[900px]">
                 <thead>
                   <tr>
                     <th className="w-12">
@@ -536,6 +632,7 @@ export default function PlaylistManagementClient({
                       />
                     </th>
                     <th className="w-32">플랫폼</th>
+                    <th className="w-24">구분</th>
                     <th>플레이리스트</th>
                     <th className="w-32">제작자</th>
                     <th className="w-24">추천 순서</th>
@@ -581,6 +678,9 @@ export default function PlaylistManagementClient({
                     >
                       {playlist.platform === "youtube" ? "YouTube" : "Spotify"}
                     </AdminBadge>
+                    <AdminBadge tone={playlist.is_official ? "mint" : "neutral"}>
+                      {playlist.is_official ? "공식" : "비공식"}
+                    </AdminBadge>
                     <span className="min-w-0 truncate">
                       {playlist.creator || "제작자 없음"}
                     </span>
@@ -622,6 +722,10 @@ export default function PlaylistManagementClient({
                       </span>
                     ),
                   },
+                  {
+                    label: "구분",
+                    value: playlist.is_official ? "공식" : "비공식",
+                  },
                   { label: "제작자", value: playlist.creator || "-" },
                   { label: "설명", value: playlist.description || "-" },
                   {
@@ -643,6 +747,98 @@ export default function PlaylistManagementClient({
         page={list.page}
         totalPages={list.totalPages}
         onPageChange={list.setPage}
+      />
+
+      <AdminFormModal
+        open={isOrderModalOpen}
+        title="추천 플레이리스트 순서 조정"
+        description="공식·비공식 추천 노출 플레이리스트를 탭별로 드래그해 순서를 바꿉니다. 메인은 공식 추천을 먼저 표시하고 부족하면 비공식 추천으로 채웁니다."
+        onClose={requestCloseOrderModal}
+        wide
+      >
+        <div
+          role="tablist"
+          aria-label="추천 플레이리스트 구분"
+          className="mb-4 grid grid-cols-2 gap-1 rounded-full border-[1.5px] border-[var(--line)] bg-[var(--panel-soft)] p-1"
+        >
+          {[
+            { isOfficial: true, label: "공식" },
+            { isOfficial: false, label: "비공식" },
+          ].map((tab) => (
+            <button
+              key={tab.label}
+              type="button"
+              role="tab"
+              aria-selected={orderTab === tab.isOfficial}
+              onClick={() => setOrderTab(tab.isOfficial)}
+              className={`rounded-full px-4 py-2.5 text-sm font-bold transition-colors ${
+                orderTab === tab.isOfficial
+                  ? "bg-miku-400 text-white"
+                  : "text-[var(--muted)] hover:text-[var(--ink)]"
+              }`}
+            >
+              {tab.label}
+              {(tab.isOfficial ? orderChanged.official : orderChanged.unofficial) && (
+                <span className="ml-1.5 text-xs font-semibold">· 변경됨</span>
+              )}
+            </button>
+          ))}
+        </div>
+        <AdminOrderList
+          items={(orderTab
+            ? featuredByOfficial.official
+            : featuredByOfficial.unofficial
+          ).map((playlist) => ({
+            id: playlist.id,
+            title: playlist.name,
+            subtitle: [
+              playlist.creator,
+              playlist.platform === "youtube" ? "YouTube" : "Spotify",
+            ]
+              .filter(Boolean)
+              .join(" · "),
+            badge: `${orderTab ? "공식" : "비공식"} · 추천 노출`,
+          }))}
+          orderedIds={orderTab ? orderDrafts.official : orderDrafts.unofficial}
+          onChange={(orderedIds) =>
+            setOrderDrafts((prev) =>
+              orderTab
+                ? { ...prev, official: orderedIds }
+                : { ...prev, unofficial: orderedIds },
+            )
+          }
+        />
+        <AdminError error={orderError} />
+        <div className="mt-6 flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={requestCloseOrderModal}
+            disabled={orderSaving}
+            className="admin-btn"
+          >
+            취소
+          </button>
+          <button
+            type="button"
+            onClick={handleSaveOrder}
+            disabled={orderSaving || !hasOrderChanges}
+            className="admin-btn admin-btn-primary"
+          >
+            <Save className="h-4 w-4" aria-hidden />
+            {orderSaving ? "저장 중..." : "순서 저장"}
+          </button>
+        </div>
+      </AdminFormModal>
+
+      <AdminConfirmModal
+        open={confirmingOrderClose}
+        title="변경한 순서를 버리시겠습니까?"
+        description="저장하지 않은 순서 변경이 사라지고 원래 순서로 돌아갑니다."
+        confirmLabel="버리고 나가기"
+        loadingLabel="나가는 중..."
+        confirmTone="primary"
+        onCancel={() => setConfirmingOrderClose(false)}
+        onConfirm={closeOrderModal}
       />
 
       <AdminFormModal
@@ -679,6 +875,38 @@ export default function PlaylistManagementClient({
                 유지한 채 수정할 수 있고, YouTube를 선택하면 전환됩니다.
               </p>
             )}
+          </AdminField>
+
+          <AdminField
+            label="구분"
+            hint="공식은 에디터 픽, 비공식은 리스너 추천 탭에 표시됩니다"
+          >
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                { value: true, label: "공식" },
+                { value: false, label: "비공식" },
+              ].map((option) => (
+                <label
+                  key={option.label}
+                  className={`flex cursor-pointer items-center justify-center rounded-[11px] border-[1.5px] p-3 text-sm font-semibold transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-miku-400 has-[:focus-visible]:ring-offset-2 ${
+                    formData.isOfficial === option.value
+                      ? "border-miku-400 bg-miku-400/10 text-[var(--ink)]"
+                      : "border-[var(--line)] bg-[var(--card)] text-[var(--muted)] hover:text-[var(--ink)]"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="isOfficial"
+                    checked={formData.isOfficial === option.value}
+                    onChange={() =>
+                      setFormData({ ...formData, isOfficial: option.value })
+                    }
+                    className="sr-only"
+                  />
+                  {option.label}
+                </label>
+              ))}
+            </div>
           </AdminField>
 
           <AdminField label="플레이리스트 ID" hint="유튜브 링크를 붙여넣으면 ID만 추출됩니다">
@@ -752,7 +980,7 @@ export default function PlaylistManagementClient({
 
           <AdminToggleField
             label="추천 플레이리스트에 노출"
-            hint={`메인과 플레이리스트 페이지 상단에 추천 순서순 앞 3개 표시 · 유튜브 항목 최대 ${MAX_SLIDERS}개 지정`}
+            hint={`선택한 구분 탭 상단에 해당 구분 추천 순서순 앞 3개 표시 · 구분별 유튜브 항목 최대 ${MAX_SLIDERS}개 지정 · 메인은 공식 추천 우선`}
             checked={formData.isSlider}
             onChange={(next) => setFormData({ ...formData, isSlider: next })}
           />

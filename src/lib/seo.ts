@@ -5,6 +5,8 @@ export const SITE_NAME = 'Vocaloid.me';
 // 브라우저 탭 제목 접미사는 대문자로 표기한다 (예: 메인 | VOCALOID.ME, 소개 | VOCALOID.ME).
 // OG·Twitter 공유 제목은 서브페이지에서 탭 제목을 따라가고, 메인만 VOCALOID.ME로 둔다.
 export const SITE_TITLE_NAME = 'VOCALOID.ME';
+export const SITE_DESCRIPTION =
+  '하츠네 미쿠와 보컬로이드 팬들을 위한 비공식 팬 사이트입니다. 오늘의 추천곡, 신곡·시즌 랭킹, 추천 앨범과 플레이리스트, 이벤트 일정을 확인하세요.';
 
 // src/app/opengraph-image.tsx 동적 생성 (1200×630, 로고 마크 + 사이트명).
 export const OG_IMAGE = {

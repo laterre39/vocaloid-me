@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import Link from "next/link";
@@ -30,6 +31,10 @@ import {
   hasPermission,
   type AdminPermission,
 } from "@/lib/permissions";
+
+export const metadata: Metadata = {
+  title: "대시보드",
+};
 
 const DAY_MS = 1000 * 60 * 60 * 24;
 
@@ -309,7 +314,7 @@ export default async function AdminDashboard() {
       unit: "개",
       description:
         playlistSliderCount !== null
-          ? `추천 지정 ${playlistSliderCount}개 (YouTube 순서순 앞 3개 표시)`
+          ? `추천 지정 ${playlistSliderCount}개 (공식·비공식 구분별 최대 3개)`
           : "조회 실패",
     },
     {

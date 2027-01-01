@@ -22,6 +22,7 @@ import {
 } from '@/lib/albumMeta';
 import {
   selectAlbumLinkCandidates,
+  sortAlbumLinks,
   type AlbumLinkCandidate,
 } from '@/lib/albumLinks';
 
@@ -386,7 +387,8 @@ function parseStoredLinks(value: unknown): AlbumLink[] {
       links.push({ description: link.description, url: link.url });
     }
   }
-  return links.slice(0, 10);
+  // 저장 순서와 무관하게 유명 스트리밍부터 보이도록 표시 순서를 맞춘다.
+  return sortAlbumLinks(links.slice(0, 10));
 }
 
 function formatReleaseDate(

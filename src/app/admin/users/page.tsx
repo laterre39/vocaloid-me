@@ -1,9 +1,14 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getCachedSession } from "@/lib/session";
 import prisma from "@/lib/prisma";
 import UserManagementClient from "@/components/UserManagementClient";
 import AccessDenied from "@/components/AccessDenied";
 import { ADMIN_PERMISSIONS, hasPermission } from "@/lib/permissions";
+
+export const metadata: Metadata = {
+  title: "유저 관리",
+};
 
 // 이 페이지는 항상 최신 데이터를 불러오도록 설정 (캐시 끄기)
 export const dynamic = 'force-dynamic';

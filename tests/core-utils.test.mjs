@@ -27,6 +27,12 @@ import { isTransientStatus, withRetry } from '../src/lib/fetchWithRetry.ts';
 import { isAuthorizedBearer } from '../src/lib/secrets.ts';
 import { snsService } from '../src/lib/snsLink.ts';
 import {
+  sortCommunities,
+  withLegacyFeatured,
+} from '../src/lib/communityOrder.ts';
+import { sortSites } from '../src/lib/siteOrder.ts';
+import { paginationItems } from '../src/lib/pagination.ts';
+import {
   isMissingColumnError,
   isMissingTableError,
 } from '../src/lib/prismaError.ts';
@@ -332,7 +338,10 @@ describe('resolveAlbumArtist', () => {
 
 import {
   albumLinkCategoryLabel,
+  isFamousAlbumLink,
   selectAlbumLinkCandidates,
+  sortAlbumLinks,
+  visibleAlbumLinkCount,
 } from '../src/lib/albumLinks.ts';
 
 describe('selectAlbumLinkCandidates', () => {
@@ -360,6 +369,101 @@ describe('selectAlbumLinkCandidates', () => {
       { category: 'Commercial', description: 'Amazon US', url: 'https://amazon.com/a' },
     ]);
     assert.equal(candidates.length, 2);
+  });
+
+  it('유튜브부터 유명 스트리밍, 구매처 순으로 정렬한다', () => {
+    const links = sortAlbumLinks([
+      { description: 'BOOTH', url: 'https://booth.pm/a' },
+      { description: 'YouTube Music', url: 'https://music.youtube.com/a' },
+      { description: 'Amazon', url: 'https://amazon.co.jp/a' },
+      { description: 'Apple Music (JP)', url: 'https://music.apple.com/a' },
+      { description: 'Spotify', url: 'https://open.spotify.com/a' },
+      { description: 'Bandcamp', url: 'https://example.bandcamp.com/a' },
+      { description: 'KARENT', url: 'https://karent.jp/a' },
+      { description: 'Amazon Music', url: 'https://music.amazon.co.jp/a' },
+      { description: 'iTunes', url: 'https://itunes.apple.com/a' },
+      { description: 'YouTube', url: 'https://www.youtube.com/a' },
+    ]);
+    assert.deepEqual(
+      links.map((link) => link.description),
+      [
+        'YouTube',
+        'YouTube Music',
+        'Spotify',
+        'Apple Music (JP)',
+        'iTunes',
+        'Amazon Music',
+        'KARENT',
+        'Bandcamp',
+        'BOOTH',
+        'Amazon',
+      ],
+    );
+  });
+
+  it('너비에 맞춰 더보기까지 2줄 안에 들어가는 개수만 남긴다', () => {
+    // 100px 버튼 6개, 컨테이너 320px, 간격 8px이면 한 줄에 3개씩 2줄에 전부 들어간다.
+    assert.equal(
+      visibleAlbumLinkCount([100, 100, 100, 100, 100, 100], 6, 320, 8, 2, () => 90),
+      6,
+    );
+    // 7개면 더보기(90px)까지 포함해 5개만 보여야 2줄을 넘지 않는다.
+    assert.equal(
+      visibleAlbumLinkCount(
+        [100, 100, 100, 100, 100, 100, 100],
+        7,
+        320,
+        8,
+        2,
+        () => 90,
+      ),
+      5,
+    );
+    // 좁은 너비에서는 긴 버튼 1개와 더보기만 남긴다.
+    assert.equal(
+      visibleAlbumLinkCount([180, 180, 180], 3, 200, 8, 2, () => 90),
+      1,
+    );
+  });
+
+  it('유명 플랫폼이 아닌 링크는 너비가 남아도 더보기 뒤에 숨긴다', () => {
+    // 후보(유명) 3개가 넓은 너비에 다 들어가도 전체 8개 중 나머지는 숨는다.
+    assert.equal(
+      visibleAlbumLinkCount([100, 100, 100], 8, 1000, 8, 2, () => 90),
+      3,
+    );
+    // 후보가 2줄을 꽉 채우면 더보기 버튼 자리만큼 후보를 하나 줄인다.
+    assert.equal(
+      visibleAlbumLinkCount(
+        [100, 100, 100, 100, 100, 100],
+        8,
+        320,
+        8,
+        2,
+        () => 90,
+      ),
+      5,
+    );
+    assert.equal(
+      isFamousAlbumLink({ description: 'YouTube', url: 'https://youtu.be/a' }),
+      true,
+    );
+    assert.equal(
+      isFamousAlbumLink({ description: 'Spotify', url: 'https://open.spotify.com/a' }),
+      true,
+    );
+    assert.equal(
+      isFamousAlbumLink({ description: 'iTunes', url: 'https://itunes.apple.com/a' }),
+      true,
+    );
+    assert.equal(
+      isFamousAlbumLink({ description: 'BOOTH', url: 'https://booth.pm/a' }),
+      false,
+    );
+    assert.equal(
+      isFamousAlbumLink({ description: 'Amazon', url: 'https://amazon.co.jp/a' }),
+      false,
+    );
   });
 
   it('분류 라벨을 한국어로 바꾼다', () => {
@@ -522,5 +626,53 @@ describe('prismaError', () => {
       isMissingTableError(new Error('Connection terminated due to connection timeout')),
       false,
     );
+  });
+});
+
+describe('communityOrder', () => {
+  it('메인 노출은 지정 순서, 더보기는 최신순으로 정렬한다', () => {
+    const sorted = sortCommunities([
+      { id: 1, order: 1, is_featured: true },
+      { id: 2, order: 0, is_featured: true },
+      { id: 3, order: 5, is_featured: false },
+      { id: 4, order: 2, is_featured: false },
+    ]);
+    assert.deepEqual(sorted.map((c) => c.id), [2, 1, 4, 3]);
+  });
+
+  it('컬럼이 없으면 기존 순서 앞 6개를 메인 노출로 본다', () => {
+    const legacy = withLegacyFeatured(
+      Array.from({ length: 8 }, (_, index) => ({ id: index + 1, order: index })),
+    );
+    assert.deepEqual(
+      legacy.map((c) => c.is_featured),
+      [true, true, true, true, true, true, false, false],
+    );
+  });
+});
+
+describe('siteOrder', () => {
+  it('푸터 노출은 지정 순서, 전체 보기만은 기존 순서로 뒤에 정렬한다', () => {
+    const sorted = sortSites([
+      { id: 1, order: 1, show: true },
+      { id: 2, order: 0, show: true },
+      { id: 3, order: 5, show: false },
+      { id: 4, order: 2, show: false },
+    ]);
+    assert.deepEqual(sorted.map((site) => site.id), [2, 1, 4, 3]);
+  });
+});
+
+
+describe('paginationItems', () => {
+  it('7페이지 이하는 전부 표시한다', () => {
+    assert.deepEqual(paginationItems(3, 7), [1, 2, 3, 4, 5, 6, 7]);
+    assert.deepEqual(paginationItems(1, 1), []);
+  });
+
+  it('많으면 말줄임으로 최대 7칸만 표시한다', () => {
+    assert.deepEqual(paginationItems(1, 20), [1, 2, 3, 4, 5, 'ellipsis', 20]);
+    assert.deepEqual(paginationItems(10, 20), [1, 'ellipsis', 9, 10, 11, 'ellipsis', 20]);
+    assert.deepEqual(paginationItems(20, 20), [1, 'ellipsis', 16, 17, 18, 19, 20]);
   });
 });

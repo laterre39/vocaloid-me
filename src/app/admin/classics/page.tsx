@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getCachedSession } from "@/lib/session";
 import ClassicManagementClient from "@/components/ClassicManagementClient";
@@ -5,6 +6,10 @@ import AccessDenied from "@/components/AccessDenied";
 import { hasPermission } from "@/lib/permissions";
 import { getClassicDelegate } from "@/services/classicService";
 import { getYouTubeVideoMeta } from "@/services/pickService";
+
+export const metadata: Metadata = {
+  title: "시즌 랭킹 관리",
+};
 
 export default async function ClassicManagementPage() {
   const session = await getCachedSession();

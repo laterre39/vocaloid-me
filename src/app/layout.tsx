@@ -24,7 +24,13 @@ import { PageShell } from "@/components/PageShell";
 import { SiteChrome, SkipLink } from "@/components/SiteChrome";
 import { withFallback } from "@/lib/safeData";
 import { Analytics } from "@vercel/analytics/next";
-import { OG_IMAGE, SITE_NAME, SITE_TITLE_NAME, SITE_URL } from "@/lib/seo";
+import {
+  OG_IMAGE,
+  SITE_DESCRIPTION,
+  SITE_NAME,
+  SITE_TITLE_NAME,
+  SITE_URL,
+} from "@/lib/seo";
 
 // 테마 쿠키. 서버가 읽어 html에 dark 클래스와 배경색을 SSR로 렌더하므로
 // hydration이 클래스를 지웠다 복구하는 사이의 라이트 번쩍임이 없다.
@@ -43,8 +49,7 @@ const themeCriticalStyle = `html{background-color:#ffffff}html.dark{background-c
 
 const siteConfig = {
   title: SITE_NAME,
-  description:
-    "하츠네 미쿠와 보컬로이드 팬들을 위한 비공식 팬 사이트입니다. 오늘의 추천곡, 신곡·시즌 랭킹, 추천 앨범과 플레이리스트, 이벤트 일정을 확인하세요.",
+  description: SITE_DESCRIPTION,
   url: SITE_URL,
   keywords: [
     "보컬로이드",

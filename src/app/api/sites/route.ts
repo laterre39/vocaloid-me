@@ -13,6 +13,7 @@ import {
 import { requirePermission } from "@/lib/adminAuth";
 import { softDeleteResources } from "@/lib/softDelete";
 import { recordAudit } from "@/lib/auditLog";
+import { sortSites } from "@/lib/siteOrder";
 
 // 목록 조회
 export async function GET() {
@@ -28,7 +29,7 @@ export async function GET() {
         { id: 'desc' }
       ],
     });
-    return NextResponse.json(sites);
+    return NextResponse.json(sortSites(sites));
   } catch (error) {
     console.error("Error fetching sites:", error);
     return NextResponse.json({ message: "사이트 조회에 실패했습니다." }, { status: 500 });
@@ -60,16 +61,25 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const lastSite = await prisma.vocaSite.findFirst({
-      orderBy: { order: 'desc' },
-    });
-    const nextOrder = (lastSite?.order ?? 0) + 1;
+    // 푸터 노출이면 푸터 순서 맨 뒤, 전체 보기만이면 그 목록 맨 뒤에 붙인다.
+    const footerExposed = show === true;
+    let nextOrder: number;
+    if (footerExposed) {
+      nextOrder = await prisma.vocaSite.count({ where: { show: true } });
+    } else {
+      const lastRestSite = await prisma.vocaSite.findFirst({
+        where: { show: false },
+        orderBy: { order: 'desc' },
+        select: { order: true },
+      });
+      nextOrder = (lastRestSite?.order ?? -1) + 1;
+    }
 
     const newSite = await prisma.vocaSite.create({
       data: {
         name,
         url,
-        show: show || false,
+        show: footerExposed,
         order: nextOrder,
       },
     });
@@ -85,7 +95,7 @@ export async function POST(request: NextRequest) {
   }
 }
 
-// 순서 일괄 변경 (PATCH)
+// 푸터 노출 순서 일괄 변경 (PATCH)
 export async function PATCH(request: NextRequest) {
   const session = await requirePermission("sites");
   if (!session) {
@@ -98,6 +108,29 @@ export async function PATCH(request: NextRequest) {
 
     if (!isValidOrderItems(items)) {
       return NextResponse.json({ message: "입력값이 올바르지 않습니다." }, { status: 400 });
+    }
+
+    // 푸터 노출 항목 전체와 정확히 일치할 때만 저장한다.
+    // 조정 중에 노출 지정이 바뀌면 부분 순서가 섞이는 것을 막는다.
+    const footerSites: Array<{ id: number }> =
+      await prisma.vocaSite.findMany({
+        where: { show: true },
+        select: { id: true },
+      });
+    const footerIds = new Set(footerSites.map((site) => site.id));
+    const itemIds = items.map((item: { id: number }) => item.id);
+    if (
+      itemIds.length !== footerIds.size ||
+      new Set(itemIds).size !== itemIds.length ||
+      itemIds.some((id: number) => !footerIds.has(id))
+    ) {
+      return NextResponse.json(
+        {
+          message:
+            "푸터 노출 사이트 목록이 바뀌었습니다. 새로고침 후 다시 시도해 주세요.",
+        },
+        { status: 400 },
+      );
     }
 
     await runWithSoftDeleteFallback(() =>
@@ -114,7 +147,7 @@ export async function PATCH(request: NextRequest) {
     revalidateTag("voca-sites");
     revalidatePath("/", "layout");
 
-    await recordAudit(session.user, "update", "sites", null, `순서 변경 (${items.length}건)`);
+    await recordAudit(session.user, "update", "sites", null, `푸터 노출 순서 변경 (${items.length}건)`);
     return NextResponse.json({ message: "순서 저장이 완료됐습니다." });
   } catch (error) {
     console.error("Error updating order:", error);

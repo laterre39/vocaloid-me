@@ -58,8 +58,6 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
   const [targetPlaylistId, setTargetPlaylistId] = useState<string | null>(null);
   const highlightTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const officialCount = playlists.filter((p) => p.isOfficial).length;
-  const unofficialCount = playlists.length - officialCount;
   const tabPlaylists = playlists.filter((p) =>
     tab === 'official' ? p.isOfficial : !p.isOfficial,
   );
@@ -215,22 +213,19 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
       <PageHeader
         word="PLAYLIST"
         title="보컬로이드 플리"
-        description="사이트 공식 플리와 유저들이 추천한 비공식 플리를 나눠서, 유튜브 플레이리스트로 바로 들어보세요."
+        description="사이트 공식 플리와 유저 추천 플리를 나눠서, 유튜브 플레이리스트로 바로 들어보세요."
       />
 
+      {/* 모바일은 세그먼트, PC는 밑줄 탭 (넓은 너비에서 세그먼트가 과하게 커 보임) */}
       <div
         role="tablist"
         aria-label="플레이리스트 구분"
-        className="mb-10 grid grid-cols-2 gap-1 rounded-full border-[1.5px] border-[var(--line)] bg-[var(--panel-soft)] p-1 sm:mb-12"
+        className="mb-10 grid grid-cols-2 gap-1 rounded-full border-[1.5px] border-[var(--line)] bg-[var(--panel-soft)] p-1 sm:mb-12 sm:flex sm:gap-8 sm:rounded-none sm:border-0 sm:border-b sm:border-[var(--line)] sm:bg-transparent sm:p-0"
       >
         {(
           [
-            { value: 'official', label: '공식 플리', count: officialCount },
-            {
-              value: 'unofficial',
-              label: '비공식 플리',
-              count: unofficialCount,
-            },
+            { value: 'official', label: '공식 플리' },
+            { value: 'unofficial', label: '유저 추천 플리' },
           ] as const
         ).map((option) => {
           const selected = tab === option.value;
@@ -241,16 +236,13 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
               role="tab"
               aria-selected={selected}
               onClick={() => handleTabChange(option.value)}
-              className={`min-h-11 rounded-full px-3 text-sm font-extrabold transition-colors sm:text-base ${
+              className={`min-h-11 rounded-full px-3 text-sm font-extrabold transition-colors sm:-mb-px sm:min-h-0 sm:rounded-none sm:border-b-[3px] sm:px-1 sm:pb-3 sm:text-lg ${
                 selected
-                  ? 'bg-[var(--ink)] text-[var(--bg)]'
-                  : 'text-[var(--muted)] hover:text-[var(--ink)]'
+                  ? 'bg-[var(--ink)] text-[var(--bg)] sm:border-miku-400 sm:bg-transparent sm:text-[var(--ink)]'
+                  : 'text-[var(--muted)] hover:text-[var(--ink)] sm:border-transparent'
               }`}
             >
               {option.label}
-              <span className="ml-1.5 text-xs font-bold opacity-70">
-                {option.count}
-              </span>
             </button>
           );
         })}
@@ -304,7 +296,7 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
         {sortedPlaylists.length === 0 ? (
           <p className="mt-4 rounded-2xl border-[1.5px] border-dashed border-[var(--line)] px-4 py-16 text-center text-sm text-[var(--muted)] sm:mt-6">
             {tabPlaylists.length === 0
-              ? `${tab === 'official' ? '공식' : '비공식'} 플레이리스트가 없습니다.`
+              ? `${tab === 'official' ? '공식' : '유저 추천'} 플레이리스트가 없습니다.`
               : '추천 플리 외에 표시할 플레이리스트가 없습니다.'}
           </p>
         ) : (

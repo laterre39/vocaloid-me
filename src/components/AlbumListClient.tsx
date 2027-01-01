@@ -6,7 +6,7 @@ import Pagination from '@/components/Pagination';
 import { AlbumLinkButtons } from '@/components/AlbumLinkButtons';
 import { ListTransition } from '@/components/motion';
 import {
-  ListCountBadge,
+  ListCountText,
   SortToggle,
   parseSortParam,
   type ListSort,
@@ -186,10 +186,12 @@ export function AlbumListClient({ albums }: { albums: CuratedAlbum[] }) {
               >
                 All Albums
               </span>
-              <span className="mt-1 block">앨범 목록</span>
+              <span className="mt-1 flex min-w-0 items-baseline gap-2">
+                <span className="shrink-0">앨범 목록</span>
+                <ListCountText count={albums.length} unit="장" />
+              </span>
             </h2>
-            <div className="mt-4 mb-5 flex items-center justify-between gap-3 sm:mt-6 sm:mb-6">
-              <ListCountBadge count={albums.length} unit="장" />
+            <div className="mt-3 mb-5 flex items-center justify-end sm:mt-4 sm:mb-6">
               <SortToggle
                 value={sort}
                 onChange={handleSortChange}

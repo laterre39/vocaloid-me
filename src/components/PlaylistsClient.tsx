@@ -7,7 +7,7 @@ import Pagination from '@/components/Pagination';
 import { PageHeader } from '@/components/PageHeader';
 import { EASE_OUT, ListTransition } from '@/components/motion';
 import {
-  ListCountBadge,
+  ListCountText,
   SortToggle,
   parseSortParam,
   type ListSort,
@@ -343,7 +343,10 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
           >
             All Playlists
           </span>
-          <span className="mt-1 block">플리 목록</span>
+          <span className="mt-1 flex min-w-0 items-baseline gap-2">
+            <span className="shrink-0">플리 목록</span>
+            <ListCountText count={sortedPlaylists.length} unit="개" />
+          </span>
         </h2>
 
         {sortedPlaylists.length === 0 ? (
@@ -356,8 +359,7 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
           </ListTransition>
         ) : (
           <>
-            <div className="mt-4 mb-5 flex items-center justify-between gap-3 sm:mt-6 sm:mb-6">
-              <ListCountBadge count={sortedPlaylists.length} unit="개" />
+            <div className="mt-3 mb-5 flex items-center justify-end sm:mt-4 sm:mb-6">
               <SortToggle
                 value={sort}
                 onChange={handleSortChange}

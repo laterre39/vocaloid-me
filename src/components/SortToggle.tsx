@@ -6,8 +6,8 @@ export function parseSortParam(value: string | null): ListSort {
   return value === 'old' ? 'old' : 'new';
 }
 
-/** 목록 총 개수 배지. 정렬 토글보다 낮은 위계의 중립 알약. */
-export function ListCountBadge({
+/** 섹션 제목 옆에 붙는 목록 총 개수. 정적 메타데이터라 배경 없이 텍스트로만 표시한다. */
+export function ListCountText({
   count,
   unit,
 }: {
@@ -15,7 +15,7 @@ export function ListCountBadge({
   unit: string;
 }) {
   return (
-    <span className="inline-flex shrink-0 items-center rounded-full border border-[var(--line)] bg-[var(--panel-soft)] px-2.5 py-1 text-xs leading-none font-medium whitespace-nowrap text-[var(--muted)]">
+    <span className="shrink-0 text-[13px] leading-none font-medium tracking-normal whitespace-nowrap text-[var(--muted)]">
       {'총 '}
       <span className="font-semibold text-[var(--ink)] tabular-nums">
         {count}

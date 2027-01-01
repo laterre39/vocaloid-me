@@ -44,19 +44,44 @@ export async function PATCH(
     }
 
     const beforeSite = await prisma.vocaSite.findUnique({ where: { id: siteId } });
+    if (!beforeSite) {
+      return NextResponse.json(
+        { message: "항목을 찾을 수 없습니다." },
+        { status: 404 },
+      );
+    }
+
+    // 푸터 노출을 새로 켜면 푸터 순서 맨 뒤, 끄면 전체 보기만 목록 맨 뒤에 붙인다.
+    let order: number | undefined;
+    if (show !== undefined && show !== beforeSite.show) {
+      if (show) {
+        order = await prisma.vocaSite.count({
+          where: { show: true, id: { not: siteId } },
+        });
+      } else {
+        const lastRestSite = await prisma.vocaSite.findFirst({
+          where: { show: false, id: { not: siteId } },
+          orderBy: { order: "desc" },
+          select: { order: true },
+        });
+        order = (lastRestSite?.order ?? -1) + 1;
+      }
+    }
+
     const updatedSite = await prisma.vocaSite.update({
       where: { id: siteId },
       data: {
         name,
         url,
         show,
+        order,
       },
     });
 
     revalidateTag("voca-sites");
     revalidatePath("/", "layout"); // 모든 페이지의 푸터 갱신
 
-    await recordAudit(session.user, "update", "sites", updatedSite.id, updatedSite.name, changedFieldsDetail(beforeSite, updatedSite, { name: "이름", url: "URL", show: { label: "푸터 표시", toggle: true } }));
+    await recordAudit(session.user, "update", "sites", updatedSite.id, updatedSite.name, changedFieldsDetail(beforeSite, updatedSite, { name: "이름", url: "URL", show: { label: "푸터 노출", toggle: true } }));
     return NextResponse.json(updatedSite);
   } catch (error) {
     console.error("Error updating site:", error);

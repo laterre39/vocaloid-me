@@ -4,6 +4,7 @@ import prisma from "@/lib/prisma";
 import SiteManagementClient from "@/components/SiteManagementClient";
 import AccessDenied from "@/components/AccessDenied";
 import { hasPermission } from "@/lib/permissions";
+import { sortSites } from "@/lib/siteOrder";
 
 export default async function SiteManagementPage() {
   const session = await getCachedSession();
@@ -22,5 +23,5 @@ export default async function SiteManagementPage() {
     ],
   });
 
-  return <SiteManagementClient initialSites={sites} />;
+  return <SiteManagementClient initialSites={sortSites(sites)} />;
 }

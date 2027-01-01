@@ -30,6 +30,7 @@ import {
   sortCommunities,
   withLegacyFeatured,
 } from '../src/lib/communityOrder.ts';
+import { sortSites } from '../src/lib/siteOrder.ts';
 import {
   isMissingColumnError,
   isMissingTableError,
@@ -646,5 +647,17 @@ describe('communityOrder', () => {
       legacy.map((c) => c.is_featured),
       [true, true, true, true, true, true, false, false],
     );
+  });
+});
+
+describe('siteOrder', () => {
+  it('푸터 노출은 지정 순서, 전체 보기만은 기존 순서로 뒤에 정렬한다', () => {
+    const sorted = sortSites([
+      { id: 1, order: 1, show: true },
+      { id: 2, order: 0, show: true },
+      { id: 3, order: 5, show: false },
+      { id: 4, order: 2, show: false },
+    ]);
+    assert.deepEqual(sorted.map((site) => site.id), [2, 1, 4, 3]);
   });
 });

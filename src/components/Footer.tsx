@@ -214,9 +214,6 @@ export function Footer({ birthdays, sites }: FooterProps) {
                 <li
                   key={vocaloid.name}
                   className="flex items-center gap-2.5 rounded-xl border-[1.5px] border-[var(--line)] px-3 py-2.5"
-                  style={vocaloid.isHighlight
-                    ? { borderColor: vocaloid.color, backgroundColor: `${vocaloid.color}1f` }
-                    : undefined}
                 >
                   <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full ring-[1.5px] ring-black/15 dark:ring-white/50" style={{ backgroundColor: vocaloid.color }} />
                   <span className="min-w-0 flex-1">

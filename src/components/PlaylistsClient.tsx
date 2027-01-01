@@ -241,7 +241,7 @@ export default function PlaylistsClient({ playlists }: PlaylistsClientProps) {
       <PageHeader
         word="PLAYLIST"
         title="보컬로이드 플리"
-        description="에디터 픽과 리스너 추천 플리를 나눠서, 유튜브 플레이리스트로 바로 들어보세요."
+        description="에디터가 고른 플리부터 리스너가 추천한 플리까지, 취향에 맞는 보카로 플리를 들어보세요."
       />
 
       {/* 모바일은 전체 너비 세그먼트, PC는 텍스트 탭에 민트 밑줄 */}

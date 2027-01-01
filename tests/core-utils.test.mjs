@@ -27,6 +27,10 @@ import { isTransientStatus, withRetry } from '../src/lib/fetchWithRetry.ts';
 import { isAuthorizedBearer } from '../src/lib/secrets.ts';
 import { snsService } from '../src/lib/snsLink.ts';
 import {
+  sortCommunities,
+  withLegacyFeatured,
+} from '../src/lib/communityOrder.ts';
+import {
   isMissingColumnError,
   isMissingTableError,
 } from '../src/lib/prismaError.ts';
@@ -619,6 +623,28 @@ describe('prismaError', () => {
     assert.equal(
       isMissingTableError(new Error('Connection terminated due to connection timeout')),
       false,
+    );
+  });
+});
+
+describe('communityOrder', () => {
+  it('메인 노출은 지정 순서, 더보기는 최신순으로 정렬한다', () => {
+    const sorted = sortCommunities([
+      { id: 1, order: 1, is_featured: true },
+      { id: 2, order: 0, is_featured: true },
+      { id: 3, order: 5, is_featured: false },
+      { id: 4, order: 2, is_featured: false },
+    ]);
+    assert.deepEqual(sorted.map((c) => c.id), [2, 1, 4, 3]);
+  });
+
+  it('컬럼이 없으면 기존 순서 앞 6개를 메인 노출로 본다', () => {
+    const legacy = withLegacyFeatured(
+      Array.from({ length: 8 }, (_, index) => ({ id: index + 1, order: index })),
+    );
+    assert.deepEqual(
+      legacy.map((c) => c.is_featured),
+      [true, true, true, true, true, true, false, false],
     );
   });
 });

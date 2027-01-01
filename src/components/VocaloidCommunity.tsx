@@ -4,7 +4,6 @@ import { useState } from "react";
 import { ArrowUpRight, ChevronDown, ChevronUp } from "lucide-react";
 import type { VocaCommunity } from "@/services/communityService";
 
-const INITIAL_VISIBLE_COUNT = 6;
 
 /** 커뮤니티: 타입 강조 없이 이름·설명·화살표만 있는 구분선 리스트 */
 export function VocaloidCommunity({
@@ -13,8 +12,12 @@ export function VocaloidCommunity({
   communities: VocaCommunity[];
 }) {
   const [isExpanded, setIsExpanded] = useState(false);
-  const visibleCount = isExpanded ? communities.length : INITIAL_VISIBLE_COUNT;
-  const canToggle = communities.length > INITIAL_VISIBLE_COUNT;
+  // 메인 노출로 지정된 항목만 바로 보이고, 나머지는 더보기 뒤에 최신순으로 온다.
+  const featuredCount = communities.filter(
+    (community) => community.isFeatured,
+  ).length;
+  const visibleCount = isExpanded ? communities.length : featuredCount;
+  const canToggle = communities.length > featuredCount;
 
   if (communities.length === 0) {
     return (

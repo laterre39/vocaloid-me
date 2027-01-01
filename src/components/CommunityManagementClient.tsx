@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ArrowUpDown, Save } from "lucide-react";
 import { AdminOrderList } from "@/components/admin/AdminOrderMode";
 import {
+  AdminBadge,
   AdminConfirmModal,
   AdminEmpty,
   AdminError,
@@ -16,17 +17,24 @@ import {
   AdminPager,
   AdminPanel,
   AdminRowActions,
+  AdminSwitch,
+  AdminToggleField,
   AdminToolbar,
   adminErrorMessage,
   useAdminList,
 } from "@/components/admin/AdminUI";
 import { adminToast, adminToastTarget } from "@/components/admin/AdminToast";
+import {
+  MAX_FEATURED_COMMUNITIES,
+  sortCommunities,
+} from "@/lib/communityOrder";
 
 interface VocaCommunity {
   id: number;
   name: string;
   description: string;
   url: string;
+  is_featured: boolean;
   order: number;
 }
 
@@ -38,14 +46,18 @@ function CommunityRow({
   community,
   position,
   selected,
+  toggling,
   onSelect,
+  onToggleFeatured,
   onEdit,
   onDelete,
 }: {
   community: VocaCommunity;
-  position: number;
+  position: number | null;
   selected: boolean;
+  toggling: boolean;
   onSelect: (id: number) => void;
+  onToggleFeatured: (community: VocaCommunity, next: boolean) => void;
   onEdit: (community: VocaCommunity) => void;
   onDelete: (community: VocaCommunity) => void;
 }) {
@@ -76,7 +88,15 @@ function CommunityRow({
           {community.url.replace(/^https?:\/\//, "").replace(/\/$/, "")}
         </a>
       </td>
-      <td className="font-mono">{position}</td>
+      <td className="font-mono">{position ?? "-"}</td>
+      <td>
+        <AdminSwitch
+          checked={community.is_featured}
+          disabled={toggling}
+          onChange={(next) => onToggleFeatured(community, next)}
+          label={`${community.name} 메인 노출 전환`}
+        />
+      </td>
       <td>
         <AdminRowActions itemName={community.name} onEdit={() => onEdit(community)} onDelete={() => onDelete(community)} />
       </td>
@@ -97,7 +117,8 @@ export default function CommunityManagementClient({
   const [orderSaving, setOrderSaving] = useState(false);
   const [orderError, setOrderError] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
-  const [formData, setFormData] = useState({ name: "", description: "", url: "" });
+  const [formData, setFormData] = useState({ name: "", description: "", url: "", isFeatured: false });
+  const [togglingId, setTogglingId] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{ ids: number[]; name: string } | null>(null);
@@ -117,10 +138,20 @@ export default function CommunityManagementClient({
     }
   }, [initialCommunities]);
 
+  const featuredCommunities = communities.filter((c) => c.is_featured);
+  const featuredPositionById = new Map(
+    featuredCommunities.map((community, index) => [community.id, index + 1]),
+  );
+
   const list = useAdminList(
     communities,
-    (c) => `${c.name} ${c.description} ${c.url}`,
-    undefined,
+    (c) =>
+      `${c.name} ${c.description} ${c.url} ${c.is_featured ? "메인 노출" : "더보기"}`,
+    (c, filter) => {
+      if (filter === "메인 노출") return c.is_featured;
+      if (filter === "더보기") return !c.is_featured;
+      return true;
+    },
     () => setSelectedIds(new Set()),
   );
 
@@ -156,10 +187,11 @@ export default function CommunityManagementClient({
         name: community.name,
         description: community.description,
         url: community.url,
+        isFeatured: community.is_featured,
       });
     } else {
       setCurrentCommunity(null);
-      setFormData({ name: "", description: "", url: "" });
+      setFormData({ name: "", description: "", url: "", isFeatured: false });
     }
     setIsModalOpen(true);
   };
@@ -167,13 +199,23 @@ export default function CommunityManagementClient({
   const closeModal = () => {
     setIsModalOpen(false);
     setCurrentCommunity(null);
-    setFormData({ name: "", description: "", url: "" });
+    setFormData({ name: "", description: "", url: "", isFeatured: false });
     setFormError(null);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (loading) return;
+    if (
+      formData.isFeatured &&
+      !currentCommunity?.is_featured &&
+      featuredCommunities.length >= MAX_FEATURED_COMMUNITIES
+    ) {
+      setFormError(
+        `메인 노출 커뮤니티는 최대 ${MAX_FEATURED_COMMUNITIES}개까지만 지정할 수 있습니다. 다른 항목의 메인 노출을 끈 후 다시 시도해 주세요.`,
+      );
+      return;
+    }
     setLoading(true);
     setFormError(null);
     try {
@@ -190,7 +232,11 @@ export default function CommunityManagementClient({
       }
       const saved = (await response.json()) as VocaCommunity;
       setCommunities((prev) =>
-        currentCommunity ? prev.map((c) => (c.id === saved.id ? saved : c)) : [...prev, saved],
+        sortCommunities(
+          currentCommunity
+            ? prev.map((c) => (c.id === saved.id ? saved : c))
+            : [...prev, saved],
+        ),
       );
       closeModal();
       adminToast.success(
@@ -202,6 +248,77 @@ export default function CommunityManagementClient({
       setFormError("저장에 실패했습니다.");
     } finally {
       setLoading(false);
+    }
+  };
+
+  /** 행 메인 노출 토글 — 수정 API로 즉시 저장, 실패 시 되돌림 */
+  const handleToggleFeatured = async (
+    community: VocaCommunity,
+    next: boolean,
+  ) => {
+    if (togglingId !== null) return;
+    if (next && featuredCommunities.length >= MAX_FEATURED_COMMUNITIES) {
+      adminToast.error(
+        `메인 노출 커뮤니티는 최대 ${MAX_FEATURED_COMMUNITIES}개까지만 지정할 수 있습니다. 다른 항목의 메인 노출을 끈 후 다시 시도해 주세요.`,
+      );
+      return;
+    }
+    setTogglingId(community.id);
+    setCommunities((prev) =>
+      sortCommunities(
+        prev.map((c) =>
+          c.id === community.id
+            ? {
+                ...c,
+                is_featured: next,
+                order: next ? featuredCommunities.length : c.order,
+              }
+            : c,
+        ),
+      ),
+    );
+    try {
+      const response = await fetch(`/api/communities/${community.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isFeatured: next }),
+      });
+      if (!response.ok) {
+        setCommunities((prev) =>
+          sortCommunities(
+            prev.map((c) => (c.id === community.id ? community : c)),
+          ),
+        );
+        adminToast.error(
+          await adminErrorMessage(
+            response,
+            `${adminToastTarget(community.name, "커뮤니티")} 메인 노출 변경에 실패했습니다.`,
+          ),
+        );
+        return;
+      }
+      const saved = (await response.json()) as VocaCommunity;
+      setCommunities((prev) =>
+        sortCommunities(prev.map((c) => (c.id === saved.id ? saved : c))),
+      );
+      adminToast.success(
+        next
+          ? `${adminToastTarget(community.name, "커뮤니티")}을(를) 메인 위젯에 바로 표시합니다.`
+          : `${adminToastTarget(community.name, "커뮤니티")}을(를) 더보기로 바꿨습니다.`,
+      );
+      router.refresh();
+    } catch (error) {
+      console.error(error);
+      setCommunities((prev) =>
+        sortCommunities(
+          prev.map((c) => (c.id === community.id ? community : c)),
+        ),
+      );
+      adminToast.error(
+        `${adminToastTarget(community.name, "커뮤니티")} 메인 노출 변경에 실패했습니다.`,
+      );
+    } finally {
+      setTogglingId(null);
     }
   };
 
@@ -241,11 +358,11 @@ export default function CommunityManagementClient({
   };
 
   const hasOrderChanges = orderDraft.some(
-    (id, index) => id !== communities[index]?.id,
+    (id, index) => id !== featuredCommunities[index]?.id,
   );
 
   const openOrderModal = () => {
-    setOrderDraft(communities.map((c) => c.id));
+    setOrderDraft(featuredCommunities.map((c) => c.id));
     setOrderError(null);
     setConfirmingOrderClose(false);
     setIsOrderModalOpen(true);
@@ -283,17 +400,18 @@ export default function CommunityManagementClient({
         setOrderError(await adminErrorMessage(response, "순서 저장에 실패했습니다."));
         return;
       }
-      const byId = new Map(communities.map((c) => [c.id, c]));
-      setCommunities(
-        orderedIds
-          .map((id, index) => {
-            const community = byId.get(id);
-            return community ? { ...community, order: index } : null;
-          })
-          .filter((c): c is VocaCommunity => c !== null),
+      const orderById = new Map(orderedIds.map((id, index) => [id, index]));
+      setCommunities((prev) =>
+        sortCommunities(
+          prev.map((community) =>
+            orderById.has(community.id)
+              ? { ...community, order: orderById.get(community.id) as number }
+              : community,
+          ),
+        ),
       );
       closeOrderModal();
-      adminToast.success("커뮤니티 순서를 저장했습니다.");
+      adminToast.success("메인 노출 커뮤니티 순서를 저장했습니다.");
       router.refresh();
     } catch (error) {
       console.error(error);
@@ -311,24 +429,31 @@ export default function CommunityManagementClient({
     <div>
       <AdminPageHead
         title="커뮤니티"
-        description="메인 커뮤니티 섹션에 표시되는 링크입니다. 처음 6개만 바로 보이고 나머지는 더보기 뒤에 표시됩니다. 등록하면 즉시 공개되며 비공개 기능은 없습니다."
+        description="메인 커뮤니티 섹션에 표시되는 링크입니다. 메인 노출로 지정한 최대 6개만 바로 보이고 나머지는 더보기 뒤에 최신순으로 표시됩니다. 등록하면 즉시 공개되며 비공개 기능은 없습니다."
         addLabel="커뮤니티 등록"
         onAdd={() => openModal()}
       >
         <button
           type="button"
           onClick={openOrderModal}
-          disabled={communities.length < 2}
+          disabled={featuredCommunities.length < 2}
           className="admin-btn"
         >
           <ArrowUpDown className="h-4 w-4" aria-hidden />
-          순서 조정
+          메인 노출 순서 조정
         </button>
       </AdminPageHead>
       <AdminToolbar
         query={list.query}
         onQueryChange={list.setQuery}
         placeholder="이름·설명·URL 검색"
+        filters={[
+          { value: "전체", label: "전체" },
+          { value: "메인 노출", label: "메인 노출" },
+          { value: "더보기", label: "더보기" },
+        ]}
+        filter={list.filter}
+        onFilterChange={list.setFilter}
         total={list.filtered.length}
         selectedCount={selectedIds.size}
         onDeleteSelected={() =>
@@ -355,7 +480,8 @@ export default function CommunityManagementClient({
                   </th>
                   <th>이름</th>
                   <th>링크</th>
-                  <th>순서</th>
+                  <th>메인 순서</th>
+                  <th>메인 노출</th>
                   <th className="text-right">관리</th>
                 </tr>
               </thead>
@@ -364,9 +490,11 @@ export default function CommunityManagementClient({
                     <CommunityRow
                       key={community.id}
                       community={community}
-                      position={communities.findIndex((c) => c.id === community.id) + 1}
+                      position={featuredPositionById.get(community.id) ?? null}
                       selected={selectedIds.has(community.id)}
+                      toggling={togglingId === community.id}
                       onSelect={handleSelectOne}
+                      onToggleFeatured={handleToggleFeatured}
                       onEdit={openModal}
                       onDelete={(c) => requestDelete([c.id], c.name)}
                     />
@@ -385,21 +513,35 @@ export default function CommunityManagementClient({
               title: community.name,
               itemName: community.name,
               meta: (
-                <span className="min-w-0 truncate">
-                  {community.description ||
-                    `순서 ${communities.findIndex((c) => c.id === community.id) + 1}`}
-                </span>
+                <>
+                  <AdminBadge tone={community.is_featured ? "mint" : "neutral"}>
+                    {community.is_featured ? "메인 노출" : "더보기"}
+                  </AdminBadge>
+                  <span className="min-w-0 truncate">
+                    {community.description ||
+                      community.url.replace(/^https?:\/\//, "").replace(/\/$/, "")}
+                  </span>
+                </>
               ),
               meta2: (
                 <span className="min-w-0 truncate">
                   {community.url.replace(/^https?:\/\//, "").replace(/\/$/, "")}
-                  {" · 순서 "}
-                  {communities.findIndex((c) => c.id === community.id) + 1}
+                  {community.is_featured
+                    ? ` · 메인 순서 ${featuredPositionById.get(community.id)}`
+                    : " · 더보기 최신순"}
                 </span>
               ),
               checked: selectedIds.has(community.id),
               onCheck: () => handleSelectOne(community.id),
               checkLabel: `${community.name} 선택`,
+              toggle: (
+                <AdminSwitch
+                  checked={community.is_featured}
+                  disabled={togglingId === community.id}
+                  onChange={(next) => handleToggleFeatured(community, next)}
+                  label={`${community.name} 메인 노출 전환`}
+                />
+              ),
               onEdit: () => openModal(community),
               onDelete: () => requestDelete([community.id], community.name),
               details: [
@@ -420,9 +562,12 @@ export default function CommunityManagementClient({
                   ),
                 },
                 {
-                  label: "순서",
-                  value:
-                    communities.findIndex((c) => c.id === community.id) + 1,
+                  label: "메인 노출",
+                  value: community.is_featured ? "메인 노출" : "더보기",
+                },
+                {
+                  label: "메인 순서",
+                  value: featuredPositionById.get(community.id) ?? "-",
                 },
               ],
             }))}
@@ -468,6 +613,12 @@ export default function CommunityManagementClient({
               required
             />
           </AdminField>
+          <AdminToggleField
+            label="메인 위젯에 바로 표시"
+            hint={`최대 ${MAX_FEATURED_COMMUNITIES}개까지 지정할 수 있습니다. 끄면 더보기 뒤에 최신순으로 표시됩니다`}
+            checked={formData.isFeatured}
+            onChange={(next) => setFormData({ ...formData, isFeatured: next })}
+          />
           <AdminError error={formError} />
           <div className="mt-6 flex justify-end gap-2">
             <button type="button" onClick={closeModal} className="admin-btn">
@@ -482,16 +633,17 @@ export default function CommunityManagementClient({
 
       <AdminFormModal
         open={isOrderModalOpen}
-        title="커뮤니티 순서 조정"
-        description="전체 목록을 펼쳐 드래그로 순서를 바꿉니다. 처음 6개가 메인에 바로 보이고 나머지는 더보기 뒤에 표시되며, 저장하면 바로 반영됩니다."
+        title="메인 노출 커뮤니티 순서 조정"
+        description="메인 노출로 지정한 커뮤니티만 드래그로 순서를 바꿉니다. 더보기 항목은 최신순으로 표시되며, 저장하면 바로 반영됩니다."
         onClose={requestCloseOrderModal}
         wide
       >
         <AdminOrderList
-          items={communities.map((c) => ({
+          items={featuredCommunities.map((c) => ({
             id: c.id,
             title: c.name,
             subtitle: c.description || c.url.replace(/^https?:\/\//, ""),
+            badge: "메인 노출",
           }))}
           orderedIds={orderDraft}
           onChange={setOrderDraft}

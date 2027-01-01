@@ -4,6 +4,11 @@ import prisma from "@/lib/prisma";
 import CommunityManagementClient from "@/components/CommunityManagementClient";
 import AccessDenied from "@/components/AccessDenied";
 import { hasPermission } from "@/lib/permissions";
+import { isMissingColumnError } from "@/lib/prismaError";
+import {
+  sortCommunities,
+  withLegacyFeatured,
+} from "@/lib/communityOrder";
 
 export default async function CommunityManagementPage() {
   const session = await getCachedSession();
@@ -15,12 +20,36 @@ export default async function CommunityManagementPage() {
     return <AccessDenied />;
   }
 
-  const communities = await prisma.vocaCommunity.findMany({
-    orderBy: [
-      { order: 'asc' }, // 순서 기준 정렬
-      { id: 'desc' }    // 같은 순서일 경우 최신순
-    ],
-  });
+  // 메인 노출 지정 항목이 지정 순서대로 먼저, 나머지는 최신순(더보기 순서)으로 보여준다.
+  let communities: Array<{
+    id: number;
+    name: string;
+    description: string;
+    url: string;
+    order: number;
+    is_featured: boolean;
+  }>;
+  try {
+    communities = await prisma.vocaCommunity.findMany();
+  } catch (error) {
+    // is_featured 컬럼 SQL 실행 전에는 기존 순서 앞 6개를 메인 노출로 표시한다.
+    if (!isMissingColumnError(error)) throw error;
+    const legacy = await prisma.vocaCommunity.findMany({
+      orderBy: [{ order: "asc" }, { id: "desc" }],
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        url: true,
+        order: true,
+      },
+    });
+    communities = withLegacyFeatured(legacy);
+  }
 
-  return <CommunityManagementClient initialCommunities={communities} />;
+  return (
+    <CommunityManagementClient
+      initialCommunities={sortCommunities(communities)}
+    />
+  );
 }

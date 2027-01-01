@@ -52,7 +52,8 @@ model VocaCommunity {
   name        String // 커뮤니티 이름
   description String // 커뮤니티 설명
   url         String // 커뮤니티 링크
-  order       Int    @default(0) // 표시 순서
+  is_featured Boolean @default(false) // 메인 위젯 바로 표시 여부 (false면 더보기, 최신순)
+  order       Int    @default(0) // 메인 노출 항목끼리의 표시 순서
   deleted_at DateTime? // 소프트 삭제 시각 (null이면 활성)
 
   @@map("voca_community") // 실제 테이블명 매핑
